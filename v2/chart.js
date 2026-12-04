@@ -288,7 +288,12 @@ function exportBounds(area){let c0=COLS,c1=0,r0=ROWS,r1=0;const take=i=>{const c
  if(area==='view'){c0=clamp(Math.floor((-V.tx/V.s-S)/(1.5*S)),0,COLS-1);c1=clamp(Math.ceil(((vw-V.tx)/V.s-S)/(1.5*S)),0,COLS-1);r0=clamp(Math.floor((-V.ty/V.s)/H3)-1,0,ROWS-1);r1=clamp(Math.ceil(((vh-V.ty)/V.s)/H3),0,ROWS-1)}
  else{for(let i=0;i<N;i++)if(reg[i])take(i);take(DB.ship);for(const m of DB.missions)if(m.hex!=null)take(m.hex);c0=Math.max(0,c0-3);c1=Math.min(COLS-1,c1+3);r0=Math.max(0,r0-3);r1=Math.min(ROWS-1,r1+3)}
  c0-=c0%2;return {c0,c1,r0,r1}}
-function exportSize(o){const k=o.scale,cs=R20_COL*k,rs=R20_ROW*k,b=exportBounds(o.area);return {...b,k,cs,rs,w:Math.ceil((b.c1-b.c0)*cs+2*cs/1.5),h:Math.ceil((b.r1-b.r0+1)*rs+rs/2)}}
+/* Hex spacing in the image. 'regular': true hexagons, 70 px between neighbouring hex centres, so
+   Roll20's ruler (70 px = 1 unit) measures parsecs exactly and nothing can drift. 'grid': the
+   older measured Roll20 Hex (H) spacing, with the GM's correction factors for any drift left. */
+const REG_COL=70*1.5*S/H3,REG_ROW=70;
+function exportSpacing(o){const fx=+o.fx||1,fy=+o.fy||1;return o.mode==='grid'?[R20_COL*fx,R20_ROW*fy]:[REG_COL*fx,REG_ROW*fy]}
+function exportSize(o){const k=o.scale,[c0,r0]=exportSpacing(o),cs=c0*k,rs=r0*k,b=exportBounds(o.area);return {...b,k,cs,rs,w:Math.ceil((b.c1-b.c0)*cs+2*cs/1.5),h:Math.ceil((b.r1-b.r0+1)*rs+rs/2)}}
 function renderExport(o){const z=exportSize(o),k=z.k,sxs=z.cs/(1.5*S),sys=z.rs/H3,ox=-z.c0*1.5*S*sxs,oy=-z.r0*H3*sys,G=o.gm;
  const c=document.createElement('canvas');c.width=z.w;c.height=z.h;const g=c.getContext('2d');if(!g)throw new Error('canvas');
  g.fillStyle='#05070c';g.fillRect(0,0,z.w,z.h);
@@ -321,28 +326,37 @@ function renderExport(o){const z=exportSize(o),k=z.k,sxs=z.cs/(1.5*S),sys=z.rs/H
  if(o.ship){const [x,y]=P(DB.ship);g.fillStyle='#5fd6e6';g.beginPath();g.moveTo(x-8*u,y-22*u);g.lineTo(x+8*u,y-22*u);g.lineTo(x,y-10*u);g.closePath();g.fill()}
  return {canvas:c,z}}
 let exportURL=null;
-async function exportDialog(){const def=DB.exportOpts||{gm:false,scale:1,area:'all',fmt:'png',grid:true,names:true,pins:true,ship:true,front:true};
+async function exportDialog(){const def={gm:false,scale:1,area:'all',fmt:'png',grid:true,names:true,pins:true,ship:true,front:true,mode:'regular',fx:1,fy:1,...(DB.exportOpts||{})};
  const opt=(n,v,l,cur)=>`<label class="check"><input type="radio" name="${n}" value="${v}" ${String(cur)===String(v)?'checked':''}> ${l}</label>`,chk=(id,l,v)=>`<label class="check"><input type="checkbox" id="${id}" ${v?'checked':''}> ${l}</label>`;
- const body=`<div class="form"><p class="muted small" style="margin:0">Hexes are spaced to Roll20's Hex (H) grid. One hex equals one parsec.</p>
+ const pct=v=>((v-1)*100).toFixed(2).replace(/\.?0+$/,'')+'%';
+ const body=`<div class="form"><p class="muted small" style="margin:0">One hex equals one parsec.</p>
+  <div><b>Hex spacing</b><br>${opt('xm','regular','Regular hexes, 70 px apart (recommended). Matches Roll20\'s current Hex (H) grid at cell height 1, and still lines up with Roll20\'s grid turned off.',def.mode)}${opt('xm','grid','Older Roll20 hex spacing (79.7 × 69.6 px), from community measurements',def.mode)}</div>
   <div><b>Version</b><br>${opt('xv','false','Player: revealed worlds only',def.gm)}${gm()?opt('xv','true','GM: every world, hidden ones marked',def.gm):''}</div>
-  <div><b>Size</b><br>${opt('xs',1,'Full: one hex is one Roll20 cell (cell size 1)',def.scale)}${opt('xs',.5,'Half: Roll20 cell size 0.5',def.scale)}${opt('xs',.25,'Quarter: cell size 0.25, no names',def.scale)}</div>
+  <div><b>Size</b><br>${opt('xs',1,'Full',def.scale)}${opt('xs',.5,'Half',def.scale)}${opt('xs',.25,'Quarter, no names',def.scale)}</div>
   <div><b>Area</b><br>${opt('xa','all','The whole map',def.area)}${opt('xa','view','What is on screen now',def.area)}</div>
   <div><b>File</b><br>${opt('xf','png','PNG, sharpest',def.fmt)}${opt('xf','jpg','JPEG, much smaller, Roll20\'s preferred type',def.fmt)}</div>
   <div>${chk('xg','Draw the hex grid into the image',def.grid)}${chk('xn','System names',def.names)}${chk('xp','Mission pins',def.pins)}${chk('xh','Your ship',def.ship)}${chk('xfl','Front line',def.front)}</div>
+  <details class="xcal"><summary><b>Drift correction</b> <span class="muted small" id="xCalNow">width ${pct(def.fx)}, height ${pct(def.fy)}</span></summary>
+   <p class="muted small">Place the image at its exact size with its top-left corner on Roll20's grid. Then look at the far edges: how far past Roll20's grid does the map's last column and bottom row end? Use minus if it falls short, and halves are fine (0.5).</p>
+   <div class="row"><label class="f">Right edge off by (hexes)<input id="xdx" type="number" step="0.25" value="0"></label><label class="f">Bottom edge off by (hexes)<input id="xdy" type="number" step="0.25" value="0"></label><button type="button" class="btn small alt" id="xReset">Clear correction</button></div></details>
   <p id="xInfo" class="small warn" style="margin:0"></p></div>`;
- const read=()=>({gm:gm()&&(document.querySelector('[name=xv]:checked')||{}).value==='true',scale:+document.querySelector('[name=xs]:checked').value,area:document.querySelector('[name=xa]:checked').value,fmt:document.querySelector('[name=xf]:checked').value,grid:$('xg').checked,names:$('xn').checked,pins:$('xp').checked,ship:$('xh').checked,front:$('xfl').checked});
- const info=()=>{const el=$('xInfo');if(!el)return;const z=exportSize(read()),mp=z.w*z.h/1e6;el.textContent=`${z.w.toLocaleString()} × ${z.h.toLocaleString()} px (${mp.toFixed(1)} megapixels).${mp>16?' Too large for most phones and tablets; use Half on those.':''}${Math.max(z.w,z.h)>10000?' Roll20 shrinks images wider or taller than 10,000 px.':''}`};
- const p=dialog('Export the star chart',body,[{label:'Cancel',cls:'alt',value:null},{label:'Make image',value:read}]);setTimeout(()=>{info();$('dlgBody').addEventListener('change',info)},0);
+ let fx=+def.fx||1,fy=+def.fy||1;
+ const read=()=>{const o={gm:gm()&&(document.querySelector('[name=xv]:checked')||{}).value==='true',scale:+document.querySelector('[name=xs]:checked').value,area:document.querySelector('[name=xa]:checked').value,fmt:document.querySelector('[name=xf]:checked').value,grid:$('xg').checked,names:$('xn').checked,pins:$('xp').checked,ship:$('xh').checked,front:$('xfl').checked,mode:document.querySelector('[name=xm]:checked').value,fx,fy};
+  const b=exportBounds(o.area),cols=b.c1-b.c0+1,rows=b.r1-b.r0+1,dx=+$('xdx').value||0,dy=+$('xdy').value||0;if(dx&&cols+dx>0)o.fx=fx*cols/(cols+dx);if(dy&&rows+dy>0)o.fy=fy*rows/(rows+dy);return o};
+ const info=()=>{const el=$('xInfo');if(!el)return;const o=read(),z=exportSize(o),mp=z.w*z.h/1e6;$('xCalNow').textContent=`width ${pct(o.fx)}, height ${pct(o.fy)}`;el.textContent=`${z.w.toLocaleString()} × ${z.h.toLocaleString()} px (${mp.toFixed(1)} megapixels).${mp>16?' Too large for most phones and tablets; use Half on those.':''}${Math.max(z.w,z.h)>10000?' Roll20 shrinks images wider or taller than 10,000 px.':''}`};
+ const p=dialog('Export the star chart',body,[{label:'Cancel',cls:'alt',value:null},{label:'Make image',value:read}]);setTimeout(()=>{info();$('dlgBody').addEventListener('change',info);$('dlgBody').addEventListener('input',info);$('xReset').onclick=()=>{fx=1;fy=1;$('xdx').value=0;$('xdy').value=0;info()}},0);
  const o=await p;if(!o)return;DB.exportOpts=o;persist();const z=exportSize(o);if(z.w*z.h>120e6)return toast('That image is too large to make. Choose Half or Quarter.');
  toast('Drawing the map…',true);await new Promise(r=>setTimeout(r,60));
  let out;try{out=renderExport(o)}catch(e){hideToast();return toast('This device could not draw an image that large. Choose Half or Quarter.')}
  const blob=await new Promise(r=>out.canvas.toBlob(r,o.fmt==='jpg'?'image/jpeg':'image/png',.9));hideToast();if(!blob)return toast('This device could not finish the image. Choose a smaller size.');
- if(exportURL)URL.revokeObjectURL(exportURL);exportURL=URL.createObjectURL(blob);const mb=blob.size/1048576,units=n=>Math.round(n/70*100)/100;
+ if(exportURL)URL.revokeObjectURL(exportURL);exportURL=URL.createObjectURL(blob);const mb=blob.size/1048576,units=n=>Math.round(n/70*1000)/1000,pcUnit=Math.round(o.scale*1000)/1000;
  const name=`star-chart-${o.gm?'gm':'player'}-${today()}.${o.fmt}`;
+ const how=o.mode==='grid'?`<b>In Roll20:</b> Page Settings → Grid on, type Hex (H), cell size ${o.scale}. Page size ${units(z.w)} × ${units(z.h)} units. Drop the image on the Map layer and set its size to exactly <b>${z.w} × ${z.h} px</b> (right-click → Advanced → Set Dimensions), with its top-left corner on the page's top-left. If the far edges still drift, note how many hexes they are off and enter that under Drift correction, then export again.`
+  :`<b>In Roll20:</b> Page Settings → Grid type Hex (H), cell height ${o.scale}, for tokens that snap to hexes; or turn the grid off and use the one in the image. Page size ${units(z.w)} × ${units(z.h)} units. Set Page Scale so 1 unit = ${pcUnit===1?'1 parsec':pcUnit+' parsec'}${o.scale!==1?' (or use cell size '+o.scale+')':''}. Drop the image on the Map layer, set its size to exactly <b>${z.w} × ${z.h} px</b> (right-click → Advanced → Set Dimensions) and put its top-left corner on the page's top-left. With the grid off, the ruler measures parsecs between hex centres and nothing can drift. With it on, check the far corner: if it drifts, note by how many hexes and enter that under Drift correction, then export again.`;
  await dialog('Map image ready',`<img src="${exportURL}" alt="Exported star chart" style="width:100%;border-radius:8px;border:1px solid var(--line2);background:#000">
   <p class="small" style="margin-top:10px"><b>${z.w.toLocaleString()} × ${z.h.toLocaleString()} px</b> · ${mb.toFixed(1)} MB${mb>20?' · over Roll20\'s 20 MB free-account limit (Plus allows 50 MB, Pro 100 MB); JPEG or Half size is smaller':''}</p>
   ${window.self===window.top?`<p><a class="btn" href="${exportURL}" download="${esc(name)}">Download ${esc(name)}</a></p>`:`<p class="small"><b>To save it:</b> right-click the image and choose Save image as, or on a phone or tablet press and hold it. Suggested name: ${esc(name)}</p>`}
-  <p class="small"><b>In Roll20:</b> Page Settings → Grid type Hex (H), cell size ${o.scale}. Page size ${units(z.w)} × ${units(z.h)} units. Drop the image on the Map layer, set it to exactly ${z.w} × ${z.h} px, and snap its top-left corner to the page's top-left. ${o.grid?'Or hide Roll20\'s grid and use the one drawn in the image.':''} If the hexes drift a little, Roll20's Align to Grid tool fixes it.</p>`,[{label:'Close',value:null}])}
+  <p class="small">${how}</p>`,[{label:'Close',value:null}])}
 $('exportBtn').onclick=exportDialog;
 
 /* A world dropped into an uncharted hex. Whether anyone lives there depends on whose space it is:
