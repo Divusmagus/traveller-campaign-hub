@@ -120,7 +120,7 @@ page('systems','Star Systems',()=>{indexSystems();startDraft();const q=sysQuery.
 function travelCalc(){const T=DB.travel,S=DB.set,j=S.jump,destOK=T.dest>=0&&T.dest<N&&T.dest!==DB.ship,p0=destOK?hexDist(T.dest,DB.ship):Math.max(0,Math.floor(T.parsecs||0)),limit=j+S.travelBonus,p=Math.min(p0,limit);
  const min=p?Math.ceil(p*S.minFactor):0,max=Math.max(min,Math.ceil(p*S.maxFactor)),weeks=Math.ceil(Math.min(max,Math.max(min,p-T.eff))),raw=4+p-j,rounded=Math.max(2,2*Math.ceil(raw/2));
  const crew=Math.max(0,Math.floor(T.crew)),cryo=T.sleepers.length,chosen=T.sleepers.filter(x=>x!==''),validCryo=cryo===0||(chosen.length===cryo&&new Set(chosen).size===cryo);
- const jf=p*S.jumpFuel,cf=Math.min(cryo,crew)*weeks*S.cryoFuel,fu=(crew-Math.min(cryo,crew))*weeks*S.foodRate,tf=jf+cf;const msgs=[];
+ const jf=p>0?p*S.jumpFuel+jumpBase():0,cf=Math.min(cryo,crew)*weeks*S.cryoFuel,fu=(crew-Math.min(cryo,crew))*weeks*S.foodRate,tf=jf+cf;const msgs=[];
  if(p0>limit)msgs.push(`Too far: the limit at Jump-${j} is ${limit} parsecs. Split the trip into more jumps.`);if(raw>14)msgs.push('Above 14+ Formidable, the maximum difficulty.');
  if(crew<crewAboard())msgs.push(`Total crew cannot be below the ${crewAboard()} people aboard.`);if(crew-cryo<S.minAwake)msgs.push(`At least ${S.minAwake} must stay awake.`);if(cryo>DB.players.length)msgs.push('There are more cryopods than named characters.');if(!validCryo)msgs.push('Choose a different character for each occupied cryopod.');
  if(tf>DB.fuel+1e-8)msgs.push(`Not enough fuel: ${fmt(tf)} t needed, ${fmt(DB.fuel)} t aboard.`);if(fu>foodTotal()+1e-8)msgs.push(`Not enough food: ${fmt(fu)} t needed, ${fmt(foodTotal())} t aboard.`);if(!p)msgs.push('Choose a destination or enter a distance.');
@@ -137,7 +137,7 @@ page('travel','Travel',()=>{indexSystems();const T=DB.travel,S=DB.set,c=travelCa
   <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr))">
    <div class="stat"><small>Difficulty</small><strong>${c.rounded}+</strong><span>${DN[c.rounded]||'Impossible'} · formula ${c.raw}</span></div>
    <div class="stat"><small>Duration</small><strong>${c.weeks} weeks</strong><span>allowed ${c.min}–${c.max}</span></div>
-   <div class="stat"><small>Fuel</small><strong>${fmt(c.tf)} t</strong><span>${fmt(c.jf)} jump + ${fmt(c.cf)} cryopods</span></div>
+   <div class="stat"><small>Fuel</small><strong>${fmt(c.tf)} t</strong><span>${fmt(c.jf)} jump${c.jf?` (${fmt(jumpBase())} to start it)`:''} + ${fmt(c.cf)} cryopods</span></div>
    <div class="stat"><small>Food</small><strong>${fmt(c.fu)} t</strong><span>${c.crew-Math.min(c.cryo,c.crew)} awake</span></div>
    <div class="stat"><small>Fuel after</small><strong class="${DB.fuel-c.tf<0?'bad':''}">${fmt(DB.fuel-c.tf)} t</strong></div>
    <div class="stat"><small>Food after</small><strong class="${foodTotal()-c.fu<0?'bad':''}">${fmt(foodTotal()-c.fu)} t</strong></div></div>

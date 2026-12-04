@@ -133,7 +133,7 @@ function plotRoute(target){const pool=visSystems().slice();if(!pool.includes(tar
 /* the homebrew travel rules, shared with the Travel page */
 function legWeeks(d,eff){const S=DB.set,base=d,lo=Math.ceil(base*S.minFactor),hi=Math.max(lo,Math.ceil(base*S.maxFactor));return Math.ceil(Math.min(hi,Math.max(lo,base-eff)))}
 function journeyCost(legs,eff,crew,sleep){const S=DB.set,ws=legs.map(d=>legWeeks(d,eff)),tw=ws.reduce((a,b)=>a+b,0),pc=legs.reduce((a,b)=>a+b,0),awake=Math.max(0,crew-sleep);
- return {ws,tw,pc,jf:pc*S.jumpFuel,cf:sleep*tw*S.cryoFuel,food:awake*tw*S.foodRate,awake,big:Math.max(0,...legs.map((d,k)=>d*S.jumpFuel+sleep*ws[k]*S.cryoFuel))}}
+ return {ws,tw,pc,jf:pc*S.jumpFuel+legs.length*jumpBase(),cf:sleep*tw*S.cryoFuel,food:awake*tw*S.foodRate,awake,big:Math.max(0,...legs.map((d,k)=>d*S.jumpFuel+jumpBase()+sleep*ws[k]*S.cryoFuel))}}
 
 /* planet portrait drawn from the UWP */
 function drawPlanet(c,p,seed){const g=c.getContext('2d'),W=c.width,cx=W/2,cy=W/2,R=p.size?W*(.2+Math.min(p.size,10)*.022):0,r=mulberry(seed*7+3);g.clearRect(0,0,W,W);
@@ -157,7 +157,7 @@ const missionsAt=i=>visMissions().filter(m=>m.hex===i);
 function missionList(arr){return `<div class="mlist">${arr.map(m=>`<button data-mis="${esc(m.id)}"><i style="background:${PIN[m.status]}"></i><span>${esc(m.title)}</span><small>${STATUS_LABEL[m.status]}${m.hex==null?' · not on map':''}</small></button>`).join('')}</div>`}
 const hereBlock=i=>{const a=missionsAt(i);return a.length?'<h4>Missions here</h4>'+missionList(a):''};
 function costLines(legs){const T=DB.travel,c=journeyCost(legs,T.eff,T.crew,T.sleepers.length);
- return `<dl class="kv" style="margin-top:8px"><dt>Time</dt><dd>${c.tw} weeks at Effect ${T.eff>=0?'+':''}${T.eff}</dd><dt>Fuel</dt><dd>${fmt(c.jf)} t jump + ${fmt(c.cf)} t cryopods = <b>${fmt(c.jf+c.cf)} t</b></dd><dt>Food</dt><dd>${fmt(c.food)} t for ${c.awake} awake</dd>${legs.length>1?`<dt>Largest jump</dt><dd>${fmt(c.big)} t of fuel</dd>`:''}</dl><p class="small muted">Crew, cryopods and Effect come from the Travel page.</p>`}
+ return `<dl class="kv" style="margin-top:8px"><dt>Time</dt><dd>${c.tw} weeks at Effect ${T.eff>=0?'+':''}${T.eff}</dd><dt>Fuel</dt><dd>${fmt(c.jf)} t jump${legs.length>1?` (includes ${fmt(jumpBase())} t × ${legs.length} jumps to start each)`:` (includes ${fmt(jumpBase())} t to start it)`} + ${fmt(c.cf)} t cryopods = <b>${fmt(c.jf+c.cf)} t</b></dd><dt>Food</dt><dd>${fmt(c.food)} t for ${c.awake} awake</dd>${legs.length>1?`<dt>Largest jump</dt><dd>${fmt(c.big)} t of fuel</dd>`:''}</dl><p class="small muted">Crew, cryopods and Effect come from the Travel page.</p>`}
 function routeBox(i){if(i===DB.ship)return '<div class="box"><p>Your ship is here.</p></div>';
  if(route&&route.to.i===i){if(route.fail)return `<div class="box warnbox"><p>No route with jumps of ${maxHop()} parsecs or less through charted systems. Raise the difficulty limit or reveal more systems.</p></div>`;
   const legs=route.path.slice(1).map((y,k)=>({y,d:hexDist(route.path[k].i,y.i)}));

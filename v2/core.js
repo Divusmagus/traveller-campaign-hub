@@ -35,7 +35,7 @@ function inheritClean(db){for(const y of db.systems){const t=db.terr[reg[y.i]]||
 function freshDB(){const w=generateWorlds(),start='2264-06-17';return {v:1,mapV:2,terr:defaultTerr(),role:'player',me:0,
  calendar:{start,day:0},locked:false,
  players:PLAYER_NAMES.map((n,i)=>({id:'p'+(i+1),player:n,name:'Traveller '+(i+1),skill:i===0?'Engineering':'',level:0,periods:0,weeks:i===0?6:0,credits:0})),
- set:{capacity:50,fuelCap:100,jump:4,hullMax:100,foodRate:.1,minAwake:1,npcCrew:0,jumpFuel:4,cryoFuel:1,minFactor:.5,maxFactor:2,travelBonus:10,fuelPrice:500,salary:0,accordLegal:'allow'},
+ set:{capacity:50,fuelCap:100,jump:4,hullMax:100,foodRate:.1,minAwake:1,npcCrew:0,jumpFuel:4,jumpBase:2,cryoFuel:1,minFactor:.5,maxFactor:2,travelBonus:10,fuelPrice:500,salary:0,accordLegal:'allow'},
  fuel:100,hull:100,credits:0,
  items:[{id:'i1',name:'Fighter dock',category:'upgrade',tons:9,description:'A dedicated docking facility for a fighter.'},{id:'i5',name:'Fuel refiner',category:'upgrade',tons:2,description:'Refines collected fuel for shipboard use.'},{id:'i6',name:'Drone fabricator',category:'upgrade',tons:3,description:'Fabricates and services deployable drones.'},{id:'i2',name:'Recovered salvage',category:'loot',tons:8,description:''},{id:'i7',name:'Advanced Weapons',category:'loot',tons:3,description:'Kharak weapon crates recovered at Teyara.'},{id:'i3',name:'Food',category:'food',tons:5,description:''},{id:'i4',name:'Repair parts',category:'repair',tons:7,description:''}],
  cats:{loot:'Loot / trade goods',food:'Food',repair:'Repair parts',upgrade:'Ship component (installed)',other:'Other'},
@@ -68,6 +68,8 @@ const gmOK=()=>gm()&&!DB.locked;
 const can=p=>!DB.locked&&(gm()||!!DB.perms[p]);
 const me=()=>DB.players[DB.me]||DB.players[0];
 const plabel=p=>(p.player||'Player')+' — '+p.name;
+/* fuel burned every time the drive powers up, on top of the fuel per parsec */
+const jumpBase=()=>{const v=+DB.set.jumpBase;return Number.isFinite(v)&&DB.set.jumpBase!==''&&DB.set.jumpBase!=null?v:2};
 const crewAboard=()=>DB.players.length+DB.set.npcCrew;
 
 /* calendar */
