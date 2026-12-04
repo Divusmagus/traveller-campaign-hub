@@ -91,11 +91,11 @@ function showContactsAt(i){const cs=visContacts().filter(c=>+c.hex===+i);sel={ty
 function logJourney(j){DB.travelLog=(DB.travelLog||[]).concat([{id:uid(),...j}]).slice(-300)}
 /* chance of an encounter on arrival: highest in Kharak space and on the front line */
 function encChance(i){if(i==null||i<0)return 1/6;const t=T(i);if(t&&t.relation==='hostile')return .5;return fd[i]<=2?1/3:fd[i]<=4?1/4:1/6}
-async function arrivalEncounter(dest,day){if(!gm()||dest==null)return;const ch=encChance(dest),hit=Math.random()<ch;
+async function arrivalEncounter(dest,day){if(!gm()||dest==null)return;const ch=encChance(dest),hit=Math.random()<ch,area=areaOf(dest);
  if(!hit){toast(`No encounter on arrival at ${placeName(dest)} (${Math.round(ch*100)}% chance).`);return}
- const e=weighted(DB.encounters.filter(x=>x.enabled&&x.weight>0));if(!e)return;const fl=e.kharak?generateFleet():null,txt=(e.description||'')+(fl&&!fl.error?` Fleet: ${fl.ships.map(([n,c])=>c+' × '+n).join(', ')} (strength ${fmt(fl.eff)}).`:'');
- DB.encLog=(DB.encLog||[]).concat([{id:uid(),day,where:placeName(dest),name:e.name,text:txt.trim()}]).slice(-300);log('Rolled an arrival encounter (GM only)');persist();
- dialog('Encounter on arrival',`<p class="muted">GM only. ${esc(placeName(dest))}, ${esc(longDate(day))}. Chance here: ${Math.round(ch*100)}%.</p><h3>${esc(e.name)}</h3>${e.description?`<p>${esc(e.description)}</p>`:''}${fl?fleetHTML(fl):''}<p class="note">Saved to the Timeline's Encounters row, which only the GM sees.</p>`,[{label:'Close',value:null}])}
+ const e=weighted(encPool(area));if(!e)return;rollContact(e,area);
+ const v=await dialog('Contact on arrival',`<p class="muted">GM only. ${esc(placeName(dest))}, ${esc(longDate(day))}. Chance here: ${Math.round(ch*100)}%.</p><h3>${esc(e.name)}</h3>${e.description?`<p>${esc(e.description)}</p>`:''}${encDraft.fleet.length?rosterHTML(encDraft.fleet):''}`,[{label:'Later',cls:'alt',value:null},{label:'Run this encounter',value:'run'}]);
+ if(v==='run'){encTab='run';go('encounters')}else{logEncounter(encDraft,'Not run yet',encDraft.fleet.map(r=>r.count+' × '+r.name).join(', '));encDraft=null;log('Rolled an arrival encounter (GM only)');persist()}}
 
 /* buttons on the chart */
 document.addEventListener('click',e=>{if(e.target.closest('#frontBtn')){if(frontLive)frontExit();else frontReplay()}if(e.target.closest('#tFront'))recordFront();if(e.target.closest('#paintBtn,#editBtn')&&frontLive)frontExit()},true);

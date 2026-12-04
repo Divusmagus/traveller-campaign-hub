@@ -49,7 +49,7 @@ function freshDB(){const w=generateWorlds(),start='2264-06-17';return {v:1,mapV:
  salvage:{draft:[],pending:[],groups:[{id:'g1',ship:'fighter',count:1}]},
  pay:{last:0,accrued:0,paid:[],invoices:[]},
  scoop:{world:'',attempts:0,fuel:0,hours:0,events:[],ended:false},
- quote:null,icons:[],lore:clone(LORE_DEFAULT),front:[],travelLog:[],encLog:[],gmEvents:[],intel:[],contacts:[],
+ quote:null,icons:[],lore:clone(LORE_DEFAULT),front:[],travelLog:[],encLog:[],combat:null,gmEvents:[],intel:[],contacts:[],
  travel:{dest:-1,parsecs:7,eff:0,crew:5,sleepers:[],advance:true},
  audit:[]}}
 

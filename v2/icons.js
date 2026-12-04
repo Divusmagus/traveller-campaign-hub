@@ -80,6 +80,11 @@ const IC={
  contact:'<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2.4"/><path d="M5.5 16.5c.6-1.8 1.9-2.7 3.5-2.7s2.9.9 3.5 2.7M14.5 10h4M14.5 13.5h3"/>',
  shuffle:'<path d="M3 7h3.5c5 0 6 10 11 10H21M3 17h3.5c1.8 0 3-1.3 4.1-3M21 7h-3.5c-1.8 0-3 1.3-4.1 3"/><path d="M18 4l3 3-3 3M18 14l3 3-3 3"/>',
  repeat:'<path d="M4 11V9a3 3 0 0 1 3-3h13M20 13v2a3 3 0 0 1-3 3H4"/><path d="M17 3l3 3-3 3M7 21l-3-3 3-3"/>',
+ fighter:'<path d="M12 2.5l2 8 7.5 6.3-7.5-1.6L12 21.5l-2-6.3-7.5 1.6L10 10.5z"/>',
+ corvette:'<path d="M2.5 12l4.5-4h9l5.5 4-5.5 4H7z"/><path d="M7.5 8v8M12 8v8"/>',
+ cruiser:'<path d="M1.5 12l3.5-3h12.5l5 3-5 3H5z"/><path d="M8 9V6h5v3M8 15v3h5v-3M17 10.5v3"/>',
+ carrier:'<path d="M2 8.5h16l4 3.5-4 3.5H2z"/><path d="M5 12h9M6 8.5V5.5M6 15.5v3"/>',
+ freighter:'<rect x="2.5" y="8" width="13.5" height="8" rx="1"/><path d="M16 9.5l4.5 1.5v2L16 14.5M6 8v8M9.5 8v8M13 8v8"/>',
  bunk:'<path d="M3 20V5M21 20V5M3 9.5h18M3 16h18"/><rect x="5" y="6.5" width="4" height="3" rx="1"/><rect x="5" y="13" width="4" height="3" rx="1"/>'};
 /* names shown in the icon picker; navigation-only icons are left out */
 const ICON_NAMES={box:'Box',crate:'Crate',barrel:'Barrel',canister:'Gas canister',fuelcan:'Fuel can',food:'Food tin',ration:'Ration pack',water:'Water',plant:'Plants and crops',bottle:'Bottle',ore:'Ore',ingot:'Metal ingot',gem:'Gem',chip:'Chip',computer:'Computer',disk:'Data disk',robot:'Robot',battery:'Battery',medical:'Medical',pill:'Pills',flask:'Chemicals',hazard:'Hazard',gun:'Gun',ammo:'Ammunition',missile:'Missile',target:'Weapon mount',armor:'Armour',helmet:'Vacc suit',vehicle:'Vehicle',drone:'Drone',textile:'Textiles',relic:'Relic',star:'Valuable',wrench:'Spare parts',gear:'Machinery',unknown:'Unknown',drive:'Drive',power:'Power plant',cryo:'Cryopods',dock:'Docking bay',sensor:'Sensors',bunk:'Quarters',treasury:'Credits',fuel:'Fuel',salvage:'Salvage'};
