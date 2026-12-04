@@ -4,7 +4,7 @@
  fd=frontDist(reg,hostileK);
  indexSystems();
  $('charSel').onchange=()=>chooseView($('charSel').value);
- $('dateBtn').onclick=()=>go('overview');
+ $('dateBtn').onclick=()=>go('overview');$('emblem').innerHTML=icon('compass');
  show(location.hash.slice(1)||'overview');renderNet();renderMusic();
  if(document.fonts)document.fonts.ready.then(()=>{staticDirty=true;req()});
  setTimeout(hideHint,9000);

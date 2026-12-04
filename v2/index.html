@@ -2,21 +2,23 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Traveller Campaign Hub</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=2.0.1">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Rajdhani:wght@500;600;700&family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=2.1.0">
+<link rel="stylesheet" href="theme.css?v=2.1.0">
 </head><body>
 <div id="app">
 <header class="top">
- <div class="brand"><h1>Traveller Campaign Hub</h1><button class="tag" id="verPill" title="Version and who is online">v2</button></div>
+ <div class="brand"><span class="emblem" id="emblem"></span><h1><span class="b1">Traveller</span><span class="b2">Campaign Hub</span></h1><span class="hazard" aria-hidden="true"></span><div class="sysline"><b>Accord Naval Systems</b><small>Campaign operations interface</small></div></div>
  <div class="status">
   <button class="datepill" id="dateBtn" title="Campaign date"><small>Campaign date</small><b id="campDate">—</b><span id="lockPill" hidden>Locked</span></button>
   <button class="netpill" id="netBtn" data-state="connecting" title="Connection and who is online"><i></i><span id="netTxt">Connecting…</span></button>
   <button class="netpill mbtn" id="musicBtn" data-m="toggle" hidden aria-label="Music" title="Campaign soundtrack">♫</button>
   <label class="who"><span class="sr">Playing as</span><select id="charSel" aria-label="Playing as"></select></label>
  </div>
- <nav class="groups" id="groups" aria-label="Sections"></nav>
- <nav class="subs" id="subs" aria-label="Pages"></nav>
 </header>
+<nav class="groups" id="groups" aria-label="Sections"></nav>
+<div class="sidefoot"><button class="tag" id="verPill" title="Version and who is online">v2</button></div>
+<nav class="subs" id="subs" aria-label="Pages"></nav>
 <div id="setupBar" class="setupbar" hidden></div>
 <main id="views">
  <section class="view" id="v-overview" hidden></section>
@@ -86,14 +88,15 @@
 <div id="toast" hidden role="status"><span id="toastMsg"></span><button id="toastX" hidden>Cancel</button></div>
 <div id="dlg" hidden><div class="dbox" role="dialog" aria-modal="true" aria-labelledby="dlgTitle"><h2 id="dlgTitle"></h2><div id="dlgBody"></div><div class="acts" id="dlgActs"></div></div></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="geo.js?v=2.0.1"></script>
-<script src="core.js?v=2.0.1"></script>
-<script src="chart.js?v=2.0.1"></script>
-<script src="ship.js?v=2.0.1"></script>
-<script src="galaxy.js?v=2.0.1"></script>
-<script src="ops.js?v=2.0.1"></script>
-<script src="crew.js?v=2.0.1"></script>
-<script src="admin.js?v=2.0.1"></script>
-<script src="sync.js?v=2.0.1"></script>
-<script src="main.js?v=2.0.1"></script>
+<script src="icons.js?v=2.1.0"></script>
+<script src="geo.js?v=2.1.0"></script>
+<script src="core.js?v=2.1.0"></script>
+<script src="chart.js?v=2.1.0"></script>
+<script src="ship.js?v=2.1.0"></script>
+<script src="galaxy.js?v=2.1.0"></script>
+<script src="ops.js?v=2.1.0"></script>
+<script src="crew.js?v=2.1.0"></script>
+<script src="admin.js?v=2.1.0"></script>
+<script src="sync.js?v=2.1.0"></script>
+<script src="main.js?v=2.1.0"></script>
 </body></html>

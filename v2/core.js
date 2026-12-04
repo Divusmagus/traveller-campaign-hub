@@ -107,8 +107,8 @@ function show(id){if(!PAGES[id]||(PAGES[id].gm&&!gm()))id='overview';current=id;
  document.querySelectorAll('#views>.view').forEach(v=>v.hidden=v.id!=='v-'+id);render();const v=$('v-'+id);if(v&&id!=='chart')v.scrollTop=0}
 addEventListener('hashchange',()=>show(location.hash.slice(1)));
 function renderNav(){const g=groupOf(current);
- $('groups').innerHTML=GROUPS.map(x=>`<button data-go="${x.pages.find(p=>!PAGES[p].gm||gm())}" aria-current="${x===g}">${x.label}</button>`).join('');
- $('subs').innerHTML=g.pages.filter(p=>!PAGES[p].gm||gm()).map(p=>`<button data-go="${p}" aria-current="${p===current}">${PAGES[p].label}${PAGES[p].gm?' (GM)':''}</button>`).join('')}
+ const gh=GROUPS.map(x=>`<button data-go="${x.pages.find(p=>!PAGES[p].gm||gm())}" aria-current="${x===g}">${icon(GROUP_ICON[x.id])}<span>${x.label}</span></button>`).join('');if($('groups').innerHTML!==gh)$('groups').innerHTML=gh;
+ $('subs').innerHTML=g.pages.filter(p=>!PAGES[p].gm||gm()).map(p=>`<button data-go="${p}" aria-current="${p===current}">${icon(PAGE_ICON[p])}<span>${PAGES[p].label}${PAGES[p].gm?' <em>GM</em>':''}</span></button>`).join('')}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b){e.preventDefault();go(b.dataset.go)}});
 function renderHeader(){document.body.classList.toggle('is-gm',gm());$('campDate').textContent=longDate(DB.calendar.day);$('lockPill').hidden=!DB.locked;
  const sel=$('charSel'),h=DB.players.map((p,i)=>`<option value="${i}">${esc(plabel(p))}</option>`).join('')+'<option value="gm">GM</option>';if(sel.innerHTML!==h)sel.innerHTML=h;sel.value=gm()?'gm':String(DB.me)}

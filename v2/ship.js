@@ -48,24 +48,60 @@ const cEdge=it=>validHex(it.color)?it.color:it.category==='upgrade'?'#93baf0':'#
 const editPerm=it=>can(it.category==='upgrade'?'upgradesEdit':'cargoEdit');
 function deckHTML(){const L2=buildLayout(DB.items,DB.set.capacity);let h='';
  for(let i=0;i<L2.slots;i++)if(!L2.occ[i])h+=`<div class="slot empty" style="grid-column:${i%10+1};grid-row:${Math.floor(i/10)+1}" aria-hidden="true"></div>`;
- for(const p of L2.pl)for(const c of p.shape.cells){let st=`grid-column:${p.x+c.dx+1};grid-row:${p.y+c.dy+1};--cc:${cColor(p.item)};--ce:${cEdge(p.item)}`;
-  if(p.comp){const set=new Set(p.shape.cells.map(t=>t.dx+','+t.dy)),e=cEdge(p.item),b=(k,v)=>`;border-${k}:${v?'2px solid '+e:'0'}`;st+=b('top',!set.has(c.dx+','+(c.dy-1)))+b('right',!set.has((c.dx+1)+','+c.dy))+b('bottom',!set.has(c.dx+','+(c.dy+1)))+b('left',!set.has((c.dx-1)+','+c.dy))}
-  let inner='';if(p.partial){const q=Math.max(1,Math.min(4,Math.ceil(((p.item.tons%1)-1e-8)*4)));inner=`<span class="q">${[0,1,2,3].map(z=>`<i class="${z>=q?'off':''}"></i>`).join('')}</span>`}
-  else if(p.comp&&c.dx===0&&c.dy===0)inner='◆';
-  h+=`<button class="slot ${p.comp?'comp':'loot'}${p.partial?' part':''}${cargoSel===p.item.id?' sel':''}" style="${st}" data-act="pick" data-id="${esc(p.item.id)}" title="${esc(p.item.name)} · ${fmt(p.item.tons)} t" aria-label="${esc(p.item.name)}, ${fmt(p.item.tons)} tons">${inner}</button>`}
+ for(const p of L2.pl){const it=p.item,ic=icon(itemIcon(it)),sel=cargoSel===it.id?' sel':'';
+  for(const c of p.shape.cells){let st=`grid-column:${p.x+c.dx+1};grid-row:${p.y+c.dy+1}`,inner='';
+   if(p.comp){const set=new Set(p.shape.cells.map(t=>t.dx+','+t.dy)),e=(dx,dy)=>!set.has((c.dx+dx)+','+(c.dy+dy));st+=`;--bt:${e(0,-1)?1:0};--br:${e(1,0)?1:0};--bb:${e(0,1)?1:0};--bl:${e(-1,0)?1:0}`}
+   else{const f=p.partial?Math.max(.1,(it.tons%1)):1;if(p.partial)st+=`;--f:${f}`;inner=`<span class="ti">${ic}</span>`}
+   h+=`<button class="slot ${p.comp?'comp':'cg cat-'+esc(it.category)}${p.partial?' part':''}${sel}" style="${st}" data-act="pick" data-id="${esc(it.id)}" title="${esc(it.name)} · ${fmt(it.tons)} t" aria-label="${esc(it.name)}, ${fmt(it.tons)} tons">${inner}</button>`}
+  if(p.comp){const full=Math.max(1,Math.floor(p.shape.cells.length/p.shape.w)),big=p.shape.w>=2&&full>=2,mid=p.shape.w>=2;
+   h+=`<div class="clabel${sel}${big?' big':mid?' mid':''}" style="grid-column:${p.x+1}/span ${p.shape.w};grid-row:${p.y+1}/span ${full}" aria-hidden="true">${ic}${mid?`<b>${esc(it.name)}</b>`:''}<small>${fmt(it.tons)} t</small></div>`}}
  return {html:`<div class="storage-grid" style="grid-template-rows:repeat(${L2.rows},var(--slot))">${h}</div>`,overflow:L2.overflow}}
+/* metal fuel cylinder: chrome caps, glass, liquid with a moving surface */
+function fuelGauge(pct,big){pct=clamp(+pct||0,0,100);const top=34,bot=226,y=bot-(bot-top)*pct/100,low=pct<25,id='g'+Math.random().toString(36).slice(2,7);
+ const tick=(f,l)=>{const ty=bot-(bot-top)*f;return `<path d="M106 ${ty}h12" class="gt"/><text x="124" y="${ty+5}" class="gl">${l}</text>`};
+ return `<svg class="gauge${big?' big':''}" viewBox="0 0 150 262" role="img" aria-label="Fuel ${Math.round(pct)} percent"><defs>
+ <linearGradient id="${id}c" x1="0" x2="1"><stop offset="0" stop-color="#3b464e"/><stop offset=".22" stop-color="#c9d3da"/><stop offset=".38" stop-color="#f4f8fa"/><stop offset=".55" stop-color="#8996a0"/><stop offset=".8" stop-color="#4a565f"/><stop offset="1" stop-color="#a3b0b9"/></linearGradient>
+ <linearGradient id="${id}l" x1="0" x2="1"><stop offset="0" stop-color="${low?'#7a4a0c':'#05626f'}"/><stop offset=".35" stop-color="${low?'#f4b544':'#3fe3f2'}"/><stop offset=".65" stop-color="${low?'#d18a1f':'#18b2c4'}"/><stop offset="1" stop-color="${low?'#5f3606':'#04505b'}"/></linearGradient>
+ <linearGradient id="${id}g" x1="0" x2="1"><stop offset="0" stop-color="#0b1a22"/><stop offset=".5" stop-color="#132a35"/><stop offset="1" stop-color="#08141b"/></linearGradient>
+ <clipPath id="${id}k"><rect x="20" y="${top}" width="80" height="${bot-top}" rx="6"/></clipPath></defs>
+ <rect x="20" y="${top}" width="80" height="${bot-top}" rx="6" fill="url(#${id}g)"/>
+ <g clip-path="url(#${id}k)">${pct>0?`<rect x="20" y="${y}" width="80" height="${bot-y+2}" fill="url(#${id}l)"/><ellipse class="wave" cx="60" cy="${y}" rx="40" ry="5" fill="${low?'#ffd58a':'#a6f6ff'}" opacity=".75"/>`:''}
+ <rect x="27" y="${top}" width="9" height="${bot-top}" rx="4.5" fill="#fff" opacity=".13"/><rect x="88" y="${top}" width="4" height="${bot-top}" rx="2" fill="#fff" opacity=".07"/></g>
+ <rect x="20" y="${top}" width="80" height="${bot-top}" rx="6" fill="none" stroke="#0a0f13" stroke-width="2"/>
+ <rect x="40" y="4" width="40" height="12" rx="3" fill="url(#${id}c)"/><rect x="12" y="14" width="96" height="24" rx="6" fill="url(#${id}c)" stroke="#20292f"/>
+ <rect x="12" y="222" width="96" height="26" rx="6" fill="url(#${id}c)" stroke="#20292f"/><rect x="30" y="246" width="60" height="10" rx="3" fill="url(#${id}c)"/>
+ ${[24,60,96].map(x=>`<circle cx="${x}" cy="26" r="2.4" class="rv"/><circle cx="${x}" cy="235" r="2.4" class="rv"/>`).join('')}
+ ${tick(1,'F')}${tick(.75,'¾')}${tick(.5,'½')}${tick(.25,'¼')}${tick(0,'E')}</svg>`}
+const segBar=(pct,cls='')=>`<div class="segbar ${cls}"><i style="width:${clamp(+pct||0,0,100)}%"></i></div>`;
 function itemEditor(it){const ok=editPerm(it),frac=it.category!=='upgrade'&&!Number.isInteger(+it.tons),d=ok?'':'disabled';
- return `<div class="card" id="itemEd"><h3>${esc(it.name)}</h3><p class="muted small">${esc(DB.cats[it.category]||it.category)}${ok?'':' · view only'}</p><div class="form">
+ return `<div id="itemEdForm"><div class="ptitle">Edit item<i class="chev"></i></div><h3>${esc(it.name)}</h3><p class="muted small">${esc(DB.cats[it.category]||it.category)}${ok?'':' · view only'}</p><div class="form">
  <label>Name<input id="eName" maxlength="80" value="${esc(it.name)}" ${d}></label>
- <div class="two"><label>Tons<input id="eTons" type="number" min="${frac?.1:1}" step="${frac?.1:1}" value="${it.tons}" ${d}></label><label>Storage color<input id="eColor" type="color" value="${cColor(it)}" ${d}></label></div>
+ <label>Tons<input id="eTons" type="number" min="${frac?.1:1}" step="${frac?.1:1}" value="${it.tons}" ${d}></label>
  ${it.category!=='upgrade'?`<label class="check"><input type="checkbox" id="eFrac" ${frac?'checked':''} ${d}> Allow tenths of a ton</label>`:''}
  ${it.category==='loot'||it.category==='other'?`<label>Sells as<select id="eGood" ${d}><option value="">${TRADE_PRICE.has(it.name)?'Its own name ('+esc(it.name)+')':'Not a trade good'}</option>${PRICE_ROWS.map(r=>`<option${it.good===r[0]?' selected':''}>${esc(r[0])}</option>`).join('')}</select></label>`:''}
  <label>Description or function<textarea id="eDesc" maxlength="1000" ${d}>${esc(it.description||'')}</textarea></label></div>
- <div class="acts"><button data-act="saveItem" ${d}>Save item</button><button class="alt" data-act="resetColor" ${d}>Default color</button><button class="danger" data-act="removeItem" ${d}>Remove</button><button class="alt" data-act="closeItem">Close</button></div></div>`}
-page('cargo','Cargo',()=>{const S=DB.set,used=usedTons(),deck=deckHTML(),it=DB.items.find(x=>x.id===cargoSel),addOK=can('cargoEdit')||can('upgradesEdit');
- view('cargo',head('Cargo Deck','Each square is one ton. Installed components keep their shape; cargo fills the rest, with quarter marks for part tons. Select a square to inspect or edit it.',`<div class="stat"><small>Used</small><strong>${fmt(used)} / ${fmt(S.capacity)} t</strong></div>`)+`
- <div class="deck"><div>${deck.html}<div class="legend"><span><i style="background:#375c91"></i>Ship component</span><span><i style="background:#8a6232"></i>Cargo and consumables</span><span><i style="background:#0c2431;border:1px solid #2c4a5a"></i>Free</span></div>${deck.overflow.length?`<p class="bad">Cannot fit: ${esc(deck.overflow.join(', '))}. Remove cargo or raise capacity in GM Settings.</p>`:''}</div>
- <div style="flex:1 1 300px">${it?itemEditor(it):'<div class="card"><p class="muted">Select a square on the deck to see what is stored there.</p></div>'}</div></div>
+ <div class="acts"><button data-act="saveItem" ${d}>Save item</button><button class="alt" data-act="cancelEdit">Cancel</button></div></div>`}
+let cargoEditing=false;
+function itemView(it){const ok=editPerm(it),comp=it.category==='upgrade',slots=Math.ceil(+it.tons-1e-9);
+ return `<div class="frame selpanel" id="itemEd"><div class="ptitle">Selected item<i class="chev"></i></div>
+ <div class="selitem"><span class="selic ${comp?'comp':'cat-'+esc(it.category)}">${icon(itemIcon(it))}</span><div><b>${esc(it.name)}</b><small>${esc(DB.cats[it.category]||it.category)}</small></div></div>
+ <dl class="kv tight"><dt>Quantity</dt><dd>${fmt(it.tons)} t</dd><dt>Volume</dt><dd>${slots} slot${slots===1?'':'s'}</dd><dt>Location</dt><dd>${comp?'Installed':'Cargo bay'}</dd>${it.good?`<dt>Sells as</dt><dd>${esc(it.good)}</dd>`:''}</dl>
+ ${it.description?`<p class="desc">${esc(it.description)}</p>`:''}
+ <div class="acts col">${ok?`<button class="alt" data-act="editItem">${icon('notes')} Edit item</button><button class="danger" data-act="removeItem">${icon('salvage')} Remove</button>`:'<p class="muted small">View only. The GM can give permission to change cargo.</p>'}<button class="alt" data-act="closeItem">Close</button></div></div>`}
+page('cargo','Cargo',()=>{const S=DB.set,used=usedTons(),deck=deckHTML(),it=DB.items.find(x=>x.id===cargoSel),addOK=can('cargoEdit')||can('upgradesEdit'),comp=DB.items.filter(x=>x.category==='upgrade').reduce((a,x)=>a+(+x.tons||0),0),free=Math.max(0,S.capacity-used),up=S.capacity?100*used/S.capacity:0,fp=S.fuelCap?100*DB.fuel/S.fuelCap:0;
+ if(!it)cargoEditing=false;
+ view('cargo',head('Cargo & Storage','Each square is one ton. Installed components keep their shape; cargo fills the rest, and a part-filled square shows how much of the ton is used. Select a square to inspect it.')+`
+ <div class="bay">
+ <section class="frame deckframe"><div class="plate"><span>Cargo bay / storage</span><i class="stripes" aria-hidden="true"></i><small>Deck 01<br>Bay 01</small></div>
+  <div class="deckwell">${deck.html}</div>
+  <div class="legend"><span><i class="lg comp"></i>Ship component</span><span><i class="lg cg"></i>Cargo</span><span><i class="lg food"></i>Food</span><span><i class="lg repair"></i>Repair parts</span><span><i class="lg free"></i>Free</span></div>
+  ${deck.overflow.length?`<p class="bad">Cannot fit: ${esc(deck.overflow.join(', '))}. Remove cargo or raise capacity in GM Settings.</p>`:''}</section>
+ ${it?(cargoEditing?`<div class="frame selpanel">${itemEditor(it)}</div>`:itemView(it)):`<div class="frame selpanel"><div class="ptitle">Selected item<i class="chev"></i></div><p class="muted">Select a square on the deck to see what is stored there.</p></div>`}
+ <section class="frame status"><div class="ptitle">Ship status<i class="chev"></i></div>
+  <div class="gwrap">${fuelGauge(fp)}<div class="gread"><small>Fuel</small><b>${fmt(DB.fuel)} / ${fmt(S.fuelCap)} t</b><strong>${Math.round(fp)}%</strong></div></div>
+  <ul class="caplist"><li>${icon('cargo')}<span>Cargo capacity</span><b>${fmt(S.capacity)} t</b></li><li>${icon('cargo')}<span>Used</span><b>${fmt(used)} t</b></li><li>${icon('cargo')}<span>Available</span><b class="ok">${fmt(free)} t</b></li><li>${icon('gear')}<span>Components</span><b>${fmt(comp)} t</b></li></ul></section>
+ </div>
+ <div class="frame statbar"><span class="sbi">${icon('cargo')}</span><div><small>Total capacity</small><b>${fmt(S.capacity)} t</b></div><div><small>Used</small><b>${fmt(used)} t</b></div><div><small>Available</small><b class="ok">${fmt(free)} t</b></div><div class="grow"><small>Utilization</small><div class="util">${segBar(up,up>90?'red':'amber')}<b>${Math.round(up)}%</b></div></div></div>
  <h3 style="margin-top:24px">Inventory</h3><div class="scroll"><table><thead><tr><th>Item</th><th>Category</th><th class="n">Tons</th><th></th></tr></thead><tbody>${DB.items.map(x=>`<tr><td>${esc(x.name)}${x.good?` <span class="pill">sells as ${esc(x.good)}</span>`:''}</td><td>${esc(DB.cats[x.category]||x.category)}</td><td class="n">${fmt(x.tons)} t</td><td class="n"><button class="btn small alt" data-act="pick" data-id="${esc(x.id)}">Open</button></td></tr>`).join('')}</tbody></table></div>
  <div class="card" style="margin-top:20px"><h3>Add cargo or a component</h3><div class="row">
   <label class="f grow">Name<input id="aName" maxlength="80" ${addOK?'':'disabled'}></label>
@@ -74,14 +110,13 @@ page('cargo','Cargo',()=>{const S=DB.set,used=usedTons(),deck=deckHTML(),it=DB.i
   <label class="check"><input type="checkbox" id="aFrac" data-on="aFrac" ${addOK?'':'disabled'}> Tenths of a ton</label></div>
   <div class="row"><label class="f grow">Description, optional<input id="aDesc" maxlength="1000" ${addOK?'':'disabled'}></label><button class="btn" data-act="addItem" ${addOK?'':'disabled'}>Add item</button></div>
   ${addOK?'':'<p class="note">You do not have permission to change cargo. The GM can grant it in Permissions.</p>'}</div>`)},{acts:{
- pick(b){cargoSel=b.dataset.id;render();const e=$('itemEd');if(e)e.scrollIntoView({block:'nearest',behavior:RM.matches?'auto':'smooth'})},
- closeItem(){cargoSel=null;render()},
- resetColor(){const it=DB.items.find(x=>x.id===cargoSel);if(it)$('eColor').value=it.category==='upgrade'?'#375c91':'#8a6232'},
+ pick(b){cargoSel=b.dataset.id;cargoEditing=false;render();const e=$('itemEd');if(e)e.scrollIntoView({block:'nearest',behavior:RM.matches?'auto':'smooth'})},
+ closeItem(){cargoSel=null;cargoEditing=false;render()},editItem(){cargoEditing=true;render()},cancelEdit(){cargoEditing=false;render()},
  saveItem(){const it=DB.items.find(x=>x.id===cargoSel);if(!it||!editPerm(it))return;const name=$('eName').value.trim(),tons=num('eTons'),frac=it.category!=='upgrade'&&$('eFrac')&&$('eFrac').checked;
   if(!name||!validTons(tons,frac))return toast('Enter a name and a positive tonnage in '+(frac?'tenths.':'whole tons.'));
-  const upd={...it,name,tons,color:$('eColor').value,description:$('eDesc').value.trim(),good:$('eGood')?$('eGood').value:it.good||''};
+  const upd={...it,name,tons,description:$('eDesc').value.trim(),good:$('eGood')?$('eGood').value:it.good||''};
   const lay=buildLayout(DB.items.map(x=>x===it?upd:x),DB.set.capacity);if(lay.overflow.length)return toast('Not enough space for '+lay.overflow.join(', ')+'.');
-  Object.assign(it,upd);commit(`Updated cargo item ${name} (${fmt(tons)} t)`)},
+  Object.assign(it,upd);cargoEditing=false;commit(`Updated cargo item ${name} (${fmt(tons)} t)`)},
  async removeItem(){const it=DB.items.find(x=>x.id===cargoSel);if(!it||!editPerm(it))return;if(!await confirmDlg('Remove item',`Remove ${it.name} (${fmt(it.tons)} t) from the ship?`,'Remove',true))return;DB.items=DB.items.filter(x=>x!==it);cargoSel=null;commit('Removed cargo item '+it.name)},
  aCat(){const up=$('aCat').value==='upgrade';$('aFrac').checked=up?false:$('aFrac').checked;$('aFrac').disabled=up;ACTS.cargo.aFrac()},
  aFrac(){const f=$('aFrac').checked;$('aTons').step=f?'0.1':'1';$('aTons').min=f?'0.1':'1'},
@@ -125,8 +160,8 @@ const scoopResult=e=>SCOOP_TABLE.find(r=>e>=r[0]);
 const scoopRulesHTML=`<details class="more"><summary>Scooping rules</summary><p class="small">Pilot 8+, 1D6 hours per attempt. Safe +2, Normal 0, Dangerous −2. Each further attempt in the same session takes a cumulative −2 (second −2, third −4, fourth −6, fifth −8). Refined fuel goes straight into the tanks; anything over capacity is lost.</p>
  <table><thead><tr><th>Effect</th><th class="n">Fuel</th><th>Consequence</th></tr></thead><tbody><tr><td>+6 or more</td><td class="n">25 t</td><td>None</td></tr><tr><td>+4 to +5</td><td class="n">20 t</td><td>None</td></tr><tr><td>+2 to +3</td><td class="n">15 t</td><td>None</td></tr><tr><td>0 to +1</td><td class="n">10 t</td><td>None</td></tr><tr><td>−1</td><td class="n">7.5 t</td><td>None</td></tr><tr><td>−2 to −3</td><td class="n">5 t</td><td>1D6 Hull damage</td></tr><tr><td>−4 to −5</td><td class="n">2.5 t</td><td>2D6 Hull damage</td></tr><tr><td>−6 or less</td><td class="n">0 t</td><td>Critical hit; forced withdrawal</td></tr></tbody></table></details>`;
 page('fuel','Fuel',()=>{const S=DB.set,cap=S.fuelCap,pct=cap?100*DB.fuel/cap:0,miss=Math.max(0,cap-DB.fuel),cost=Math.round(miss*S.fuelPrice),y=shipSys(),sc=DB.scoop,cond=y&&y.gas?(y.scoop||'normal'):'',same=sc.hex===DB.ship&&sc.attempts>0,att=same?sc.attempts:0,canScoop=can('scoopFuel')&&!(same&&sc.ended);
- view('fuel',head('Fuel','Fuel sits in dedicated tanks, not cargo space. Jumps use 4 t per parsec and cryopods 1 t per sleeper per week.')+`
- <div class="grid2"><div class="card"><h3>Fuel tank</h3><div class="flex"><div class="tank" role="img" aria-label="Fuel ${Math.round(pct)} percent"><i style="height:${clamp(pct,0,100)}%"></i><b style="top:25%"></b><b style="top:50%"></b><b style="top:75%"></b></div>
+ view('fuel',head('Fuel',`Fuel sits in dedicated tanks, not cargo space. Jumps use ${fmt(S.jumpFuel)} t per parsec and cryopods ${fmt(S.cryoFuel)} t per sleeper per week.`)+`
+ <div class="grid2"><div class="card"><h3>Fuel tank</h3><div class="flex">${fuelGauge(pct,true)}
  <div style="flex:1 1 200px"><div class="big">${fmt(DB.fuel)} t</div><p class="muted">of ${fmt(cap)} t · ${Math.round(pct)}% full</p>
  <div class="row"><label class="f">Set fuel (t)<input id="fSet" type="number" min="0" max="${cap}" step="0.5" value="${fmt(DB.fuel)}" ${can('suppliesEdit')?'':'disabled'}></label><button class="btn alt" data-act="setFuel" ${can('suppliesEdit')?'':'disabled'}>Set fuel</button></div>
  <h4>Buy fuel</h4><p class="small">${fmt(miss)} t needed × ${money(S.fuelPrice)} per ton = <b>${money(cost)}</b>. Treasury holds ${money(DB.credits)}.</p>
