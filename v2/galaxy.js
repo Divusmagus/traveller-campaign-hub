@@ -153,9 +153,9 @@ page('travel','Travel',()=>{indexSystems();const T=DB.travel,S=DB.set,c=travelCa
   if(!await confirmDlg('Apply journey',`${c.p} parsecs to ${dest!=null?placeName(dest):'an unnamed destination'}, ${c.weeks} weeks.\nUse ${fmt(c.tf)} t of fuel and ${fmt(c.fu)} t of food.\n${c.cryo} in cryosleep. Studies advance: ${advance?'yes':'no'}.`,'Apply journey'))return;
   DB.fuel=roundT(DB.fuel-c.tf);let left=c.fu;for(const x of DB.items.filter(x=>x.category==='food')){const n=Math.min(left,x.tons);x.tons=roundT(x.tons-n);left=roundT(left-n)}DB.items=DB.items.filter(x=>x.category!=='food'||x.tons>=.001);
   if(advance)DB.players.forEach((p,i)=>{if(p.skill.trim()&&!c.sleepers.includes(i))p.weeks+=c.weeks});
-  DB.calendar.day+=c.weeks*7;if(dest!=null){DB.ship=dest;const y=SBH.get(dest);if(y)(y.visits=y.visits||[]).push({date:today(),real:new Date().toISOString()});rangeKey='';route=null}
+  const from=DB.ship,d0=DB.calendar.day;DB.calendar.day+=c.weeks*7;logJourney({d0,d1:DB.calendar.day,from,to:dest,fromName:placeName(from),toName:dest!=null?placeName(dest):'',pc:c.p,weeks:c.weeks,fuel:roundT(c.tf),food:roundT(c.fu),sleep:c.cryo});if(dest!=null){DB.ship=dest;const y=SBH.get(dest);if(y)(y.visits=y.visits||[]).push({date:today(),real:new Date().toISOString()});rangeKey='';route=null}
   T.dest=-1;commit(`Journey: ${c.p} pc in ${c.weeks} weeks${dest!=null?' to '+placeName(dest):''}; used ${fmt(c.tf)} t fuel and ${fmt(c.fu)} t food; ${c.cryo} in cryosleep${c.cryo?' ('+c.sleepers.map(i=>DB.players[i].name).join(', ')+')':''}; studies ${advance?'advanced':'not advanced'}`);
-  toast(`Journey applied. It is now ${longDate(DB.calendar.day)}.`)}}});
+  toast(`Journey applied. It is now ${longDate(DB.calendar.day)}.`);if(gm()&&dest!=null)setTimeout(()=>arrivalEncounter(dest,DB.calendar.day),400)}}});
 
 /* ---------- trade (selling only) ---------- */
 let tradeSel={};

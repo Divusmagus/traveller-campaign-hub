@@ -9,7 +9,7 @@ create sequence if not exists public.hub2_seq;
 -- One row per shared document (ship, rules, notes...), per world and per mission.
 create table if not exists public.hub2_rows (
   campaign   uuid        not null,
-  kind       text        not null check (kind in ('doc','world','mission')),
+  kind       text        not null,
   id         text        not null check (length(id) between 1 and 80),
   data       jsonb       not null default '{}'::jsonb,
   gm_only    boolean     not null default false,
@@ -20,6 +20,10 @@ create table if not exists public.hub2_rows (
   primary key (campaign, kind, id)
 );
 create index if not exists hub2_rows_rev on public.hub2_rows (campaign, rev);
+-- v2.3: intel handouts and contacts are stored as rows too (safe to run again)
+alter table public.hub2_rows drop constraint if exists hub2_rows_kind_check;
+alter table public.hub2_rows add constraint hub2_rows_kind_check
+  check (kind in ('doc','world','mission','intel','contact'));
 
 -- Change history.
 create table if not exists public.hub2_audit (
@@ -64,7 +68,7 @@ begin
            'k', kind, 'id', id, 'rev', rev,
            'del', deleted or (gm_only and not g), 'gm', gm_only and g,
            'd', case when deleted or (gm_only and not g) then null
-                     when kind = 'world' and not g then data - 'gm'
+                     when kind in ('world','contact','intel') and not g then data - 'gm'
                      else data end) order by rev), '[]'::jsonb)
     into r
     from hub2_rows where campaign = p_campaign and rev > p_since;

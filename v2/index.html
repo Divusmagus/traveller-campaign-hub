@@ -3,8 +3,8 @@
 <title>Traveller Campaign Hub</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Rajdhani:wght@500;600;700&family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=2.2.0">
-<link rel="stylesheet" href="theme.css?v=2.2.0">
+<link rel="stylesheet" href="style.css?v=2.3.0">
+<link rel="stylesheet" href="theme.css?v=2.3.0">
 </head><body>
 <div id="app">
 <header class="top">
@@ -22,6 +22,9 @@
 <div id="setupBar" class="setupbar" hidden></div>
 <main id="views">
  <section class="view" id="v-overview" hidden></section>
+ <section class="view" id="v-timeline" hidden></section>
+ <section class="view" id="v-intel" hidden></section>
+ <section class="view" id="v-contacts" hidden></section>
  <section class="view" id="v-cargo" hidden></section>
  <section class="view" id="v-lockers" hidden></section>
  <section class="view" id="v-fuel" hidden></section>
@@ -39,6 +42,9 @@
    <button class="chip" data-layer="names" aria-pressed="true">System names</button>
    <button class="chip" data-layer="labels" aria-pressed="true">Region names</button>
    <button class="chip" data-layer="grid" aria-pressed="true">Hex grid</button>
+   <button class="chip" data-layer="trail" aria-pressed="true">Travel log</button>
+   <button class="chip" data-layer="contacts" aria-pressed="true">Contacts</button>
+   <button class="chip" id="frontBtn">Front history</button>
    <button class="chip gm" id="editBtn" aria-pressed="false">Edit worlds</button>
    <button class="chip gm" id="paintBtn" aria-pressed="false">Edit territory</button>
    <button class="chip gm" id="unpBtn" hidden>Worlds to place</button>
@@ -65,8 +71,9 @@
     <label>Tool <select id="tTool"><option value="select">Select hexes</option><option value="paint">Paint directly</option></select></label>
     <label>Territory <select id="paintReg"></select></label>
     <label>Brush <select id="brush"><option value="0" selected>1 hex</option><option value="1">7 hexes</option><option value="2">19 hexes</option></select></label>
-    <button id="tApply">Apply to 0 hexes</button><button id="tClear" class="alt">Clear</button><button id="undo" class="alt">Undo</button><button id="tManage" class="alt">Territory types</button><button id="paintDone">Done</button>
+    <button id="tApply">Apply to 0 hexes</button><button id="tClear" class="alt">Clear</button><button id="undo" class="alt">Undo</button><button id="tManage" class="alt">Territory types</button><button id="tFront" class="alt" title="Save the territory as it is now for the front history">Record front update</button><button id="paintDone">Done</button>
    </div>
+   <div id="frontBar" class="frontbar" hidden></div>
    <aside id="panel" hidden aria-live="polite"><button id="close" aria-label="Close">×</button><div id="pbody"></div></aside>
   </div>
  </section>
@@ -88,15 +95,18 @@
 <div id="toast" hidden role="status"><span id="toastMsg"></span><button id="toastX" hidden>Cancel</button></div>
 <div id="dlg" hidden><div class="dbox" role="dialog" aria-modal="true" aria-labelledby="dlgTitle"><h2 id="dlgTitle"></h2><div id="dlgBody"></div><div class="acts" id="dlgActs"></div></div></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="icons.js?v=2.2.0"></script>
-<script src="geo.js?v=2.2.0"></script>
-<script src="core.js?v=2.2.0"></script>
-<script src="chart.js?v=2.2.0"></script>
-<script src="ship.js?v=2.2.0"></script>
-<script src="galaxy.js?v=2.2.0"></script>
-<script src="ops.js?v=2.2.0"></script>
-<script src="crew.js?v=2.2.0"></script>
-<script src="admin.js?v=2.2.0"></script>
-<script src="sync.js?v=2.2.0"></script>
-<script src="main.js?v=2.2.0"></script>
+<script src="icons.js?v=2.3.0"></script>
+<script src="geo.js?v=2.3.0"></script>
+<script src="lore.js?v=2.3.0"></script>
+<script src="core.js?v=2.3.0"></script>
+<script src="chart.js?v=2.3.0"></script>
+<script src="ship.js?v=2.3.0"></script>
+<script src="galaxy.js?v=2.3.0"></script>
+<script src="ops.js?v=2.3.0"></script>
+<script src="crew.js?v=2.3.0"></script>
+<script src="admin.js?v=2.3.0"></script>
+<script src="timeline.js?v=2.3.0"></script>
+<script src="intel.js?v=2.3.0"></script>
+<script src="sync.js?v=2.3.0"></script>
+<script src="main.js?v=2.3.0"></script>
 </body></html>

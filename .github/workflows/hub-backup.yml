@@ -1,0 +1,32 @@
+# Every three days: wake the Supabase project (free projects pause after a week with no
+# activity) and, if the secrets are set, save an encrypted backup of the v2 campaign.
+name: Campaign hub backup
+on:
+  schedule:
+    - cron: '17 11 */3 * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: hub-backup
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Wake the database and save a backup
+        env:
+          HUB_GM_EMAIL: ${{ secrets.HUB_GM_EMAIL }}
+          HUB_GM_PASSWORD: ${{ secrets.HUB_GM_PASSWORD }}
+          HUB_BACKUP_PASSPHRASE: ${{ secrets.HUB_BACKUP_PASSPHRASE }}
+        run: node scripts/hub-backup.mjs
+      - name: Commit the backup
+        run: |
+          git config user.name "hub-backup"
+          git config user.email "hub-backup@users.noreply.github.com"
+          git add backups || true
+          if git diff --cached --quiet; then echo "Nothing new to commit."; exit 0; fi
+          git commit -m "Campaign backup $(date -u +%F)"
+          git push

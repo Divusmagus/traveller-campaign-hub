@@ -1,7 +1,7 @@
 /* Online play: Supabase storage, GM sign-in, live updates between devices,
    who is online, and the site version. Without a connection (or inside a preview frame)
    the hub runs as a local prototype that saves in this browser only. */
-const APP_VERSION='2.2.0';
+const APP_VERSION='2.3.0';
 const CAMPAIGN_ID='21840000-0000-4000-8000-000000000001';
 const SUPABASE_URL='https://zutsfliszfgdzlbfgttt.supabase.co';
 const SUPABASE_KEY='sb_publishable_1YMhQREfZlITx9ewH2z33w_QDDEu5yY';
@@ -10,11 +10,15 @@ const PREF_KEY='traveller-hub-v2-me';
 
 /* How the campaign is split into rows on the server. Players may save the first three
    documents; the rest, every world and every mission need the GM. */
-const DOC_KEYS={ship:['calendar','locked','players','fuel','hull','credits','items','lockers','pay','ship'],
+const DOC_KEYS={ship:['calendar','locked','players','fuel','hull','credits','items','lockers','pay','ship','travelLog'],
  live:['travel','repair','trade','quote','scoop','salvage'],
  notes:['notes'],
  rules:['mapV','set','perms','cats','species','terr','territory','folders','unplaced','music','icons','iconRules'],
- gm:['encounters','ships','fleet']};
+ gm:['encounters','ships','fleet','encLog'],
+ lore:['lore'],
+ front:['front']};
+/* lists stored one row per entry; gm says which entries players must not receive */
+const KINDS={world:{arr:'systems',key:'i',gm:y=>!y.rev},mission:{arr:'missions',key:'id',gm:m=>m.status==='hidden'},intel:{arr:'intel',key:'id',gm:x=>!!x.hidden},contact:{arr:'contacts',key:'id',gm:x=>!!x.hidden}};
 const PLAYER_DOCS=new Set(['ship','live','notes']);
 
 const NET={mode:'local',client:null,gm:false,email:'',status:'local',err:'',since:0,base:new Map(),logs:[],empty:false,
@@ -32,14 +36,13 @@ function savePrefs(){try{localStorage.setItem(PREF_KEY,JSON.stringify({role:DB.r
 /* ---------- rows ---------- */
 function liveRows(){const m=new Map();
  for(const [id,keys] of Object.entries(DOC_KEYS)){const d={};for(const k of keys)if(DB[k]!==undefined)d[k]=DB[k];m.set('doc:'+id,{k:'doc',id,d,gm:id==='gm'})}
- for(const y of DB.systems)m.set('world:'+y.i,{k:'world',id:String(y.i),d:y,gm:!y.rev});
- for(const x of DB.missions)m.set('mission:'+x.id,{k:'mission',id:String(x.id),d:x,gm:x.status==='hidden'});
+ for(const [k,K] of Object.entries(KINDS))for(const x of DB[K.arr]||[])m.set(k+':'+x[K.key],{k,id:String(x[K.key]),d:x,gm:K.gm(x)});
  return m}
 const mayPush=r=>NET.gm||(r.k==='doc'&&PLAYER_DOCS.has(r.id))||(r.k==='world'&&!r.gm);
 function getLocal(k,id){if(k==='doc'){const keys=DOC_KEYS[id];if(!keys)return undefined;const d={};for(const x of keys)if(DB[x]!==undefined)d[x]=DB[x];return d}
- const arr=k==='world'?DB.systems:DB.missions,key=k==='world'?'i':'id';return arr.find(y=>String(y[key])===id)}
+ const K=KINDS[k];if(!K)return undefined;return (DB[K.arr]||[]).find(y=>String(y[K.key])===id)}
 function setLocal(k,id,v){if(k==='doc'){const keys=DOC_KEYS[id];if(!keys||!v)return;for(const x of keys)if(x in v)DB[x]=v[x];return}
- const key=k==='world'?'i':'id',name=k==='world'?'systems':'missions',arr=DB[name],at=arr.findIndex(y=>String(y[key])===id);
+ const K=KINDS[k];if(!K)return;const arr=DB[K.arr]||(DB[K.arr]=[]),at=arr.findIndex(y=>String(y[K.key])===id);
  if(v===undefined){if(at>=0)arr.splice(at,1);return}
  if(k==='world')v.i=+id;if(at>=0)arr[at]=v;else arr.push(v)}
 function collect(){const cur=liveRows(),out=[];
@@ -124,7 +127,7 @@ function addAudit(a){const e=a.c&&DB.audit.find(x=>x.c===a.c);if(e){e.s=a.s;retu
 /* after someone else's change: rebuild what depends on it, without disturbing typing */
 let renderWaiting=false;
 function afterRemote(ch){
- if(ch.has('rules')){const r=decodeTerr(DB.territory);if(r)reg=r;terrChanged()}
+ if(ch.has('rules')){const r=decodeTerr(DB.territory);if(r){if(frontLive)frontLive=r;else reg=r}terrChanged()}
  if(!NET.gm&&DB.role==='gm')DB.role='player';
  if(DB.me>=DB.players.length)DB.me=0;
  indexSystems();if(DB.missions.length>1)DB.missions.sort(misOrder);
@@ -146,7 +149,7 @@ function loadCache(){try{const c=JSON.parse(localStorage.getItem(CACHE_KEY));if(
 
 /* an empty campaign of the right shape, filled in by the server */
 let shellCache=null;
-function freshShell(){if(!shellCache){shellCache=freshDB();shellCache.systems=[];shellCache.missions=[];shellCache.notes=[];shellCache.audit=[];shellCache.unplaced=[];shellCache.lockers=[];shellCache.items=[]}return clone(shellCache)}
+function freshShell(){if(!shellCache){shellCache=freshDB();shellCache.systems=[];shellCache.missions=[];shellCache.intel=[];shellCache.contacts=[];shellCache.notes=[];shellCache.audit=[];shellCache.unplaced=[];shellCache.lockers=[];shellCache.items=[]}return clone(shellCache)}
 function skeleton(){const role=DB.role,meI=DB.me;DB={...freshShell(),role,me:meI};reg=TRACED.slice();NET.base=new Map();NET.since=0;terrChanged();indexSystems()}
 
 /* ---------- GM sign-in ---------- */
@@ -316,3 +319,11 @@ document.addEventListener('click',e=>{const t=e.target.closest('#music [data-m],
  if(m==='prev')musicGo((MUSIC.pref.song||0)-1,!a.paused);if(m==='next')musicGo((MUSIC.pref.song||0)+1,!a.paused)});
 document.addEventListener('change',e=>{if(e.target.id==='mSel')musicGo(+e.target.value,true)});
 document.addEventListener('input',e=>{if(e.target.id==='mVol'){MUSIC.pref.vol=+e.target.value;e.target.style.setProperty('--f',MUSIC.pref.vol);if(MUSIC.audio)MUSIC.audio.volume=MUSIC.pref.vol;savePrefs()}});
+
+/* ---------- automatic backups (made by the GitHub job, locked with the GM's passphrase) ---------- */
+async function decryptBackup(box,pass){const u=x=>Uint8Array.from(atob(x),c=>c.charCodeAt(0));
+ const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pass),'PBKDF2',false,['deriveKey']);
+ const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:u(box.salt),iterations:box.iter,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);
+ return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:u(box.iv)},key,u(box.data))))}
+function dbFromRows(rows){const d=freshShell();for(const r of rows){if(r.del||!r.d)continue;if(r.k==='doc'){for(const k of DOC_KEYS[r.id]||[])if(k in r.d)d[k]=clone(r.d[k])}else{const K=KINDS[r.k];if(!K)continue;const x=clone(r.d);if(r.k==='world')x.i=+r.id;(d[K.arr]=d[K.arr]||[]).push(x)}}
+ if(d.missions.length>1)d.missions.sort(misOrder);return d}

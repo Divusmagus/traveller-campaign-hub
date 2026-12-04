@@ -49,7 +49,7 @@ function freshDB(){const w=generateWorlds(),start='2264-06-17';return {v:1,mapV:
  salvage:{draft:[],pending:[],groups:[{id:'g1',ship:'fighter',count:1}]},
  pay:{last:0,accrued:0,paid:[],invoices:[]},
  scoop:{world:'',attempts:0,fuel:0,hours:0,events:[],ended:false},
- quote:null,icons:[],
+ quote:null,icons:[],lore:clone(LORE_DEFAULT),front:[],travelLog:[],encLog:[],gmEvents:[],intel:[],contacts:[],
  travel:{dest:-1,parsecs:7,eff:0,crew:5,sleepers:[],advance:true},
  audit:[]}}
 
@@ -60,7 +60,7 @@ function loadDB(){let s=null;try{s=JSON.parse(localStorage.getItem(KEY))}catch(e
 function encodeTerr(a){let s='';for(let i=0;i<N;i++)s+=String.fromCharCode(48+a[i]);return 'ACT2:'+COLS+'x'+ROWS+':'+s}
 function decodeTerr(t){const m=/^ACT([12]):(\d+)x(\d+):(.+)$/.exec(String(t||'').trim());if(!m||+m[2]!==COLS||+m[3]!==ROWS||m[4].length!==N)return null;const base=m[1]==='1'?65:48,a=new Uint8Array(N);for(let i=0;i<N;i++){const v=m[4].charCodeAt(i)-base;if(v<0||v>74)return null;a[i]=v}return a}
 let storageWarned=false;
-function persist(){DB.territory=encodeTerr(reg);if(typeof online==='function'&&online()){saveCacheSoon();schedulePush();return}try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){if(!storageWarned){storageWarned=true;toast('This browser would not save the campaign. Use GM Settings to copy a backup.')}}}
+function persist(){DB.territory=encodeTerr(typeof frontLive!=='undefined'&&frontLive?frontLive:reg);if(typeof online==='function'&&online()){saveCacheSoon();schedulePush();return}try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){if(!storageWarned){storageWarned=true;toast('This browser would not save the campaign. Use GM Settings to copy a backup.')}}}
 
 /* roles and permissions */
 const gm=()=>DB.role==='gm';
@@ -98,7 +98,7 @@ function copyDlg(title,text,note){return dialog(title,`${note?`<p class="muted">
 function copyText(ta){navigator.clipboard.writeText(ta.value).then(()=>toast('Copied.'),()=>{ta.select();toast('Copy was blocked here. The text is selected, so copy it by hand.')})}
 
 /* pages and routing */
-const GROUPS=[{id:'ship',label:'Ship',pages:['overview','cargo','lockers','fuel','treasury','hull']},{id:'galaxy',label:'Galaxy',pages:['chart','systems','travel','trade']},{id:'ops',label:'Operations',pages:['missions','salvage','encounters']},{id:'crew',label:'Crew',pages:['studies','pay','notes']},{id:'records',label:'Records',pages:['history','permissions','gm-settings']}];
+const GROUPS=[{id:'ship',label:'Ship',pages:['overview','cargo','lockers','fuel','treasury','hull']},{id:'galaxy',label:'Galaxy',pages:['chart','systems','travel','trade']},{id:'ops',label:'Operations',pages:['missions','intel','contacts','salvage','encounters']},{id:'crew',label:'Crew',pages:['studies','pay','notes']},{id:'chron',label:'Timeline',pages:['timeline']},{id:'records',label:'Records',pages:['history','permissions','gm-settings']}];
 const PAGES={},ACTS={};let current='overview';
 function page(id,label,renderFn,opts={}){PAGES[id]={id,label,render:renderFn,gm:!!opts.gm};ACTS[id]=opts.acts||{}}
 const groupOf=id=>GROUPS.find(g=>g.pages.includes(id));

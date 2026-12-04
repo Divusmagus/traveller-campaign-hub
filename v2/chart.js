@@ -1,5 +1,5 @@
 /* The star chart: territories, worlds, ship, mission pins, routes and GM editing. Reads and writes the shared campaign data. */
-const L={range:true,front:true,names:true,labels:true,grid:true,missions:true};
+const L={range:true,front:true,names:true,labels:true,grid:true,missions:true,trail:true,contacts:true};
 let CAP=14,route=null,sel=null,painting=false,stroke=null,undoStack=[],editMode=false,placing=null,placingWorld=null,pinHits=[],chartReady=false;
 const SBH=new Map();
 function indexSystems(){SBH.clear();for(const y of DB.systems)SBH.set(y.i,y)}
@@ -95,6 +95,7 @@ function frame(t){raf=0;if(current!=='chart'||!vw)return;
  if(mv){const p=new Path2D();addHex(p,mv.ghost);const ok=mv.ghost===mv.sys.i||!SBH.has(mv.ghost);g.fillStyle=ok?'rgba(95,214,230,.25)':'rgba(255,74,85,.3)';g.fill(p);g.lineWidth=2/s;g.strokeStyle=ok?'#5fd6e6':'#ff4a55';g.stroke(p)}
  g.setTransform(dpr,0,0,dpr,0,0);
  const P=i=>[CX[i]*s+V.tx,CY[i]*s+V.ty];
+ if(typeof drawExtras==='function')drawExtras(g,P,s,t);
  if(route&&route.path.length>1){g.strokeStyle='#5fd6e6';g.lineWidth=2.2;g.setLineDash([7,5]);g.lineDashOffset=RM.matches?0:-t/28;g.beginPath();route.path.forEach((y,k)=>{const [x,yy]=P(y.i);k?g.lineTo(x,yy):g.moveTo(x,yy)});g.stroke();g.setLineDash([])}
  const k=clamp(Math.sqrt(s/.45),.75,2.3),names=L.names&&s>=1.2,capNames=L.names&&s>=.38,G=gm();
  g.font=`600 ${s>=2?15:13}px 'Barlow Condensed',sans-serif`;g.textBaseline='middle';g.textAlign='left';g.lineJoin='round';
@@ -240,6 +241,7 @@ function tap(p){const wx=(p.x-V.tx)/V.s,wy=(p.y-V.ty)/V.s;if(!inArea(hexAt(wx,wy
   DB.systems.push(y);DB.unplaced=DB.unplaced.filter(u=>u!==w);placingWorld=null;hideToast();chartChanged('Placed '+y.name+' at hex '+hexCode(i));showSys(y);return}
  if(placing){const i=hexAt(wx,wy);if(i>=0){const m=placing;m.hex=i;placing=null;hideToast();chartChanged('Pinned '+m.title+' at '+placeName(i));showMission(m)}return}
  if(L.missions)for(const h of pinHits)if((h.x-p.x)**2+(h.y-p.y)**2<15*15){showMission(h.m);return}
+ const cn=typeof contactNear==='function'&&contactNear(p);if(cn!=null){showContactsAt(cn);return}
  const best=sysNear(p,18);if(best)showSys(best);else{const i=hexAt(wx,wy);if(i>=0)showHex(i);else closePanel()}}
 $('zin').onclick=()=>zoomAt(vw/2,vh/2,1.45);$('zout').onclick=()=>zoomAt(vw/2,vh/2,1/1.45);
 $('zfit').onclick=()=>{fit();clampView();req()};
