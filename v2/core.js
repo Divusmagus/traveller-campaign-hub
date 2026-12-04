@@ -8,7 +8,7 @@ const RM=matchMedia('(prefers-reduced-motion: reduce)');
 const KEY='traveller-hub-prototype-v1';
 const PLAYER_NAMES=['Jay','Joe','Dan','Matt','Paul'];
 const DIPLO_DEFAULT=[['Human',false,0,'allow'],['Hocek',false,0,'allow'],['Avari',false,0,'allow'],['Dorrak',true,0,'inherit'],['Selyri',true,0,'inherit'],['Veyrin',true,0,'inherit'],['Ilyr',true,0,'inherit'],['Talarin',true,0,'inherit'],['Nimiri',true,0,'inherit'],['Serathi',true,0,'inherit'],['Qesh',true,0,'inherit'],['Othari',true,0,'inherit'],['Velkari',true,0,'inherit'],['Kharak',false,0,'ban']].map(([name,accord,disp,policy])=>({name,accord,disp,policy}));
-const PERMS={cargoEdit:'Add, edit or remove ordinary cargo',upgradesEdit:'Install or remove ship components',suppliesEdit:'Set fuel tank contents',refuelShip:'Purchase ship fuel',creditAdjust:'Deposit or withdraw ship credits',creditPayout:'Distribute ship credits to crew',sellTrade:'Sell trade goods',scoopFuel:'Scoop fuel',repairShip:'Confirm repairs and use spare parts',applyJourney:'Apply journeys and deduct supplies',advanceTime:'Advance personal studies',studyEdit:'Edit own personal studies'};
+const PERMS={cargoEdit:'Add, edit or remove ordinary cargo',upgradesEdit:'Install or remove ship components',arrangeDeck:'Move and turn ship components on the cargo deck',suppliesEdit:'Set fuel tank contents',refuelShip:'Purchase ship fuel',creditAdjust:'Deposit or withdraw ship credits',creditPayout:'Distribute ship credits to crew',sellTrade:'Sell trade goods',scoopFuel:'Scoop fuel',repairShip:'Confirm repairs and use spare parts',applyJourney:'Apply journeys and deduct supplies',advanceTime:'Advance personal studies',studyEdit:'Edit own personal studies'};
 const STATUSES=['hidden','available','active','completed','failed'];
 const STATUS_LABEL={hidden:'Hidden (GM only)',available:'Available',active:'Active',completed:'Completed',failed:'Failed'};
 
@@ -39,7 +39,7 @@ function freshDB(){const w=generateWorlds(),start='2264-06-17';return {v:1,mapV:
  fuel:100,hull:100,credits:0,
  items:[{id:'i1',name:'Fighter dock',category:'upgrade',tons:9,description:'A dedicated docking facility for a fighter.'},{id:'i5',name:'Fuel refiner',category:'upgrade',tons:2,description:'Refines collected fuel for shipboard use.'},{id:'i6',name:'Drone fabricator',category:'upgrade',tons:3,description:'Fabricates and services deployable drones.'},{id:'i2',name:'Recovered salvage',category:'loot',tons:8,description:''},{id:'i7',name:'Advanced Weapons',category:'loot',tons:3,description:'Kharak weapon crates recovered at Teyara.'},{id:'i3',name:'Food',category:'food',tons:5,description:''},{id:'i4',name:'Repair parts',category:'repair',tons:7,description:''}],
  cats:{loot:'Loot / trade goods',food:'Food',repair:'Repair parts',upgrade:'Ship component (installed)',other:'Other'},
- perms:{cargoEdit:true,upgradesEdit:false,suppliesEdit:false,refuelShip:false,creditAdjust:false,creditPayout:false,sellTrade:false,scoopFuel:false,repairShip:false,applyJourney:false,advanceTime:false,studyEdit:true},
+ perms:{cargoEdit:true,upgradesEdit:false,arrangeDeck:true,suppliesEdit:false,refuelShip:false,creditAdjust:false,creditPayout:false,sellTrade:false,scoopFuel:false,repairShip:false,applyJourney:false,advanceTime:false,studyEdit:true},
  lockers:[{id:uid(),owner:'communal',name:'Vacc suit',qty:4,weight:8,notes:'Standard issue'},{id:uid(),owner:'0',name:'Medkit',qty:1,weight:1.5,notes:''}],
  missions:sampleMissions(w.systems,start),notes:[],
  systems:w.systems,folders:[],territory:'',ship:w.ship,unplaced:[],species:DIPLO_DEFAULT.map(x=>({...x})),
@@ -49,7 +49,7 @@ function freshDB(){const w=generateWorlds(),start='2264-06-17';return {v:1,mapV:
  salvage:{draft:[],pending:[],groups:[{id:'g1',ship:'fighter',count:1}]},
  pay:{last:0,accrued:0,paid:[],invoices:[]},
  scoop:{world:'',attempts:0,fuel:0,hours:0,events:[],ended:false},
- quote:null,
+ quote:null,icons:[],
  travel:{dest:-1,parsecs:7,eff:0,crew:5,sleepers:[],advance:true},
  audit:[]}}
 

@@ -37,25 +37,48 @@ let cargoSel=null;
 function componentShape(tons){const n=Math.max(1,Math.floor(tons));let w=Math.min(10,Math.ceil(Math.sqrt(n))),best=null;
  for(let width=1;width<=Math.min(10,n);width++)if(n%width===0){const h=n/width,sc=Math.abs(width-h);if(!best||sc<best.sc)best={w:width,sc}}
  if(best&&best.sc<=1)w=best.w;return {w,h:Math.ceil(n/w),cells:Array.from({length:n},(_,i)=>({dx:i%w,dy:Math.floor(i/w)}))}}
-function buildLayout(items,capacity){const cols=10,slots=Math.max(0,Math.ceil(capacity)),rows=Math.ceil(slots/cols),occ=Array(slots).fill(false),pl=[],overflow=[];
- const place=(item,shape,comp,partial)=>{for(let y=0;y<=rows-shape.h;y++)for(let x=0;x<=cols-shape.w;x++){const idx=shape.cells.map(c=>(y+c.dy)*cols+x+c.dx);if(idx.some(i=>i>=slots||occ[i]))continue;idx.forEach(i=>occ[i]=true);pl.push({item,x,y,shape,comp,partial});return true}return false};
- for(const it of items.filter(i=>i.category==='upgrade'))if(!place(it,componentShape(it.tons),true,false))overflow.push(it.name);
- for(const it of items.filter(i=>i.category!=='upgrade')){const n=Math.ceil(it.tons-1e-9);for(let i=0;i<n;i++)if(!place(it,{w:1,h:1,cells:[{dx:0,dy:0}]},false,i===n-1&&it.tons%1>1e-9)){overflow.push(it.name);break}}
+/* Deck layout. Components go where they were put (pos, rot), or first-fit if they have no
+   place yet. Cargo then fills the rest grouped by kind (food, repair parts, trade goods,
+   other) and by name, each item in one compact block next to its own kind where it can. */
+const CAT_ORDER={food:0,repair:1,loot:2,other:3};
+function compShape(it){const s=componentShape(it.tons);return it.rot?{w:s.h,h:s.w,cells:s.cells.map(c=>({dx:c.dy,dy:c.dx}))}:s}
+function buildLayout(items,capacity){const cols=10,slots=Math.max(0,Math.ceil(capacity)),rows=Math.ceil(slots/cols),occ=Array(slots).fill(null),pl=[],overflow=[];
+ const fits=(sh,x,y)=>{if(x<0||y<0||x+sh.w>cols)return null;const idx=sh.cells.map(c=>(y+c.dy)*cols+x+c.dx);return idx.every(i=>i<slots&&!occ[i])?idx:null};
+ const comps=items.filter(i=>i.category==='upgrade'),later=[];
+ for(const it of comps){const sh=compShape(it),p=it.pos,idx=p&&fits(sh,+p.x,+p.y);if(idx){idx.forEach(i=>occ[i]=it);pl.push({item:it,x:+p.x,y:+p.y,shape:sh,comp:true})}else later.push(it)}
+ for(const it of later){const sh=compShape(it);let done=false;for(let y=0;y<rows&&!done;y++)for(let x=0;x<=cols-sh.w&&!done;x++){const idx=fits(sh,x,y);if(idx){idx.forEach(i=>occ[i]=it);pl.push({item:it,x,y,shape:sh,comp:true});done=true}}if(!done)overflow.push(it.name)}
+ const nb=i=>{const x=i%cols,o=[];if(x>0)o.push(i-1);if(x<cols-1&&i+1<slots)o.push(i+1);if(i>=cols)o.push(i-cols);if(i+cols<slots)o.push(i+cols);return o};
+ const cargo=items.map((it,k)=>({it,k})).filter(o=>o.it.category!=='upgrade').sort((a,b)=>(CAT_ORDER[a.it.category]??4)-(CAT_ORDER[b.it.category]??4)||String(a.it.name).localeCompare(String(b.it.name))||a.k-b.k).map(o=>o.it);
+ const grow=(seed,n,cat)=>{const reg=[seed],inR=new Set(reg),front=new Map();
+  const add=j=>{for(const q of nb(j))if(!occ[q]&&!inR.has(q)){let sc=0;for(const z of nb(q))if(inR.has(z))sc+=2;else if(occ[z]&&occ[z].category===cat)sc+=1;front.set(q,sc-q*.001)}};add(seed);
+  while(reg.length<n&&front.size){let pick=-1,ps=-1e9;for(const [q,sc] of front)if(sc>ps){ps=sc;pick=q}front.delete(pick);reg.push(pick);inR.add(pick);add(pick)}
+  return reg.length===n?reg:null};
+ for(const it of cargo){const n=Math.ceil((+it.tons||0)-1e-9);if(n<=0)continue;const free=[];for(let i=0;i<slots;i++)if(!occ[i])free.push(i);if(free.length<n){overflow.push(it.name);continue}
+  let best=null,bs=1e9;
+  for(const seed of free){const reg=grow(seed,n,it.category);if(!reg)continue;const inR=new Set(reg);let open=0,same=0;
+   for(const r of reg)for(const q of nb(r)){if(inR.has(q))continue;if(!occ[q])open++;else if(occ[q].category===it.category)same++}
+   const sc=open-1.5*same+seed*.01;if(sc<bs){bs=sc;best=reg}}
+  if(!best){best=[];const left=new Set(free);while(best.length<n){const s=[...left][0],part=[s],seen=new Set(part);for(let k=0;k<part.length;k++)for(const q of nb(part[k]))if(left.has(q)&&!seen.has(q)){seen.add(q);part.push(q)}for(const q of part){if(best.length<n)best.push(q);left.delete(q)}}}
+  best.forEach((i,k)=>{occ[i]=it;pl.push({item:it,x:i%cols,y:Math.floor(i/cols),shape:{w:1,h:1,cells:[{dx:0,dy:0}]},comp:false,partial:k===n-1&&(+it.tons)%1>1e-9})})}
  return {cols,slots,rows,occ,pl,overflow}}
+const canArrange=()=>!DB.locked&&(gm()||DB.perms.arrangeDeck!==false);
+let moveId=null;
 const validHex=c=>/^#[0-9a-fA-F]{6}$/.test(c||'');
 const cColor=it=>validHex(it.color)?it.color:it.category==='upgrade'?'#375c91':'#8a6232';
 const cEdge=it=>validHex(it.color)?it.color:it.category==='upgrade'?'#93baf0':'#c79a5e';
 const editPerm=it=>can(it.category==='upgrade'?'upgradesEdit':'cargoEdit');
 function deckHTML(){const L2=buildLayout(DB.items,DB.set.capacity);let h='';
- for(let i=0;i<L2.slots;i++)if(!L2.occ[i])h+=`<div class="slot empty" style="grid-column:${i%10+1};grid-row:${Math.floor(i/10)+1}" aria-hidden="true"></div>`;
+ const mv=moveId&&DB.items.find(x=>x.id===moveId);
+ for(let i=0;i<L2.slots;i++)if(!L2.occ[i])h+=mv?`<button class="slot empty target" style="grid-column:${i%10+1};grid-row:${Math.floor(i/10)+1}" data-act="place" data-i="${i}" aria-label="Move ${esc(mv.name)} here"></button>`:`<div class="slot empty" style="grid-column:${i%10+1};grid-row:${Math.floor(i/10)+1}" aria-hidden="true"></div>`;
  for(const p of L2.pl){const it=p.item,ic=icon(itemIcon(it)),sel=cargoSel===it.id?' sel':'';
   for(const c of p.shape.cells){let st=`grid-column:${p.x+c.dx+1};grid-row:${p.y+c.dy+1}`,inner='';
    if(p.comp){const set=new Set(p.shape.cells.map(t=>t.dx+','+t.dy)),e=(dx,dy)=>!set.has((c.dx+dx)+','+(c.dy+dy));st+=`;--bt:${e(0,-1)?1:0};--br:${e(1,0)?1:0};--bb:${e(0,1)?1:0};--bl:${e(-1,0)?1:0}`}
    else{const f=p.partial?Math.max(.1,(it.tons%1)):1;if(p.partial)st+=`;--f:${f}`;inner=`<span class="ti">${ic}</span>`}
-   h+=`<button class="slot ${p.comp?'comp':'cg cat-'+esc(it.category)}${p.partial?' part':''}${sel}" style="${st}" data-act="pick" data-id="${esc(it.id)}" title="${esc(it.name)} · ${fmt(it.tons)} t" aria-label="${esc(it.name)}, ${fmt(it.tons)} tons">${inner}</button>`}
+   const act=mv?(it===mv?'data-act="cancelMove"':`data-act="place" data-i="${(p.y+c.dy)*10+p.x+c.dx}"`):`data-act="pick" data-id="${esc(it.id)}"`;
+   h+=`<button class="slot ${p.comp?'comp':'cg cat-'+esc(it.category)}${p.partial?' part':''}${sel}${mv&&it===mv?' moving':''}" style="${st}" ${act} title="${esc(it.name)} · ${fmt(it.tons)} t" aria-label="${esc(it.name)}, ${fmt(it.tons)} tons">${inner}</button>`}
   if(p.comp){const full=Math.max(1,Math.floor(p.shape.cells.length/p.shape.w)),big=p.shape.w>=2&&full>=2,mid=p.shape.w>=2;
    h+=`<div class="clabel${sel}${big?' big':mid?' mid':''}" style="grid-column:${p.x+1}/span ${p.shape.w};grid-row:${p.y+1}/span ${full}" aria-hidden="true">${ic}${mid?`<b>${esc(it.name)}</b>`:''}<small>${fmt(it.tons)} t</small></div>`}}
- return {html:`<div class="storage-grid" style="grid-template-rows:repeat(${L2.rows},var(--slot))">${h}</div>`,overflow:L2.overflow}}
+ return {html:`<div class="storage-grid${mv?' placing':''}" style="grid-template-rows:repeat(${L2.rows},var(--slot))">${h}</div>`,overflow:L2.overflow}}
 /* metal fuel cylinder: chrome caps, glass, liquid with a moving surface */
 function fuelGauge(pct,big){pct=clamp(+pct||0,0,100);const top=34,bot=226,y=bot-(bot-top)*pct/100,low=pct<25,id='g'+Math.random().toString(36).slice(2,7);
  const tick=(f,l)=>{const ty=bot-(bot-top)*f;return `<path d="M106 ${ty}h12" class="gt"/><text x="124" y="${ty+5}" class="gl">${l}</text>`};
@@ -79,6 +102,7 @@ function itemEditor(it){const ok=editPerm(it),frac=it.category!=='upgrade'&&!Num
  <label>Tons<input id="eTons" type="number" min="${frac?.1:1}" step="${frac?.1:1}" value="${it.tons}" ${d}></label>
  ${it.category!=='upgrade'?`<label class="check"><input type="checkbox" id="eFrac" ${frac?'checked':''} ${d}> Allow tenths of a ton</label>`:''}
  ${it.category==='loot'||it.category==='other'?`<label>Sells as<select id="eGood" ${d}><option value="">${TRADE_PRICE.has(it.name)?'Its own name ('+esc(it.name)+')':'Not a trade good'}</option>${PRICE_ROWS.map(r=>`<option${it.good===r[0]?' selected':''}>${esc(r[0])}</option>`).join('')}</select></label>`:''}
+ <div class="f">Icon<div class="iconpick" role="group" aria-label="Icon">${[{id:'',name:'Automatic, from the name'}].concat(iconChoices()).map(c=>`<button type="button" data-act="pickIcon" data-icon="${esc(c.id)}" aria-pressed="${(it.icon||'')===c.id&&(c.id===''||iconExists(c.id))||(c.id===''&&it.icon&&!iconExists(it.icon))}" title="${esc(c.name)}" ${d}>${icon(c.id||autoIcon(it))}${c.id?'':'<span>Auto</span>'}</button>`).join('')}</div></div>
  <label>Description or function<textarea id="eDesc" maxlength="1000" ${d}>${esc(it.description||'')}</textarea></label></div>
  <div class="acts"><button data-act="saveItem" ${d}>Save item</button><button class="alt" data-act="cancelEdit">Cancel</button></div></div>`}
 let cargoEditing=false;
@@ -87,14 +111,16 @@ function itemView(it){const ok=editPerm(it),comp=it.category==='upgrade',slots=M
  <div class="selitem"><span class="selic ${comp?'comp':'cat-'+esc(it.category)}">${icon(itemIcon(it))}</span><div><b>${esc(it.name)}</b><small>${esc(DB.cats[it.category]||it.category)}</small></div></div>
  <dl class="kv tight"><dt>Quantity</dt><dd>${fmt(it.tons)} t</dd><dt>Volume</dt><dd>${slots} slot${slots===1?'':'s'}</dd><dt>Location</dt><dd>${comp?'Installed':'Cargo bay'}</dd>${it.good?`<dt>Sells as</dt><dd>${esc(it.good)}</dd>`:''}</dl>
  ${it.description?`<p class="desc">${esc(it.description)}</p>`:''}
- <div class="acts col">${ok?`<button class="alt" data-act="editItem">${icon('notes')} Edit item</button><button class="danger" data-act="removeItem">${icon('salvage')} Remove</button>`:'<p class="muted small">View only. The GM can give permission to change cargo.</p>'}<button class="alt" data-act="closeItem">Close</button></div></div>`}
+ <div class="acts col">${comp&&canArrange()?`<div class="two"><button class="alt" data-act="moveComp">${icon('move')} Move</button><button class="alt" data-act="rotComp" ${compShape(it).w===compShape(it).h&&componentShape(it.tons).cells.length===compShape(it).w*compShape(it).h?'disabled':''}>${icon('rotate')} Rotate</button></div>`:''}${ok?`<button class="alt" data-act="editItem">${icon('edit')} Edit item</button><button class="danger" data-act="removeItem">${icon('trash')} Remove</button>`:'<p class="muted small">View only. The GM can give permission to change cargo.</p>'}<button class="alt" data-act="closeItem">Close</button></div></div>`}
+/* keep every component where it is now, so moving one does not shuffle the others */
+function freezeComps(){const L=buildLayout(DB.items,DB.set.capacity);for(const q of L.pl)if(q.comp)q.item.pos={x:q.x,y:q.y}}
 page('cargo','Cargo',()=>{const S=DB.set,used=usedTons(),deck=deckHTML(),it=DB.items.find(x=>x.id===cargoSel),addOK=can('cargoEdit')||can('upgradesEdit'),comp=DB.items.filter(x=>x.category==='upgrade').reduce((a,x)=>a+(+x.tons||0),0),free=Math.max(0,S.capacity-used),up=S.capacity?100*used/S.capacity:0,fp=S.fuelCap?100*DB.fuel/S.fuelCap:0;
  if(!it)cargoEditing=false;
  view('cargo',head('Cargo & Storage','Each square is one ton. Installed components keep their shape; cargo fills the rest, and a part-filled square shows how much of the ton is used. Select a square to inspect it.')+`
  <div class="bay">
  <section class="frame deckframe"><div class="plate"><span>Cargo bay / storage</span><i class="stripes" aria-hidden="true"></i><small>Deck 01<br>Bay 01</small></div>
   <div class="deckwell">${deck.html}</div>
-  <div class="legend"><span><i class="lg comp"></i>Ship component</span><span><i class="lg cg"></i>Cargo</span><span><i class="lg food"></i>Food</span><span><i class="lg repair"></i>Repair parts</span><span><i class="lg free"></i>Free</span></div>
+  ${moveId?'<p class="movenote">Moving a component: tap where its top-left corner should go, or tap it again to cancel.</p>':''}<div class="legend"><span><i class="lg comp"></i>Ship component</span><span><i class="lg cg"></i>Cargo</span><span><i class="lg food"></i>Food</span><span><i class="lg repair"></i>Repair parts</span><span><i class="lg free"></i>Free</span>${canArrange()?'<button class="btn small alt" data-act="resetDeck">Rearrange components</button>':''}</div>
   ${deck.overflow.length?`<p class="bad">Cannot fit: ${esc(deck.overflow.join(', '))}. Remove cargo or raise capacity in GM Settings.</p>`:''}</section>
  ${it?(cargoEditing?`<div class="frame selpanel">${itemEditor(it)}</div>`:itemView(it)):`<div class="frame selpanel"><div class="ptitle">Selected item<i class="chev"></i></div><p class="muted">Select a square on the deck to see what is stored there.</p></div>`}
  <section class="frame status"><div class="ptitle">Ship status<i class="chev"></i></div>
@@ -110,11 +136,21 @@ page('cargo','Cargo',()=>{const S=DB.set,used=usedTons(),deck=deckHTML(),it=DB.i
   <label class="check"><input type="checkbox" id="aFrac" data-on="aFrac" ${addOK?'':'disabled'}> Tenths of a ton</label></div>
   <div class="row"><label class="f grow">Description, optional<input id="aDesc" maxlength="1000" ${addOK?'':'disabled'}></label><button class="btn" data-act="addItem" ${addOK?'':'disabled'}>Add item</button></div>
   ${addOK?'':'<p class="note">You do not have permission to change cargo. The GM can grant it in Permissions.</p>'}</div>`)},{acts:{
- pick(b){cargoSel=b.dataset.id;cargoEditing=false;render();const e=$('itemEd');if(e)e.scrollIntoView({block:'nearest',behavior:RM.matches?'auto':'smooth'})},
- closeItem(){cargoSel=null;cargoEditing=false;render()},editItem(){cargoEditing=true;render()},cancelEdit(){cargoEditing=false;render()},
+ pick(b){cargoSel=b.dataset.id;cargoEditing=false;moveId=null;render();const e=$('itemEd');if(e)e.scrollIntoView({block:'nearest',behavior:RM.matches?'auto':'smooth'})},
+ closeItem(){cargoSel=null;cargoEditing=false;moveId=null;render()},
+ pickIcon(b){if(b.disabled)return;b.parentElement.querySelectorAll('[aria-pressed]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))},
+ moveComp(){if(!canArrange())return;moveId=cargoSel;render();toast('Tap the square where the top-left corner should go. Tap the component again to cancel.',true,()=>{moveId=null;render()})},
+ cancelMove(){moveId=null;hideToast();render()},
+ place(b){const it=DB.items.find(x=>x.id===moveId);if(!it||!canArrange())return;const i=+b.dataset.i,x=i%10,y=Math.floor(i/10);freezeComps();const old=it.pos;it.pos={x,y};
+  const L=buildLayout(DB.items,DB.set.capacity),pl=L.pl.find(q=>q.item===it);if(!pl||pl.x!==x||pl.y!==y||L.overflow.length){it.pos=old;return toast(L.overflow.length?'Moving it there would leave no room for '+[...new Set(L.overflow)].join(', ')+'.':'It does not fit there. Pick a spot with room for its shape.')}
+  moveId=null;hideToast();commit(`Moved ${it.name} on the cargo deck`)},
+ rotComp(){const it=DB.items.find(x=>x.id===cargoSel);if(!it||!canArrange())return;freezeComps();const old={rot:it.rot,pos:it.pos};it.rot=!it.rot;
+  let L=buildLayout(DB.items,DB.set.capacity),pl=L.pl.find(q=>q.item===it);if(!pl||pl.x!==(old.pos||{}).x||pl.y!==(old.pos||{}).y){delete it.pos;L=buildLayout(DB.items,DB.set.capacity)}
+  if(L.overflow.length){it.rot=old.rot;it.pos=old.pos;return toast('There is no room to turn it.')}const q=L.pl.find(z=>z.item===it);it.pos={x:q.x,y:q.y};commit(`Turned ${it.name} on the cargo deck`)},
+ async resetDeck(){if(!canArrange())return;if(!await confirmDlg('Rearrange the deck','Let the hub place every ship component again from the top-left, and repack the cargo around them?','Rearrange'))return;DB.items.forEach(x=>{delete x.pos;delete x.rot});commit('Rearranged the cargo deck')},editItem(){cargoEditing=true;render()},cancelEdit(){cargoEditing=false;render()},
  saveItem(){const it=DB.items.find(x=>x.id===cargoSel);if(!it||!editPerm(it))return;const name=$('eName').value.trim(),tons=num('eTons'),frac=it.category!=='upgrade'&&$('eFrac')&&$('eFrac').checked;
   if(!name||!validTons(tons,frac))return toast('Enter a name and a positive tonnage in '+(frac?'tenths.':'whole tons.'));
-  const upd={...it,name,tons,description:$('eDesc').value.trim(),good:$('eGood')?$('eGood').value:it.good||''};
+  const ip=document.querySelector('.iconpick [aria-pressed=true]'),upd={...it,name,tons,icon:ip?ip.dataset.icon:it.icon||'',description:$('eDesc').value.trim(),good:$('eGood')?$('eGood').value:it.good||''};
   const lay=buildLayout(DB.items.map(x=>x===it?upd:x),DB.set.capacity);if(lay.overflow.length)return toast('Not enough space for '+lay.overflow.join(', ')+'.');
   Object.assign(it,upd);cargoEditing=false;commit(`Updated cargo item ${name} (${fmt(tons)} t)`)},
  async removeItem(){const it=DB.items.find(x=>x.id===cargoSel);if(!it||!editPerm(it))return;if(!await confirmDlg('Remove item',`Remove ${it.name} (${fmt(it.tons)} t) from the ship?`,'Remove',true))return;DB.items=DB.items.filter(x=>x!==it);cargoSel=null;commit('Removed cargo item '+it.name)},
