@@ -7,14 +7,17 @@
 </head><body>
 <div id="app">
 <header class="top">
- <div class="brand"><h1>Traveller Campaign Hub</h1><span class="tag">Prototype</span></div>
+ <div class="brand"><h1>Traveller Campaign Hub</h1><button class="tag" id="verPill" title="Version and who is online">v2</button></div>
  <div class="status">
   <button class="datepill" id="dateBtn" title="Campaign date"><small>Campaign date</small><b id="campDate">—</b><span id="lockPill" hidden>Locked</span></button>
+  <button class="netpill" id="netBtn" data-state="connecting" title="Connection and who is online"><i></i><span id="netTxt">Connecting…</span></button>
+  <button class="netpill mbtn" id="musicBtn" data-m="toggle" hidden aria-label="Music" title="Campaign soundtrack">♫</button>
   <label class="who"><span class="sr">Playing as</span><select id="charSel" aria-label="Playing as"></select></label>
  </div>
  <nav class="groups" id="groups" aria-label="Sections"></nav>
  <nav class="subs" id="subs" aria-label="Pages"></nav>
 </header>
+<div id="setupBar" class="setupbar" hidden></div>
 <main id="views">
  <section class="view" id="v-overview" hidden></section>
  <section class="view" id="v-cargo" hidden></section>
@@ -79,8 +82,10 @@
  <section class="view" id="v-gm-settings" hidden></section>
 </main>
 </div>
+<aside id="music" class="music" hidden aria-label="Campaign soundtrack"><div class="mhead"><span id="mNow">Music</span><button class="mx" data-m="toggle" aria-label="Close music">✕</button></div><select id="mSel" aria-label="Song"></select><div class="mrow"><button data-m="prev" aria-label="Previous song">⏮</button><button data-m="play" id="mPlay" aria-label="Play or pause">▶</button><button data-m="next" aria-label="Next song">⏭</button><input id="mVol" type="range" min="0" max="1" step="0.05" aria-label="Volume"></div></aside>
 <div id="toast" hidden role="status"><span id="toastMsg"></span><button id="toastX" hidden>Cancel</button></div>
 <div id="dlg" hidden><div class="dbox" role="dialog" aria-modal="true" aria-labelledby="dlgTitle"><h2 id="dlgTitle"></h2><div id="dlgBody"></div><div class="acts" id="dlgActs"></div></div></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="geo.js"></script>
 <script src="core.js"></script>
 <script src="chart.js"></script>
@@ -89,5 +94,6 @@
 <script src="ops.js"></script>
 <script src="crew.js"></script>
 <script src="admin.js"></script>
+<script src="sync.js"></script>
 <script src="main.js"></script>
 </body></html>

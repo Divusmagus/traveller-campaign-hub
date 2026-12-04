@@ -60,7 +60,7 @@ function loadDB(){let s=null;try{s=JSON.parse(localStorage.getItem(KEY))}catch(e
 function encodeTerr(a){let s='';for(let i=0;i<N;i++)s+=String.fromCharCode(48+a[i]);return 'ACT2:'+COLS+'x'+ROWS+':'+s}
 function decodeTerr(t){const m=/^ACT([12]):(\d+)x(\d+):(.+)$/.exec(String(t||'').trim());if(!m||+m[2]!==COLS||+m[3]!==ROWS||m[4].length!==N)return null;const base=m[1]==='1'?65:48,a=new Uint8Array(N);for(let i=0;i<N;i++){const v=m[4].charCodeAt(i)-base;if(v<0||v>74)return null;a[i]=v}return a}
 let storageWarned=false;
-function persist(){DB.territory=encodeTerr(reg);try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){if(!storageWarned){storageWarned=true;toast('This browser would not save the campaign. Use GM Settings to copy a backup.')}}}
+function persist(){DB.territory=encodeTerr(reg);if(typeof online==='function'&&online()){saveCacheSoon();schedulePush();return}try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){if(!storageWarned){storageWarned=true;toast('This browser would not save the campaign. Use GM Settings to copy a backup.')}}}
 
 /* roles and permissions */
 const gm=()=>DB.role==='gm';
@@ -76,7 +76,7 @@ const today=()=>dateOf(DB.calendar.day);
 function longDate(day,start){const d=new Date(dateOf(day,start)+'T12:00:00Z');return isFinite(d)?d.toLocaleDateString('en-US',{timeZone:'UTC',year:'numeric',month:'long',day:'numeric'}):'Day '+day}
 
 /* change history */
-function log(text){DB.audit.unshift({t:new Date().toISOString(),day:DB.calendar.day,role:DB.role,who:gm()?'GM':plabel(me()),text});if(DB.audit.length>1500)DB.audit.length=1500}
+function log(text){const e={t:new Date().toISOString(),day:DB.calendar.day,role:DB.role,who:gm()?'GM':plabel(me()),text,c:uid()};DB.audit.unshift(e);if(DB.audit.length>1500)DB.audit.length=1500;if(typeof queueLog==='function')queueLog(e)}
 function commit(text){if(text)log(text);persist();render()}
 
 /* toast and dialogs (the page frame blocks the browser's own confirm and prompt) */

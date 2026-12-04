@@ -14,7 +14,8 @@ button:disabled{opacity:.42;cursor:not-allowed}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 [hidden]{display:none!important}
 body:not(.is-gm) .gm{display:none!important}
-#app{position:fixed;inset:0;display:grid;grid-template-rows:auto minmax(0,1fr)}
+#app{position:fixed;inset:0;display:grid;grid-template-rows:auto auto minmax(0,1fr)}
+#app>.top{grid-row:1}#app>.setupbar{grid-row:2}#app>#views{grid-row:3}
 
 /* command bar */
 .top{position:relative;z-index:5;background:linear-gradient(180deg,#0b131b,#070b11);border-bottom:1px solid #1f2f3b;padding:10px max(12px,2vw) 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center}
@@ -230,3 +231,26 @@ details.wrow .wc{color:var(--mute);text-align:right;font-size:15px}
  input[type=number]{width:96px}
 }
 @media(prefers-reduced-motion:reduce){#hint{transition:none}}
+
+/* online status, version, setup notice, soundtrack */
+.netpill{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 12px;border-radius:9px;border:1px solid var(--line2);background:#0c1720;font:600 15px 'Barlow Condensed',sans-serif;color:#cfe6ee;white-space:nowrap}
+.netpill i{width:9px;height:9px;border-radius:50%;background:#6c8592;box-shadow:0 0 0 3px rgba(108,133,146,.18)}
+.netpill[data-state=online] i{background:#4fd18b;box-shadow:0 0 0 3px rgba(79,209,139,.2)}
+.netpill[data-state=saving] i,.netpill[data-state=connecting] i{background:#e3c25a;box-shadow:0 0 0 3px rgba(227,194,90,.2)}
+.netpill[data-state=offline] i,.netpill[data-state=error] i{background:#ef6b5e;box-shadow:0 0 0 3px rgba(239,107,94,.2)}
+.brand .tag{cursor:pointer;background:transparent}
+.brand .tag.warnpill{border-color:#e3c25a;color:#f3dd8c}
+.setupbar{margin:8px max(12px,2vw);padding:10px 16px;background:#2a2412;border:1px solid #6b5a22;border-radius:10px;color:#f3dd8c;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.setupbar .btn{min-height:36px}
+.music{position:fixed;right:12px;top:70px;z-index:40;width:min(320px,calc(100vw - 24px));display:grid;gap:8px;padding:10px 12px 12px;background:#0c1720f5;border:1px solid var(--line2);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.music[hidden]{display:none}
+.music .mhead{display:flex;align-items:center;gap:8px;font:600 16px 'Barlow Condensed',sans-serif;color:#cfe6ee}
+.music .mhead span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.music .mx{min-width:40px;min-height:40px;border-radius:8px;border:1px solid var(--line2);background:#132331;color:#cfe6ee}
+.music select{min-height:40px;border-radius:8px;background:#08121a;border:1px solid var(--line2);color:inherit;padding:0 8px}
+.music .mrow{display:flex;gap:6px;align-items:center}
+.music .mrow button{min-width:44px;min-height:40px;border-radius:8px;border:1px solid var(--line2);background:#132331;color:#cfe6ee}
+.music .mrow input{flex:1;min-width:60px}
+.mbtn{justify-content:center;min-width:44px;padding:0;font-size:18px}
+.mbtn.on{border-color:#4fd18b;color:#9ff0c4}
+@media (max-width:700px){.netpill{min-height:42px;padding:0 8px;font-size:14px}.netpill span{max-width:84px;overflow:hidden;text-overflow:ellipsis}.netpill .nl{display:none}.mbtn{min-width:42px;padding:0}}

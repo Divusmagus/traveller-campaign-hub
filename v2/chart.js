@@ -171,7 +171,7 @@ function showMission(m){sel={type:'mis',m};const h=m.hex;
  <div class="acts">${h!=null?'<button data-pact="goto">Show on map</button>'+routeActs(h):''}<button class="alt" data-pact="board">Open on Mission Board</button><button class="alt gm" data-pact="mmove">${h==null?'Place on map':'Move pin'}</button>${h!=null?'<button class="alt gm" data-pact="munpin">Remove pin</button>':''}</div>`;openPanel()}
 function showMissionList(){sel={type:'list'};const rank={active:0,available:1,hidden:2,completed:3,failed:4},list=visMissions().slice().sort((a,b)=>rank[a.status]-rank[b.status]);
  pbody.innerHTML=`<h2>Missions</h2><p class="sub">${gm()?'Every mission, including hidden ones.':'Active and available missions.'}</p>${list.length?missionList(list):'<p>No missions posted yet.</p>'}<div class="acts"><button class="alt" data-pact="boardall">Open Mission Board</button></div>`;openPanel()}
-function showUnplaced(){sel={type:'unplaced'};pbody.innerHTML=`<h2>Worlds to place</h2><p class="sub">Imported worlds. Tap one, then tap an empty hex on the map.</p>${DB.unplaced.length?`<div class="mlist">${DB.unplaced.map((w,k)=>`<button data-unp="${k}"><i style="background:${STAR_COL[w.star]||'#fff'}"></i><span>${esc(w.name)}</span><small>${esc(w.uwp)}</small></button>`).join('')}</div>`:'<p>Nothing waiting.</p>'}`;openPanel()}
+function showUnplaced(){sel={type:'unplaced'};pbody.innerHTML=`<h2>Worlds to place</h2><p class="sub">Imported worlds. Tap one, then tap an empty hex on the map, or let the hub choose.</p>${DB.unplaced.length?`<div class="acts" style="margin-bottom:10px"><button data-pact="autoplace">Place them all for me</button></div><div class="mlist">${DB.unplaced.map((w,k)=>`<button data-unp="${k}"><i style="background:${STAR_COL[w.star]||'#fff'}"></i><span>${esc(w.name)}</span><small>${esc(w.uwp)}</small></button>`).join('')}</div>`:'<p>Nothing waiting.</p>'}`;openPanel()}
 function refreshPanel(){if(panel.hidden||!sel)return;const t=sel.type;
  if(t==='sys'){if(!DB.systems.includes(sel.y)||(!gm()&&!sel.y.rev)){closePanel();return}showSys(sel.y)}
  else if(t==='hex')showHex(sel.i);
@@ -189,6 +189,7 @@ const PACT={
  route(){const t=curTarget();if(t){route=plotRoute(t);refreshPanel()}},
  clear(){route=null;refreshPanel()},
  plan(b){DB.travel.dest=+b.dataset.hex;persist();go('travel')},
+ autoplace(){if(!gmOK())return;const done=autoPlace(DB);if(!done.length)return toast('No suitable empty hexes were found.');chartChanged('Placed '+done.join(', '));toast('Placed '+done.length+' world'+(done.length>1?'s':'')+'.');if(DB.unplaced.length)showUnplaced();else closePanel()},
  ship(){if(!gmOK())return;const i=sel.type==='sys'?sel.y.i:sel.i;DB.ship=i;route=null;rangeKey='';rebuildRange();chartChanged('Moved the ship to '+placeName(i));refreshPanel()},
  rev(){if(!gmOK())return;sel.y.rev=!sel.y.rev;chartChanged((sel.y.rev?'Revealed ':'Hid ')+sel.y.name+' to players');showSys(sel.y)},
  edit(){if(gm()){SYSEDIT={id:sel.y.i};go('systems')}},
@@ -224,7 +225,7 @@ cv.addEventListener('pointerup',endPtr);cv.addEventListener('pointercancel',endP
 cv.addEventListener('wheel',e=>{e.preventDefault();const p=pos(e);fly=null;zoomAt(p.x,p.y,Math.exp(-e.deltaY*(e.ctrlKey?.01:.0016)));hideHint()},{passive:false});
 function tap(p){const wx=(p.x-V.tx)/V.s,wy=(p.y-V.ty)/V.s;
  if(placingWorld){const i=hexAt(wx,wy);if(i<0)return;if(SBH.has(i)){toast('That hex already has a world. Tap an empty hex.',true,()=>{placingWorld=null;showUnplaced()});return}
-  const w=placingWorld;const y={i,name:w.name,uwp:w.uwp,star:w.star,gas:w.gas,scoop:w.gas?'normal':'',cap:false,kc:false,lore:true,note:w.note||'',gm:w.gm||'',rev:w.rev,zone:'',base:'Green',folder:w.folder||'',relation:w.relation||'',control:w.control||'',primary:'',residents:[],disp:0,market:w.market||'',strategic:w.strategic||'',visits:[]};
+  const w=placingWorld;const y={i,name:w.name,uwp:w.uwp,star:w.star,gas:w.gas,scoop:w.gas?(w.scoop||'normal'):'',cap:false,kc:false,lore:true,note:w.note||'',gm:w.gm||'',rev:w.rev,zone:'',base:'Green',folder:w.folder||'',relation:w.relation||'',control:w.control||'',primary:w.primary||'',residents:w.residents||[],disp:w.disp||0,market:w.market||'',strategic:w.strategic||'',visits:w.visits||[]};
   DB.systems.push(y);DB.unplaced=DB.unplaced.filter(u=>u!==w);placingWorld=null;hideToast();chartChanged('Placed '+y.name+' at hex '+hexCode(i));showSys(y);return}
  if(placing){const i=hexAt(wx,wy);if(i>=0){const m=placing;m.hex=i;placing=null;hideToast();chartChanged('Pinned '+m.title+' at '+placeName(i));showMission(m)}return}
  if(L.missions)for(const h of pinHits)if((h.x-p.x)**2+(h.y-p.y)**2<15*15){showMission(h.m);return}
