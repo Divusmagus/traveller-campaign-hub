@@ -1,0 +1,125 @@
+/* Campaign data, saving, permissions, change history, dialogs and page routing. */
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>String(Math.round((+n||0)*100)/100);
+const money=n=>'Cr'+Math.round(+n||0).toLocaleString('en-US');
+const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
+const RM=matchMedia('(prefers-reduced-motion: reduce)');
+const KEY='traveller-hub-prototype-v1';
+const PLAYER_NAMES=['Jay','Joe','Dan','Matt','Paul'];
+const DIPLO_DEFAULT=[['Human',false,0,'allow'],['Hocek',false,0,'allow'],['Avari',false,0,'allow'],['Dorrak',true,0,'inherit'],['Selyri',true,0,'inherit'],['Veyrin',true,0,'inherit'],['Ilyr',true,0,'inherit'],['Talarin',true,0,'inherit'],['Nimiri',true,0,'inherit'],['Serathi',true,0,'inherit'],['Qesh',true,0,'inherit'],['Othari',true,0,'inherit'],['Velkari',true,0,'inherit'],['Kharak',false,0,'ban']].map(([name,accord,disp,policy])=>({name,accord,disp,policy}));
+const PERMS={cargoEdit:'Add, edit or remove ordinary cargo',upgradesEdit:'Install or remove ship components',suppliesEdit:'Set fuel tank contents',refuelShip:'Purchase ship fuel',creditAdjust:'Deposit or withdraw ship credits',creditPayout:'Distribute ship credits to crew',sellTrade:'Sell trade goods',scoopFuel:'Scoop fuel',repairShip:'Confirm repairs and use spare parts',applyJourney:'Apply journeys and deduct supplies',advanceTime:'Advance personal studies',studyEdit:'Edit own personal studies'};
+const STATUSES=['hidden','available','active','completed','failed'];
+const STATUS_LABEL={hidden:'Hidden (GM only)',available:'Available',active:'Active',completed:'Completed',failed:'Failed'};
+
+function sampleMissions(systems,start){const T=systems.find(s=>s.name==='Teyara'),pi=systems.find(s=>s.name==='Pi³ Orionis'),k=systems.find(s=>s.kc);let d=hexAt(560,760);if(systems.some(s=>s.i===d))d=NB[d*6+1];
+ const m=(id,title,status,priority,briefing,hex)=>({id,title,status,priority,deadline:'',briefing,outcome:'',bonusEnabled:false,bonusCredits:0,hex,timeline:[{id:uid(),status,date:start,real:new Date().toISOString(),corrected:false}]});
+ return [m('m1','Search the Teyara wreckage','active','High','Sweep the battlefield for survivors in escape pods and recoverable Kharak technology before the salvage fleets arrive.',T?T.i:null),
+  m('m2','Kharak supply cache','active','Normal','Long-range sensors report a Kharak resupply point in deep space behind their lines. Scout it, then decide whether to raid it.',d),
+  m('m3','Courier run to Pi³ Orionis','available','Low','Carry sealed battle reports to the joint Human-Hocek command.',pi?pi.i:null),
+  m('m4','Reconnaissance of the Kharak homeworld','hidden','High','GM-only. Players cannot see this until you change its status.',k?k.i:null)]}
+/* Territory types. Worlds follow their territory's rules unless a world sets its own value. */
+const GROUP_OF_REALM=['','Accord','Human-Hocek Pact','Kharak Empire'];
+function defaultTerr(){return REG.map(R=>({id:R.id,name:R.name,desc:R.who||'',group:GROUP_OF_REALM[R.realm],fill:R.fill||'',species:R.sp,relation:R.realm===3?'hostile':(R.realm===2||R.id==='avari')?'friendly':'neutral',market:'legal',strategic:'',zone:'',
+ label:R.label?{x:R.label[0],y:R.label[1],text:R.label[2],size:R.label[3],rot:R.label[4]||0}:null,showLabel:!!R.label||['serathi','othari','qesh','velkari'].includes(R.id)}))}
+const T=i=>DB.terr[reg[i]]||DB.terr[0];
+const hostileK=k=>!!(DB.terr[k]&&DB.terr[k].relation==='hostile');
+const wRel=y=>y.relation||T(y.i).relation||'neutral';
+const wCtl=y=>y.control||T(y.i).species||'Independent';
+const wPri=y=>y.primary||wCtl(y);
+const wMkt=y=>y.market||T(y.i).market||'legal';
+const autoStr=y=>y.cap?'Core':!T(y.i).group?'Frontier':fd[y.i]<=3?'Frontline':'Interior';
+const wStr=y=>y.strategic||T(y.i).strategic||autoStr(y);
+function upgradeAll(db,regArr){const notes=[];if((db.mapV||0)<2){const n=upgradeMap(db,regArr);notes.push(`added Serathi, Othari, Qesh and Velkari space with ${n} worlds`)}if((db.mapV||0)<3)inheritClean(db);for(let i=0;i<N;i++)if(regArr[i]>=db.terr.length)regArr[i]=0;if((db.mapV||0)<4){const n=accordLayout(db,regArr);notes.push(`redrew Accord space as compact cores with shared space and a frontier, ${n} frontier worlds added`)}return notes}
+function inheritClean(db){for(const y of db.systems){const t=db.terr[reg[y.i]]||db.terr[0];if(y.relation===t.relation)y.relation='';if(y.control===t.species)y.control='';if(y.primary===(y.control||t.species))y.primary='';if(y.market===(t.market||'legal'))y.market='';if(['Core','Frontier','Frontline','Interior'].includes(y.strategic))y.strategic=''}db.mapV=3}
+function freshDB(){const w=generateWorlds(),start='2264-06-17';return {v:1,mapV:2,terr:defaultTerr(),role:'player',me:0,
+ calendar:{start,day:0},locked:false,
+ players:PLAYER_NAMES.map((n,i)=>({id:'p'+(i+1),player:n,name:'Traveller '+(i+1),skill:i===0?'Engineering':'',level:0,periods:0,weeks:i===0?6:0,credits:0})),
+ set:{capacity:50,fuelCap:100,jump:4,hullMax:100,foodRate:.1,minAwake:1,npcCrew:0,jumpFuel:4,cryoFuel:1,minFactor:.5,maxFactor:2,travelBonus:10,fuelPrice:500,salary:0,accordLegal:'allow'},
+ fuel:100,hull:100,credits:0,
+ items:[{id:'i1',name:'Fighter dock',category:'upgrade',tons:9,description:'A dedicated docking facility for a fighter.'},{id:'i5',name:'Fuel refiner',category:'upgrade',tons:2,description:'Refines collected fuel for shipboard use.'},{id:'i6',name:'Drone fabricator',category:'upgrade',tons:3,description:'Fabricates and services deployable drones.'},{id:'i2',name:'Recovered salvage',category:'loot',tons:8,description:''},{id:'i7',name:'Advanced Weapons',category:'loot',tons:3,description:'Kharak weapon crates recovered at Teyara.'},{id:'i3',name:'Food',category:'food',tons:5,description:''},{id:'i4',name:'Repair parts',category:'repair',tons:7,description:''}],
+ cats:{loot:'Loot / trade goods',food:'Food',repair:'Repair parts',upgrade:'Ship component (installed)',other:'Other'},
+ perms:{cargoEdit:true,upgradesEdit:false,suppliesEdit:false,refuelShip:false,creditAdjust:false,creditPayout:false,sellTrade:false,scoopFuel:false,repairShip:false,applyJourney:false,advanceTime:false,studyEdit:true},
+ lockers:[{id:uid(),owner:'communal',name:'Vacc suit',qty:4,weight:8,notes:'Standard issue'},{id:uid(),owner:'0',name:'Medkit',qty:1,weight:1.5,notes:''}],
+ missions:sampleMissions(w.systems,start),notes:[],
+ systems:w.systems,folders:[],territory:'',ship:w.ship,unplaced:[],species:DIPLO_DEFAULT.map(x=>({...x})),
+ encounters:[{id:'patrol',name:'Kharak patrol',weight:30,enabled:true,kharak:true,description:''},{id:'merchant',name:'Merchant vessel',weight:25,enabled:true,kharak:false,description:''},{id:'distress',name:'Distress signal',weight:20,enabled:true,kharak:false,description:''},{id:'derelict',name:'Derelict ship',weight:15,enabled:true,kharak:false,description:''},{id:'contact',name:'Unusual sensor contact',weight:10,enabled:true,kharak:false,description:''}],
+ ships:[{id:'fighter',name:'Fighter',strength:1,weight:40,enabled:true,salvage:{min:.5,max:2.5,dice:2,goods:[],custom:[]}},{id:'corvette',name:'Corvette',strength:2,weight:30,enabled:true,salvage:{min:1,max:5,dice:2,goods:[{name:'Advanced Weapons',chance:30,min:1,max:3}],custom:[]}},{id:'cruiser',name:'Cruiser',strength:3,weight:20,enabled:true,salvage:{min:3,max:12,dice:3,goods:[{name:'Advanced Machine Parts',chance:40,min:1,max:4}],custom:[{name:'Kharak data core',chance:10,min:1,max:1,weight:2}]}}],
+ fleet:{median:7,width:2,bonus:10,soft:5,decay:.65,hard:10},
+ salvage:{draft:[],pending:[],groups:[{id:'g1',ship:'fighter',count:1}]},
+ pay:{last:0,accrued:0,paid:[],invoices:[]},
+ scoop:{world:'',attempts:0,fuel:0,hours:0,events:[],ended:false},
+ quote:null,
+ travel:{dest:-1,parsecs:7,eff:0,crew:5,sleepers:[],advance:true},
+ audit:[]}}
+
+let DB;
+function loadDB(){let s=null;try{s=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+ const d=freshDB();if(!s||s.v!==1||!Array.isArray(s.systems))return d;
+ return {...d,...s,mapV:s.mapV,terr:Array.isArray(s.terr)&&s.terr.length?s.terr:d.terr,set:{...d.set,...(s.set||{})},perms:{...d.perms,...(s.perms||{})},cats:{...d.cats,...(s.cats||{})},calendar:{...d.calendar,...(s.calendar||{})},pay:{...d.pay,...(s.pay||{})},scoop:{...d.scoop,...(s.scoop||{})},travel:{...d.travel,...(s.travel||{})},salvage:{...d.salvage,...(s.salvage||{})},fleet:{...d.fleet,...(s.fleet||{})}}}
+function encodeTerr(a){let s='';for(let i=0;i<N;i++)s+=String.fromCharCode(48+a[i]);return 'ACT2:'+COLS+'x'+ROWS+':'+s}
+function decodeTerr(t){const m=/^ACT([12]):(\d+)x(\d+):(.+)$/.exec(String(t||'').trim());if(!m||+m[2]!==COLS||+m[3]!==ROWS||m[4].length!==N)return null;const base=m[1]==='1'?65:48,a=new Uint8Array(N);for(let i=0;i<N;i++){const v=m[4].charCodeAt(i)-base;if(v<0||v>74)return null;a[i]=v}return a}
+let storageWarned=false;
+function persist(){DB.territory=encodeTerr(reg);try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){if(!storageWarned){storageWarned=true;toast('This browser would not save the campaign. Use GM Settings to copy a backup.')}}}
+
+/* roles and permissions */
+const gm=()=>DB.role==='gm';
+const gmOK=()=>gm()&&!DB.locked;
+const can=p=>!DB.locked&&(gm()||!!DB.perms[p]);
+const me=()=>DB.players[DB.me]||DB.players[0];
+const plabel=p=>(p.player||'Player')+' — '+p.name;
+const crewAboard=()=>DB.players.length+DB.set.npcCrew;
+
+/* calendar */
+function dateOf(day,start){const d=new Date((start||DB.calendar.start)+'T12:00:00Z');if(!isFinite(d))return 'Day '+day;d.setUTCDate(d.getUTCDate()+(+day||0));return d.toISOString().slice(0,10)}
+const today=()=>dateOf(DB.calendar.day);
+function longDate(day,start){const d=new Date(dateOf(day,start)+'T12:00:00Z');return isFinite(d)?d.toLocaleDateString('en-US',{timeZone:'UTC',year:'numeric',month:'long',day:'numeric'}):'Day '+day}
+
+/* change history */
+function log(text){DB.audit.unshift({t:new Date().toISOString(),day:DB.calendar.day,role:DB.role,who:gm()?'GM':plabel(me()),text});if(DB.audit.length>1500)DB.audit.length=1500}
+function commit(text){if(text)log(text);persist();render()}
+
+/* toast and dialogs (the page frame blocks the browser's own confirm and prompt) */
+let toastTimer=0,toastCancel=null;
+function toast(msg,sticky,onCancel){$('toastMsg').textContent=msg;toastCancel=onCancel||null;$('toastX').hidden=!onCancel;$('toast').hidden=false;clearTimeout(toastTimer);if(!sticky)toastTimer=setTimeout(()=>{$('toast').hidden=true},3600)}
+function hideToast(){$('toast').hidden=true;toastCancel=null}
+$('toastX').onclick=()=>{const f=toastCancel;hideToast();if(f)f()};
+let dlgResolve=null,dlgReturn=null;const KEEP=Symbol('keep');
+function dialog(title,body,buttons){return new Promise(res=>{if(dlgResolve)dlgResolve(null);dlgResolve=res;dlgReturn=document.activeElement;$('dlgTitle').textContent=title;$('dlgBody').innerHTML=body;
+ $('dlgActs').innerHTML=buttons.map((b,k)=>`<button data-k="${k}" class="${b.cls||''}">${esc(b.label)}</button>`).join('');
+ $('dlgActs').onclick=e=>{const b=e.target.closest('[data-k]');if(!b)return;const def=buttons[+b.dataset.k],v=typeof def.value==='function'?def.value():def.value;if(v!==KEEP)closeDlg(v)};
+ $('dlg').hidden=false;const f=$('dlgBody').querySelector('input,textarea,select')||$('dlgActs').querySelector('button:last-child');if(f)f.focus()})}
+function closeDlg(v){$('dlg').hidden=true;const r=dlgResolve;dlgResolve=null;if(r)r(v);if(dlgReturn&&dlgReturn.focus)try{dlgReturn.focus()}catch(e){}}
+$('dlg').addEventListener('click',e=>{if(e.target===$('dlg'))closeDlg(null)});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('dlg').hidden)closeDlg(null)});
+const confirmDlg=(title,text,ok='Confirm',danger)=>dialog(title,`<p>${esc(text).replace(/\n/g,'<br>')}</p>`,[{label:'Cancel',cls:'alt',value:false},{label:ok,cls:danger?'danger':'',value:true}]);
+const textDlg=(title,label,value='',type='text')=>dialog(title,`<label class="f">${esc(label)}<input id="dlgIn" type="${type}" value="${esc(value)}"></label>`,[{label:'Cancel',cls:'alt',value:null},{label:'Save',value:()=>$('dlgIn').value}]);
+function copyDlg(title,text,note){return dialog(title,`${note?`<p class="muted">${esc(note)}</p>`:''}<textarea id="dlgTxt" readonly>${esc(text)}</textarea><p id="dlgStat" class="good small"></p>`,[{label:'Close',cls:'alt',value:null},{label:'Copy',value:()=>{copyText($('dlgTxt'));return KEEP}}]).then(()=>{})}
+function copyText(ta){navigator.clipboard.writeText(ta.value).then(()=>toast('Copied.'),()=>{ta.select();toast('Copy was blocked here. The text is selected, so copy it by hand.')})}
+
+/* pages and routing */
+const GROUPS=[{id:'ship',label:'Ship',pages:['overview','cargo','lockers','fuel','treasury','hull']},{id:'galaxy',label:'Galaxy',pages:['chart','systems','travel','trade']},{id:'ops',label:'Operations',pages:['missions','salvage','encounters']},{id:'crew',label:'Crew',pages:['studies','pay','notes']},{id:'records',label:'Records',pages:['history','permissions','gm-settings']}];
+const PAGES={},ACTS={};let current='overview';
+function page(id,label,renderFn,opts={}){PAGES[id]={id,label,render:renderFn,gm:!!opts.gm};ACTS[id]=opts.acts||{}}
+const groupOf=id=>GROUPS.find(g=>g.pages.includes(id));
+function go(id){if(location.hash.slice(1)===id)show(id);else location.hash=id}
+function show(id){if(!PAGES[id]||(PAGES[id].gm&&!gm()))id='overview';current=id;
+ document.querySelectorAll('#views>.view').forEach(v=>v.hidden=v.id!=='v-'+id);render();const v=$('v-'+id);if(v&&id!=='chart')v.scrollTop=0}
+addEventListener('hashchange',()=>show(location.hash.slice(1)));
+function renderNav(){const g=groupOf(current);
+ $('groups').innerHTML=GROUPS.map(x=>`<button data-go="${x.pages.find(p=>!PAGES[p].gm||gm())}" aria-current="${x===g}">${x.label}</button>`).join('');
+ $('subs').innerHTML=g.pages.filter(p=>!PAGES[p].gm||gm()).map(p=>`<button data-go="${p}" aria-current="${p===current}">${PAGES[p].label}${PAGES[p].gm?' (GM)':''}</button>`).join('')}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b){e.preventDefault();go(b.dataset.go)}});
+function renderHeader(){document.body.classList.toggle('is-gm',gm());$('campDate').textContent=longDate(DB.calendar.day);$('lockPill').hidden=!DB.locked;
+ const sel=$('charSel'),h=DB.players.map((p,i)=>`<option value="${i}">${esc(plabel(p))}</option>`).join('')+'<option value="gm">GM</option>';if(sel.innerHTML!==h)sel.innerHTML=h;sel.value=gm()?'gm':String(DB.me)}
+function render(){renderHeader();renderNav();const P=PAGES[current];if(P)P.render()}
+function view(id,html){const lock=DB.locked?'<div class="locked-banner">The hub is locked. Editing and journeys are paused until the GM unlocks it from the Overview page.</div>':'';$('v-'+id).innerHTML=lock+'<div class="in">'+html+'</div>'}
+const head=(title,text,extra='')=>`<div class="vh"><div><h2>${title}</h2>${text?`<p>${text}</p>`:''}</div>${extra}</div>`;
+/* one delegated handler for every page's buttons and fields */
+function dispatch(e,kind){const v=e.target.closest('#views>.view');if(!v)return;const id=v.id.slice(2),el=e.target.closest(kind==='click'?'[data-act]':'[data-on]');if(!el||!v.contains(el))return;
+ const name=kind==='click'?el.dataset.act:el.dataset.on;const f=ACTS[id]&&ACTS[id][name];if(f){if(kind==='click'&&el.disabled)return;f(el,e)}}
+document.addEventListener('click',e=>dispatch(e,'click'));
+document.addEventListener('change',e=>dispatch(e,'change'));
+document.addEventListener('input',e=>{const el=e.target.closest('[data-live]');if(!el)return;const v=e.target.closest('#views>.view');if(!v)return;const f=ACTS[v.id.slice(2)][el.dataset.live];if(f)f(el,e)});
+const num=(el,def=0)=>{const v=Number(typeof el==='string'?$(el).value:el.value);return Number.isFinite(v)?v:def};
+const posInt=v=>Number.isSafeInteger(v)&&v>0;

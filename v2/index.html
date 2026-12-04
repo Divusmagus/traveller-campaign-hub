@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Traveller Campaign Hub</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head><body>
+<div id="app">
+<header class="top">
+ <div class="brand"><h1>Traveller Campaign Hub</h1><span class="tag">Prototype</span></div>
+ <div class="status">
+  <button class="datepill" id="dateBtn" title="Campaign date"><small>Campaign date</small><b id="campDate">—</b><span id="lockPill" hidden>Locked</span></button>
+  <label class="who"><span class="sr">Playing as</span><select id="charSel" aria-label="Playing as"></select></label>
+ </div>
+ <nav class="groups" id="groups" aria-label="Sections"></nav>
+ <nav class="subs" id="subs" aria-label="Pages"></nav>
+</header>
+<main id="views">
+ <section class="view" id="v-overview" hidden></section>
+ <section class="view" id="v-cargo" hidden></section>
+ <section class="view" id="v-lockers" hidden></section>
+ <section class="view" id="v-fuel" hidden></section>
+ <section class="view" id="v-treasury" hidden></section>
+ <section class="view" id="v-hull" hidden></section>
+ <section class="view chartview" id="v-chart" hidden>
+  <div class="ctools">
+   <label class="search"><span class="sr">Find a system</span><input id="q" list="names" placeholder="Find a system" autocomplete="off" enterkeyhint="search"></label>
+   <datalist id="names"></datalist>
+   <label class="chip">Max difficulty <select id="cap"><option value="14" selected>14+ Formidable</option><option value="12">12+ Very Difficult</option><option value="10">10+ Difficult</option><option value="8">8+ Average</option></select></label>
+   <button class="chip" id="misBtn">Missions</button>
+   <button class="chip" data-layer="missions" aria-pressed="true">Mission pins</button>
+   <button class="chip" data-layer="range" aria-pressed="true">Jump range</button>
+   <button class="chip" data-layer="front" aria-pressed="true">Front line</button>
+   <button class="chip" data-layer="names" aria-pressed="true">System names</button>
+   <button class="chip" data-layer="labels" aria-pressed="true">Region names</button>
+   <button class="chip" data-layer="grid" aria-pressed="true">Hex grid</button>
+   <button class="chip gm" id="editBtn" aria-pressed="false">Edit worlds</button>
+   <button class="chip gm" id="paintBtn" aria-pressed="false">Edit territory</button>
+   <button class="chip gm" id="unpBtn" hidden>Worlds to place</button>
+   <button class="chip" id="exportBtn">Export image</button>
+  </div>
+  <div id="wrap">
+   <canvas id="cv" role="img" aria-label="Interactive hex star chart of Accord and Kharak space"></canvas>
+   <div id="hint">Drag to pan · pinch or scroll to zoom · tap a star</div>
+   <div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zfit">Fit</button><button id="zship">Ship</button></div>
+   <details class="key"><summary>Key</summary>
+    <ul>
+     <li><svg width="22" height="18" viewBox="0 0 22 18"><path d="M5 3h12l-6 9z" fill="#5fd6e6"/></svg>Your ship</li>
+     <li><svg width="22" height="18" viewBox="0 0 22 18"><circle cx="11" cy="9" r="3.5" fill="#fff1b8"/><circle cx="11" cy="9" r="7" fill="none" stroke="#eef" stroke-width="1"/></svg>Core capital</li>
+     <li><svg width="22" height="18" viewBox="0 0 22 18"><circle cx="11" cy="9" r="2.5" fill="#ffc27a"/><circle cx="11" cy="9" r="6" fill="none" stroke="#f2b54a" stroke-width="1.5"/></svg>Amber zone</li>
+     <li><svg width="22" height="18" viewBox="0 0 22 18"><circle cx="11" cy="9" r="2.5" fill="#ffc27a"/><circle cx="11" cy="9" r="6" fill="none" stroke="#ff4a55" stroke-width="1.5"/></svg>Red zone</li>
+     <li><svg width="22" height="22" viewBox="0 0 22 22"><path d="M11 20 5.7 10.3A7 7 0 1 1 16.3 10.3Z" fill="#ffc94d" stroke="#000"/></svg>Active mission</li>
+     <li><svg width="22" height="22" viewBox="0 0 22 22"><path d="M11 20 5.7 10.3A7 7 0 1 1 16.3 10.3Z" fill="#7fe3f0" stroke="#000"/></svg>Available mission</li>
+     <li><svg width="22" height="18" viewBox="0 0 22 18"><rect x="2" y="3" width="18" height="12" rx="2" fill="rgba(255,60,70,.35)"/></svg>Front line with the Kharak</li>
+     <li><svg width="22" height="18" viewBox="0 0 22 18"><path d="M2 9h18" stroke="#5fd6e6" stroke-width="2" stroke-dasharray="4 3"/></svg>One jump within your limit, and routes</li>
+     <li class="gm"><svg width="22" height="18" viewBox="0 0 22 18"><circle cx="11" cy="9" r="5" fill="none" stroke="#a0aab4" stroke-dasharray="2 2"/></svg>Hidden from players</li>
+    </ul>
+   </details>
+   <div id="paintBar" hidden>
+    <label>Tool <select id="tTool"><option value="select">Select hexes</option><option value="paint">Paint directly</option></select></label>
+    <label>Territory <select id="paintReg"></select></label>
+    <label>Brush <select id="brush"><option value="0" selected>1 hex</option><option value="1">7 hexes</option><option value="2">19 hexes</option></select></label>
+    <button id="tApply">Apply to 0 hexes</button><button id="tClear" class="alt">Clear</button><button id="undo" class="alt">Undo</button><button id="tManage" class="alt">Territory types</button><button id="paintDone">Done</button>
+   </div>
+   <aside id="panel" hidden aria-live="polite"><button id="close" aria-label="Close">×</button><div id="pbody"></div></aside>
+  </div>
+ </section>
+ <section class="view" id="v-systems" hidden></section>
+ <section class="view" id="v-travel" hidden></section>
+ <section class="view" id="v-trade" hidden></section>
+ <section class="view" id="v-missions" hidden></section>
+ <section class="view" id="v-salvage" hidden></section>
+ <section class="view" id="v-encounters" hidden></section>
+ <section class="view" id="v-studies" hidden></section>
+ <section class="view" id="v-pay" hidden></section>
+ <section class="view" id="v-notes" hidden></section>
+ <section class="view" id="v-history" hidden></section>
+ <section class="view" id="v-permissions" hidden></section>
+ <section class="view" id="v-gm-settings" hidden></section>
+</main>
+</div>
+<div id="toast" hidden role="status"><span id="toastMsg"></span><button id="toastX" hidden>Cancel</button></div>
+<div id="dlg" hidden><div class="dbox" role="dialog" aria-modal="true" aria-labelledby="dlgTitle"><h2 id="dlgTitle"></h2><div id="dlgBody"></div><div class="acts" id="dlgActs"></div></div></div>
+<script src="geo.js"></script>
+<script src="core.js"></script>
+<script src="chart.js"></script>
+<script src="ship.js"></script>
+<script src="galaxy.js"></script>
+<script src="ops.js"></script>
+<script src="crew.js"></script>
+<script src="admin.js"></script>
+<script src="main.js"></script>
+</body></html>
