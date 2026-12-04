@@ -399,3 +399,7 @@ table.rules input{width:100%}table.rules td{vertical-align:middle}
 .leftw{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 10px;margin-bottom:8px;border:1px dashed #6b3a44;background:#0d0a0c}
 .leftw.here{border-style:solid;border-color:var(--amber)}
 .leftw .grow{flex:1;display:grid;gap:2px}.leftw small{color:#c9a66b}.leftw span{color:#d3dfe6;font-size:14px}
+.leftadj{flex-basis:100%;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding-top:8px;border-top:1px solid #3a2a30}
+.lw{display:flex;align-items:center;gap:8px;font-size:14px;color:#d3dfe6}.lw input[type=number]{width:64px}.lw input[type=range]{width:160px;accent-color:var(--amber)}.lw b{font:700 15px var(--label);color:var(--amber);min-width:40px}
+.lw .sic{width:30px;height:30px}.lw .sic .ic{width:20px;height:20px}
+.presets{display:flex;flex-wrap:wrap;gap:6px}.presets [aria-pressed=true]{border-color:var(--amber);color:var(--amber)}
