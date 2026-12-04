@@ -251,6 +251,13 @@ details.wrow .wc{color:var(--mute);text-align:right;font-size:15px}
 .music .mrow{display:flex;gap:6px;align-items:center}
 .music .mrow button{min-width:44px;min-height:40px;border-radius:8px;border:1px solid var(--line2);background:#132331;color:#cfe6ee}
 .music .mrow input{flex:1;min-width:60px}
+/* volume: the filled part always meets the knob, and the knob sits flush with both ends */
+.music input[type=range]{-webkit-appearance:none;appearance:none;height:28px;background:transparent;border:0;box-shadow:none;outline-offset:3px;min-height:0;margin:0;padding:0;--p:60%;cursor:pointer}
+.music input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:4px;border:1px solid #2c4656;background:linear-gradient(90deg,#3fd0e6 0,#3fd0e6 calc(9px + (100% - 18px) * var(--f,.6)),#08121a 0)}
+.music input[type=range]::-moz-range-track{height:8px;border-radius:4px;border:1px solid #2c4656;background:#08121a}
+.music input[type=range]::-moz-range-progress{height:8px;border-radius:4px;background:#3fd0e6}
+.music input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;margin-top:-6px;border-radius:50%;background:#dff7fb;border:2px solid #3fd0e6;box-shadow:0 0 8px rgba(63,208,230,.6)}
+.music input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:#dff7fb;border:2px solid #3fd0e6}
 .mbtn{justify-content:center;min-width:44px;padding:0;font-size:18px}
 .mbtn.on{border-color:#4fd18b;color:#9ff0c4}
 @media (max-width:700px){.netpill{min-height:42px;padding:0 8px;font-size:14px}.netpill span{max-width:84px;overflow:hidden;text-overflow:ellipsis}.netpill .nl{display:none}.mbtn{min-width:42px;padding:0}}

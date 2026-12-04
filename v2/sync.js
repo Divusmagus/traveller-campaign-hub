@@ -307,7 +307,7 @@ function renderMusic(){const box=$('music'),btn=$('musicBtn');if(!box)return;con
  const k=Math.min(MUSIC.pref.song||0,list.length-1),s=list[k],playing=a&&!a.paused;
  $('mNow').textContent=playing?'♪ '+s.title:'Campaign soundtrack';
  const opts=list.map((x,i)=>`<option value="${i}">${esc(x.title)}</option>`).join('');if($('mSel').innerHTML!==opts)$('mSel').innerHTML=opts;$('mSel').value=String(k);
- $('mPlay').textContent=playing?'❚❚':'▶';$('mVol').value=MUSIC.pref.vol;if(a)a.volume=MUSIC.pref.vol}
+ $('mPlay').textContent=playing?'❚❚':'▶';$('mVol').value=MUSIC.pref.vol;$('mVol').style.setProperty('--f',MUSIC.pref.vol);if(a)a.volume=MUSIC.pref.vol}
 function musicGo(k,play){const list=musicList();if(!list.length)return;k=(k+list.length)%list.length;MUSIC.pref.song=k;const a=aud(),src=new URL(musicSrc(list[k].path),location.href).href;
  if(a.src!==src)a.src=src;if(play)a.play().catch(()=>toast('This song could not be played. Check its path in GM Settings.'));savePrefs();renderMusic()}
 document.addEventListener('click',e=>{const t=e.target.closest('#music [data-m],#musicBtn');if(!t)return;const m=t.dataset.m,a=aud();
@@ -315,4 +315,4 @@ document.addEventListener('click',e=>{const t=e.target.closest('#music [data-m],
  if(m==='play'){if(a.paused)musicGo(MUSIC.pref.song||0,true);else{a.pause();renderMusic()}}
  if(m==='prev')musicGo((MUSIC.pref.song||0)-1,!a.paused);if(m==='next')musicGo((MUSIC.pref.song||0)+1,!a.paused)});
 document.addEventListener('change',e=>{if(e.target.id==='mSel')musicGo(+e.target.value,true)});
-document.addEventListener('input',e=>{if(e.target.id==='mVol'){MUSIC.pref.vol=+e.target.value;if(MUSIC.audio)MUSIC.audio.volume=MUSIC.pref.vol;savePrefs()}});
+document.addEventListener('input',e=>{if(e.target.id==='mVol'){MUSIC.pref.vol=+e.target.value;e.target.style.setProperty('--f',MUSIC.pref.vol);if(MUSIC.audio)MUSIC.audio.volume=MUSIC.pref.vol;savePrefs()}});
