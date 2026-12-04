@@ -256,7 +256,7 @@ async function installCampaign(db,hist){
  DB.audit=hist.map(h=>({t:h.t,day:h.day,role:h.gm?'gm':'player',who:h.who,text:h.text,c:h.c})).reverse();
  if(online()){NET.seeding=true;for(let k=0;k<hist.length;k+=40)NET.logs.push(...hist.slice(k,k+40).map(h=>({...h})))}
  log('Set up the online campaign');persist();if(online()){await serial(pushNow);await serial(pullNow)}render()}
-function newMapDB(){const d=freshDB(),r=TRACED.slice();upgradeAll(d,r);d.territory=encodeTerr(r);d.notes=[];d.missions=[];d.audit=[];d.unplaced=d.unplaced||[];return d}
+function newMapDB(){const d=freshDB(),r=TRACED.slice();upgradeAll(d,r);nameHomeworlds(d);d.territory=encodeTerr(r);d.notes=[];d.missions=[];d.audit=[];d.unplaced=d.unplaced||[];return d}
 async function importLiveFlow(fromText){
  if(!NET.gm&&online())return toast('Sign in as GM first.');
  let B;if(fromText){const t=await dialog('Import a backup file',`<p class="muted">Open the backup file you saved from the live hub, copy everything in it and paste it here.</p><textarea id="impTxt" placeholder='{"traveller_read_v11": …'></textarea>`,[{label:'Cancel',cls:'alt',value:null},{label:'Import',value:()=>$('impTxt').value}]);if(!t)return;try{B=JSON.parse(t)}catch(e){return toast('That text is not a complete backup file.')}}
@@ -277,7 +277,7 @@ function onlineSectionHTML(){
 
 /* ---------- start-up ---------- */
 function bootLocal(){NET.mode='local';DB=loadDB();reg=decodeTerr(DB.territory)||TRACED.slice();
- {const notes=upgradeAll(DB,reg);if(notes.length&&DB.audit.length)log('Map updated: '+notes.join('; '));if(notes.length)persist()}}
+ {const notes=upgradeAll(DB,reg);if(nameHomeworlds(DB))notes.push('gave the homeworlds their names');if(notes.length&&DB.audit.length)log('Map updated: '+notes.join('; '));if(notes.length)persist()}}
 async function bootOnline(){NET.mode='online';NET.status='connecting';
  NET.client=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
  const p=loadPrefs();DB={...freshShell(),role:'player',me:+p.me||0};if(p.music)MUSIC.pref={...MUSIC.pref,...p.music};
@@ -291,6 +291,7 @@ async function afterBoot(){if(!online())return;
  await serial(pullNow);
  if(NET.empty&&NET.gm){const local=loadDB();if(local&&local.systems&&local.systems.length){local.role='gm';local.me=DB.me;DB=local;reg=decodeTerr(DB.territory)||TRACED.slice();upgradeAll(DB,reg);indexSystems();terrChanged()}}
  if(NET.empty&&!NET.gm){const s=freshDB();s.role='player';s.me=DB.me;DB=s;reg=TRACED.slice();upgradeAll(DB,reg);indexSystems();terrChanged()}
+ if(NET.gm&&!NET.empty&&nameHomeworlds(DB)){indexSystems();log('Gave the homeworlds their names');persist()}
  render();connectRealtime();schedulePush(500);
  setInterval(()=>{if(document.visibilityState==='visible'&&Date.now()-NET.lastSync>(NET.rt?45000:20000))serial(pullNow)},5000);
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')serial(pullNow)});

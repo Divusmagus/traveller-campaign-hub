@@ -173,3 +173,22 @@ function accordLayout(db,regArr){const kOf=id=>db.terr.findIndex(t=>t.id===id),a
  const a=db.terr[acc];a.name='Accord space';a.desc='Shared Accord territory between the member core worlds';a.showLabel=false;a.fill='rgba(36,52,66,.30)';
  const f=db.terr[fr];f.name='Accord frontier';f.desc='Accord frontier · thinly settled';f.showLabel=false;f.group='Accord';f.fill='rgba(26,36,46,.22)';
  db.mapV=4;return added}
+/* the homeworlds' own names, given by the GM (December 2026) */
+const HOMEWORLDS={'Avari Homeworld':['Avari','Vaelora','Vay-LOR-ah','The Land of Our Beginnings','Ancient shared homeland and exploratory heritage.'],
+ 'Dorrak Homeworld':['Dorrak','Kordun','KOR-dun','The Firm Ground','Solid, heavy-sounding name befitting their high-gravity world.'],
+ 'Selyri Homeworld':['Selyri','Ishala','Ish-AH-lah','Where We Gather','Flowing name reflecting their cooperative social nature.'],
+ 'Veyrin Homeworld':['Veyrin','Tiravel','TEER-ah-vel','The Open Lands','Light, quick-sounding name.'],
+ 'Ilyr Homeworld':['Ilyr','Oruun','Oh-ROON','That Which Endures','Ancient, understated name befitting their exceptionally long-lived civilization.'],
+ 'Talarin Homeworld':['Talarin','Rhaegar','RAY-gar','The Ancestral Lands','Strong consonants reflecting their predatory ancestry and imperial history.'],
+ 'Nimiri Homeworld':['Nimiri','Nhalua','Nah-LOO-ah','The Living Waters','Flowing name suited to a world dominated by shallow seas.'],
+ 'Serathi Homeworld':['Serathi','Asethara','Ah-seh-THAR-ah','The Land Beneath the Sky','Refined name befitting a founding pillar of Accord diplomacy.'],
+ 'Qesh Homeworld':['Qesh','Uqesh','Oo-KESH','Our Dwelling',"Short, distinctive name with a shared linguistic root with the species' name."],
+ 'Othari Homeworld':['Othari','Dethorum','Deh-THOR-um','The Known World','Formal, measured name reflecting their ancient institutional traditions.'],
+ 'Velkari Homeworld':['Velkari','Aureth','AW-reth','The First Homeland','Prestigious-sounding name befitting one of the oldest Accord powers.'],
+ 'Kharak Homeworld':['Kharak','Kharuun','Kah-ROON','The Land That Bore Us','Harsh, guttural name with a shared ancestral root with Kharak.'],
+ 'Iota Horologii':['Hocek',"Esh'vara",'Esh-VAH-rah','The Place Where All Voices Meet','']};
+function nameHomeworlds(db){let n=0;for(const y of db.systems||[]){const h=HOMEWORLDS[y.name];if(!h)continue;const [sp,name,say,mean,why]=h;
+  const intro=sp==='Hocek'?`The Hocek homeworld, in the Iota Horologii system, where humanity made first contact.`:`Homeworld of the ${sp}.`;
+  const old=String(y.note||'').replace(/Homeworld placeholder\. Give it its real name when you have one\.?/,'').replace('The Hocek homeworld, where humanity made first contact.','').trim();
+  y.name=name;y.note=`${intro} Pronounced ${say}; its ancient name means “${mean}”.${old?' '+old:''}`;if(why&&!y.gm)y.gm='Naming: '+why;n++}
+ return n}
