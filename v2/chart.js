@@ -6,7 +6,14 @@ function indexSystems(){SBH.clear();for(const y of DB.systems)SBH.set(y.i,y)}
 const sysAt=i=>SBH.get(i);
 const shipHex=()=>DB.ship;
 const shipSys=()=>SBH.get(DB.ship);
-const visSystems=()=>gm()?DB.systems:DB.systems.filter(y=>y.rev);
+/* The chart shows only the part of the map that is in use: every territory, the ship and the
+   mission pins, plus a margin of a few hexes, so the GM can still paint outward from the edge. */
+let AREA={x0:0,y0:0,x1:WORLD,y1:WORLD};
+function computeArea(){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;const inc=i=>{if(i==null||i<0||i>=N)return;x0=Math.min(x0,CX[i]);x1=Math.max(x1,CX[i]);y0=Math.min(y0,CY[i]);y1=Math.max(y1,CY[i])};
+ for(let i=0;i<N;i++)if(reg[i])inc(i);if(typeof DB!=='undefined'&&DB){inc(DB.ship);(DB.missions||[]).forEach(m=>inc(m.hex))}
+ if(x0>x1){AREA={x0:0,y0:0,x1:WORLD,y1:WORLD};return}const m=4*H3;AREA={x0:Math.max(0,x0-m),y0:Math.max(0,y0-m),x1:Math.min(WORLD,x1+m),y1:Math.min(WORLD,y1+m)}}
+const inArea=i=>i>=0&&CX[i]>=AREA.x0&&CX[i]<=AREA.x1&&CY[i]>=AREA.y0&&CY[i]<=AREA.y1;
+const visSystems=()=>(gm()?DB.systems:DB.systems.filter(y=>y.rev)).filter(y=>inArea(y.i));
 const visMissions=()=>gm()?DB.missions:DB.missions.filter(m=>m.status==='active'||m.status==='available');
 const PIN={active:'#ffc94d',available:'#7fe3f0',completed:'#8a98a3',failed:'#c0646c',hidden:'#9aa6b0'};
 const J=()=>DB.set.jump;
@@ -23,7 +30,7 @@ const gridPath=new Path2D();for(let i=0;i<N;i++)addHex(gridPath,i);
 function zoneOf(y){if(y.zone)return y.zone;const t=T(y.i);if(t.zone)return t.zone;if(wRel(y)==='hostile'||fd[y.i]<=2)return 'Red';if(fd[y.i]<=4)return 'Amber';return y.base||'Green'}
 const grp=i=>T(i).group||'';
 function terrLabels(){const out=[];DB.terr.forEach((t,k)=>{if(!t.showLabel)return;const red=t.relation==='hostile';if(t.label)out.push({x:t.label.x,y:t.label.y,t:t.label.text||t.name,size:t.label.size||24,rot:t.label.rot||0,red});else if(autoLabel[k])out.push({...autoLabel[k],red})});return out}
-function rebuildTerritory(){
+function rebuildTerritory(){computeArea();
  regionPaths=DB.terr.map(()=>new Path2D());for(let i=0;i<N;i++)if(reg[i]&&regionPaths[reg[i]])addHex(regionPaths[reg[i]],i);
  outerPath=new Path2D();innerPath=new Path2D();
  for(let i=0;i<N;i++)for(let k=0;k<6;k++){const j=NB[i*6+k];if(j<i)continue;const a=grp(i),b=grp(j);if(a!==b)addEdge(outerPath,i,k);else if(a&&reg[i]!==reg[j])addEdge(innerPath,i,k)}
@@ -32,7 +39,7 @@ function rebuildTerritory(){
  fd=frontDist(reg,hostileK);
  frontPath=new Path2D();for(let i=0;i<N;i++){const t=T(i);if(t.group&&t.relation!=='hostile'&&fd[i]<=3)addHex(frontPath,i)}
  buildWorldImage();staticDirty=true;req()}
-function terrChanged(){if(chartReady)rebuildTerritory();else fd=frontDist(reg,hostileK)}
+function terrChanged(){if(chartReady)rebuildTerritory();else{fd=frontDist(reg,hostileK);computeArea()}}
 const brng=mulberry(77);
 const nebula=[[400,700,430,'130,16,48',.5],[405,665,110,'220,60,200',.55],[1620,1760,620,'90,40,150',.38],[700,430,520,'60,40,110',.22],[1760,300,520,'30,60,100',.22],[1050,1500,420,'70,30,110',.18],[220,1550,520,'50,20,80',.25],[1300,600,500,'20,50,80',.15]];
 const bgStars=Array.from({length:2600},()=>({x:brng()*WORLD,y:brng()*WORLD,r:.6+brng()*brng()*1.6,c:['255,255,255','255,222,205','205,222,255','255,195,232'][(brng()*4)|0],a:.18+brng()*.65}));
@@ -53,9 +60,12 @@ function rebuildRange(){const key=DB.ship+':'+maxHop();if(key===rangeKey&&rangeP
 /* view */
 const wrap=$('wrap'),cv=$('cv'),ctx=cv.getContext('2d'),sc=document.createElement('canvas'),sx=sc.getContext('2d');
 let vw=0,vh=0,dpr=1,V={s:.3,tx:0,ty:0},staticDirty=true,viewReady=false,raf=0,fly=null;
-const minS=()=>Math.min(vw/1900,vh/1560)*.8,maxS=7;
-function fit(){const s=Math.min(vw/1900,vh/1560);V={s,tx:0,ty:(vh-1520*s)/2-25*s};staticDirty=true}
-function clampView(){V.s=clamp(V.s,minS(),maxS);const w=WORLD*V.s;V.tx=w<=vw?0:clamp(V.tx,vw-w,0);V.ty=w<=vh?clamp(V.ty,-60*V.s,vh-1560*V.s):clamp(V.ty,vh-w,0)}
+const aw=()=>AREA.x1-AREA.x0,ah=()=>AREA.y1-AREA.y0;
+const minS=()=>Math.min(vw/aw(),vh/ah())*.85,maxS=7;
+function fit(){const s=Math.min(vw/aw(),vh/ah())*.97;V={s,tx:(vw-aw()*s)/2-AREA.x0*s,ty:(vh-ah()*s)/2-AREA.y0*s};staticDirty=true}
+/* zoomed out, the map sits in the middle; zoomed in, it can be dragged only as far as its edges */
+function clampView(){V.s=clamp(V.s,minS(),maxS);const s=V.s,w=aw()*s,h=ah()*s;
+ V.tx=w<=vw?(vw-w)/2-AREA.x0*s:clamp(V.tx,vw-AREA.x1*s,-AREA.x0*s);V.ty=h<=vh?(vh-h)/2-AREA.y0*s:clamp(V.ty,vh-AREA.y1*s,-AREA.y0*s)}
 function zoomAt(x,y,f){const s=clamp(V.s*f,minS(),maxS),wx=(x-V.tx)/V.s,wy=(y-V.ty)/V.s;V.s=s;V.tx=x-wx*s;V.ty=y-wy*s;clampView();staticDirty=true;req()}
 const panelSide=()=>!$('panel').hidden&&innerWidth>700,panelBottom=()=>!$('panel').hidden&&innerWidth<=700;
 function flyTo(wx,wy,s2){if(!vw)return;const from={...V},to={s:s2,tx:vw/2-wx*s2-(panelSide()?180:0),ty:(panelBottom()?vh*.26:vh/2)-wy*s2};if(RM.matches){V=to;clampView();staticDirty=true;req();return}fly={from,to,t0:performance.now()};req()}
@@ -63,8 +73,9 @@ function resize(){const r=wrap.getBoundingClientRect();if(!r.width)return;if(vie
 new ResizeObserver(resize).observe(wrap);
 
 function drawStatic(){const s=V.s;sx.setTransform(1,0,0,1,0,0);sx.fillStyle='#05070c';sx.fillRect(0,0,sc.width,sc.height);
- sx.setTransform(dpr*s,0,0,dpr*s,dpr*V.tx,dpr*V.ty);sx.imageSmoothingEnabled=true;sx.drawImage(worldImg,0,0);
+ sx.setTransform(dpr*s,0,0,dpr*s,dpr*V.tx,dpr*V.ty);sx.save();sx.beginPath();sx.rect(AREA.x0,AREA.y0,aw(),ah());sx.clip();sx.imageSmoothingEnabled=true;sx.drawImage(worldImg,0,0);
  if(s>1.15){if(L.grid){sx.lineWidth=.7/s;sx.strokeStyle='rgba(150,190,210,.16)';sx.stroke(gridPath)}sx.lineWidth=1.6/s;sx.strokeStyle='rgba(225,236,242,.85)';sx.stroke(outerPath)}
+ sx.restore();sx.lineWidth=1.2/s;sx.strokeStyle='rgba(53,214,236,.28)';sx.strokeRect(AREA.x0,AREA.y0,aw(),ah());
  if(L.labels){sx.setTransform(dpr,0,0,dpr,0,0);sx.textAlign='center';sx.textBaseline='middle';const fade=clamp(1.45-s*.5,.15,1);
   for(const R of terrLabels()){const {x,y,t,size,rot}=R,px=x*s+V.tx,py=y*s+V.ty,fs=Math.max(size*s,R.red?17:11),lines=String(t).split('\n');
    sx.save();sx.translate(px,py);sx.rotate(rot||0);sx.globalAlpha=R.red?Math.max(fade,.5):fade;sx.font=`${R.red?700:500} ${fs}px Cinzel,Georgia,serif`;
@@ -223,7 +234,7 @@ function endPtr(e){if(!ptrs.has(e.pointerId))return;const p=pos(e);ptrs.delete(e
  if(ptrs.size===1){const q=[...ptrs.values()][0];gest={type:'pan',x:q.x,y:q.y,tx:V.tx,ty:V.ty,moved:true}}else if(!ptrs.size)gest=null}
 cv.addEventListener('pointerup',endPtr);cv.addEventListener('pointercancel',endPtr);
 cv.addEventListener('wheel',e=>{e.preventDefault();const p=pos(e);fly=null;zoomAt(p.x,p.y,Math.exp(-e.deltaY*(e.ctrlKey?.01:.0016)));hideHint()},{passive:false});
-function tap(p){const wx=(p.x-V.tx)/V.s,wy=(p.y-V.ty)/V.s;
+function tap(p){const wx=(p.x-V.tx)/V.s,wy=(p.y-V.ty)/V.s;if(!inArea(hexAt(wx,wy))){if(!placing&&!placingWorld)closePanel();return}
  if(placingWorld){const i=hexAt(wx,wy);if(i<0)return;if(SBH.has(i)){toast('That hex already has a world. Tap an empty hex.',true,()=>{placingWorld=null;showUnplaced()});return}
   const w=placingWorld;const y={i,name:w.name,uwp:w.uwp,star:w.star,gas:w.gas,scoop:w.gas?(w.scoop||'normal'):'',cap:false,kc:false,lore:true,note:w.note||'',gm:w.gm||'',rev:w.rev,zone:'',base:'Green',folder:w.folder||'',relation:w.relation||'',control:w.control||'',primary:w.primary||'',residents:w.residents||[],disp:w.disp||0,market:w.market||'',strategic:w.strategic||'',visits:w.visits||[]};
   DB.systems.push(y);DB.unplaced=DB.unplaced.filter(u=>u!==w);placingWorld=null;hideToast();chartChanged('Placed '+y.name+' at hex '+hexCode(i));showSys(y);return}
@@ -255,12 +266,12 @@ $('tClear').onclick=()=>{tSel.clear();updTerrBar();req()};
 $('tManage').onclick=()=>{setPaint(false);openSec.add('terr');go('gm-settings');setTimeout(()=>{const e=$('terrTypes');if(e)e.scrollIntoView({block:'start'})},50)};
 $('tApply').onclick=()=>{if(!gmOK()||!tSel.size)return;const v=+$('paintReg').value,t=DB.terr[v];undoStack.push(reg.slice());if(undoStack.length>25)undoStack.shift();const n=tSel.size;for(const i of tSel)reg[i]=v;tSel.clear();updTerrBar();rebuildTerritory();commit(`Set ${n} hex${n>1?'es':''} to ${v?t.name:'unclaimed space'}`)};
 $('paintBtn').onclick=()=>setPaint(!painting);$('paintDone').onclick=()=>setPaint(false);
-function paintAt(p){const i=hexAt((p.x-V.tx)/V.s,(p.y-V.ty)/V.s);if(i<0)return;if(tTool==='select'){if(gest&&gest.add===undefined)gest.add=!tSel.has(i);for(const j of within(i,+$('brush').value).keys())gest.add?tSel.add(j):tSel.delete(j);updTerrBar();req();return}const v=+$('paintReg').value;for(const j of within(i,+$('brush').value).keys())stroke.set(j,v);req()}
+function paintAt(p){const i=hexAt((p.x-V.tx)/V.s,(p.y-V.ty)/V.s);if(!inArea(i))return;if(tTool==='select'){if(gest&&gest.add===undefined)gest.add=!tSel.has(i);for(const j of within(i,+$('brush').value).keys())gest.add?tSel.add(j):tSel.delete(j);updTerrBar();req();return}const v=+$('paintReg').value;for(const j of within(i,+$('brush').value).keys())stroke.set(j,v);req()}
 function commitPaint(){if(tTool==='select'){if(gest)gest.add=undefined;stroke=null;return}if(!stroke||!stroke.size||!gmOK()){stroke=null;return}undoStack.push(reg.slice());if(undoStack.length>25)undoStack.shift();const n=stroke.size,v=+$('paintReg').value;for(const [i,x] of stroke)reg[i]=x;stroke=null;rebuildTerritory();commit(`Painted ${n} hexes as ${v?DB.terr[v].name:'unclaimed space'}`)}
 $('undo').onclick=()=>{const prev=undoStack.pop();if(prev){reg=prev;rebuildTerritory();commit('Undid a territory change')}};
 
 /* page hook */
-function chartShow(){indexSystems();if(!chartReady){chartReady=true;rebuildTerritory()}resize();rangeKey='';rebuildRange();updUnplaced();refreshNames();if(!gm()){if(editMode)setEdit(false);if(painting)setPaint(false)}if(route&&!route.fail)route=plotRoute(route.to);refreshPanel();staticDirty=true;req()}
+function chartShow(){indexSystems();computeArea();if(!chartReady){chartReady=true;rebuildTerritory()}resize();rangeKey='';rebuildRange();updUnplaced();refreshNames();if(!gm()){if(editMode)setEdit(false);if(painting)setPaint(false)}if(route&&!route.fail)route=plotRoute(route.to);refreshPanel();staticDirty=true;req()}
 function chartFocus(i){requestAnimationFrame(()=>{const y=SBH.get(i);if(y&&(gm()||y.rev))showSys(y);else showHex(i);flyTo(CX[i],CY[i],Math.max(V.s,1.6))})}
 let SYSEDIT=null,MISEDIT=null,MISFOCUS=null;
 page('chart','Star Chart',chartShow);
