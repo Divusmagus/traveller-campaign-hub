@@ -37,7 +37,7 @@ function appendCargo(entries){for(const x of entries.filter(y=>y.kind!=='custom'
 /* encounters (GM) */
 function weighted(items){const t=items.reduce((a,x)=>a+Math.max(0,x.weight),0);if(t<=0)return null;let r=Math.random()*t;return items.find(x=>(r-=Math.max(0,x.weight))<0)||items[items.length-1]}
 function normal(){const u=Math.max(1e-10,Math.random()),v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}
-function generateFleet(){const f=DB.fleet,types=DB.ships.filter(x=>x.enabled&&x.weight>0&&x.strength>0);if(!types.length)return {error:'Enable at least one ship class with positive strength and weight.'};
+function generateFleet(){const f=DB.fleet,types=DB.ships.filter(x=>x.enabled&&x.weight>0&&x.strength>0&&(x.side||'kharak')==='kharak');if(!types.length)return {error:'Turn on at least one Kharak ship class with strength and how common above 0.'};
  const target=Math.max(.1,f.median+normal()*f.width),cands=[],eff=a=>a.reduce((s,x)=>s+x.strength,0)*(1+f.bonus/100*Math.max(0,a.length-2));
  for(let n=1;n<=Math.min(10,Math.max(1,f.hard));n++)for(let t=0;t<160;t++){const a=[];for(let j=0;j<n;j++)a.push(weighted(types));const e=eff(a),sg=Math.max(.6,f.width*.55,target*.06),fit=Math.exp(-.5*((e-target)/sg)**2),size=n<=(f.soft||5)?1:f.decay**(n-(f.soft||5)),w=fit*size;if(w>1e-12)cands.push({a,e,weight:w})}
  if(!cands.length)return {error:'No workable fleet. Loosen the fleet settings.'};const p=weighted(cands),c=new Map();for(const s of p.a)c.set(s.name,(c.get(s.name)||0)+1);return {target,eff:p.e,count:p.a.length,ships:[...c]}}
