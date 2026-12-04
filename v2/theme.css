@@ -340,7 +340,7 @@ table.rules input{width:100%}table.rules td{vertical-align:middle}
 .scard small{color:#9fb0bb}.scard p{margin:4px 0 0;font-size:13px;color:#b9c6ce}
 .sic{display:inline-grid;place-items:center;flex:none;width:40px;height:40px;border:1px solid #6b3a44;background:#150b0e;color:#ff8a90}
 .sic .ic{width:26px;height:26px}.sic.big{width:52px;height:52px}.sic.big .ic{width:34px;height:34px}
-.tokens{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));margin:10px 0}
+.tokens{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));margin:10px 0}
 .tok{display:grid;justify-items:center;gap:3px;padding:10px 6px;border:1px solid #6b3a44;background:linear-gradient(180deg,#1d1216,#110a0d);color:#ffb3b8;border-radius:0;cursor:pointer;position:relative}
 .tok .ic{width:34px;height:34px}.tok b{font:700 14px var(--label);letter-spacing:.04em;color:#f3dfe1}.tok small{font:700 11px var(--label);letter-spacing:.12em;text-transform:uppercase}
 .tok.destroyed{border-color:#444;background:#0b0b0c;color:#6d6d6d}
@@ -386,3 +386,16 @@ table.rules input{width:100%}table.rules td{vertical-align:middle}
 .camt{display:flex;align-items:center;gap:4px}.camt input{width:72px}.camt span{font:600 13px var(--label);color:#8fa6b3}
 
 .shipc .row,.fleetrow{align-items:flex-start}
+.tok{cursor:default}
+.tst{display:flex;width:100%;margin-top:6px;border:1px solid #4a2c33}
+.tst button{flex:1;min-height:34px;padding:0 2px;border:0;border-radius:0;background:#0e0a0c;color:#b98b90;font:700 11px var(--label);letter-spacing:.06em;text-transform:uppercase;cursor:pointer}
+.tst button+button{border-left:1px solid #4a2c33}
+.tst button[aria-pressed=true]{background:#7a2a33;color:#fff}
+.tok.escaped .tst button[aria-pressed=true]{background:#33505f}
+.tok.active .tst button[aria-pressed=true]{background:#5a3b10;color:#ffe2a8}
+.tok.destroyed::after{inset:8px 8px 48px}
+.tok.destroyed .tst{position:relative;z-index:1}
+.lefth{margin:14px 0 8px}
+.leftw{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 10px;margin-bottom:8px;border:1px dashed #6b3a44;background:#0d0a0c}
+.leftw.here{border-style:solid;border-color:var(--amber)}
+.leftw .grow{flex:1;display:grid;gap:2px}.leftw small{color:#c9a66b}.leftw span{color:#d3dfe6;font-size:14px}
