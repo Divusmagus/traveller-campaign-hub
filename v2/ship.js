@@ -1,0 +1,182 @@
+/* Ship pages: overview and calendar, cargo deck, lockers, fuel and scooping, treasury, hull and repairs. */
+const usedTons=()=>DB.items.reduce((a,x)=>a+(+x.tons||0),0);
+const foodTotal=()=>DB.items.filter(x=>x.category==='food').reduce((a,x)=>a+(+x.tons||0),0);
+const spareTotal=()=>DB.items.filter(x=>x.category==='repair').reduce((a,x)=>a+(+x.tons||0),0);
+const roundT=n=>Math.round((+n||0)*1000)/1000;
+const validTons=(n,frac)=>Number.isFinite(n)&&n>0&&(frac?Math.abs(n*10-Math.round(n*10))<1e-7:Number.isInteger(n));
+const hullColor=p=>p>50?'linear-gradient(90deg,#1d9e70,#58d39a)':p>25?'linear-gradient(90deg,#b4741f,#ffb84a)':'linear-gradient(90deg,#a3202d,#ff5268)';
+const meter=(pct,cls='',style='')=>`<div class="meter ${cls}" style="${style}"><i style="width:${clamp(pct,0,100)}%"></i></div>`;
+const missionCard=m=>`<button class="item" data-go-mission="${esc(m.id)}" style="--lc:${PIN[m.status]};text-align:left;width:100%;cursor:pointer"><h4>${esc(m.title)}</h4><div class="meta">${STATUS_LABEL[m.status]} · ${m.priority} priority${m.deadline?' · due '+esc(m.deadline):''}${m.hex!=null?' · '+esc(placeName(m.hex)):''}</div><p>${esc(m.briefing||'')}</p></button>`;
+document.addEventListener('click',e=>{const b=e.target.closest('[data-go-mission]');if(b){MISFOCUS=b.dataset.goMission;go('missions')}});
+
+/* overview and calendar */
+page('overview','Overview',()=>{indexSystems();const S=DB.set,fp=S.fuelCap?100*DB.fuel/S.fuelCap:0,hp=100*DB.hull/S.hullMax,used=usedTons(),awake=crewAboard(),rate=awake*S.foodRate,y=shipSys(),here=y?y:null,act=DB.missions.filter(m=>m.status==='active'&&(gm()||true));
+ view('overview',head('Ship Overview',`${longDate(DB.calendar.day)}, day ${DB.calendar.day} of the campaign. Your ship is at ${esc(placeName(DB.ship))}.`)+`
+ <div class="grid">
+  <div class="card stat"><small>Fuel reserves</small><strong>${fmt(DB.fuel)} / ${fmt(S.fuelCap)} t</strong>${meter(fp)}<span>${Math.round(fp)}% full</span></div>
+  <div class="card stat"><small>Hull integrity</small><strong>${DB.hull} / ${S.hullMax}</strong>${meter(hp,'hull',`--mc:${hullColor(hp)}`)}<span>${Math.round(hp)}% integrity</span></div>
+  <div class="card stat"><small>Cargo storage</small><strong>${fmt(used)} / ${fmt(S.capacity)} t</strong>${meter(S.capacity?100*used/S.capacity:0)}<span>${fmt(S.capacity-used)} t free</span></div>
+  <div class="card stat"><small>Ship treasury</small><strong>${money(DB.credits)}</strong><span>Shared ship funds</span></div>
+  <div class="card stat"><small>Food</small><strong>${fmt(foodTotal())} t</strong><span>${rate>0?fmt(foodTotal()/rate)+' weeks for '+awake+' awake crew':'No consumption'}</span></div>
+  <div class="card stat"><small>Location</small><strong style="font-size:24px">${esc(placeName(DB.ship))}</strong><span>Hex ${hexCode(DB.ship)} · ${esc(T(DB.ship).name)}${here?' · '+zoneOf(here)+' zone':''}</span><div class="acts"><button data-act="chart">Open on chart</button></div></div>
+ </div>
+ <h3 style="margin-top:22px">Active missions</h3><div class="list">${act.length?act.map(missionCard).join(''):'<p class="empty">No active missions.</p>'}</div>
+ <div class="card" style="margin-top:22px"><h3>Campaign calendar</h3>
+  <p class="muted">Advancing the calendar adds weekly military pay. Journeys advance it automatically.</p>
+  <div class="row"><label class="f">Calendar start date<input type="date" id="calStart" value="${esc(DB.calendar.start)}" ${gmOK()?'':'disabled'}></label><button class="btn alt" data-act="setStart" ${gmOK()?'':'disabled'}>Set start date</button></div>
+  <div class="row"><label class="f">Days<input type="number" id="calDays" min="0" step="1" value="0" ${gmOK()?'':'disabled'}></label><label class="f">Weeks<input type="number" id="calWeeks" min="0" step="1" value="1" ${gmOK()?'':'disabled'}></label><button class="btn" data-act="advance" ${gmOK()?'':'disabled'}>Advance calendar</button><button class="btn ${DB.locked?'':'danger'} gm" data-act="lock">${DB.locked?'Unlock hub':'Lock hub'}</button></div>
+  ${gm()?'':'<p class="note">Only the GM can change the calendar.</p>'}
+ </div>`)},{acts:{
+ chart(){go('chart');chartFocus(DB.ship)},
+ async setStart(){if(!gmOK())return;const d=$('calStart').value;if(!/^\d{4}-\d{2}-\d{2}$/.test(d))return toast('Enter a full date.');if(!await confirmDlg('Set start date','Day 0 becomes '+d+'. The current day count is kept.','Set date'))return;DB.calendar.start=d;commit('Set the calendar start date to '+d)},
+ advance(){if(!gmOK())return;const d=num('calDays'),w=num('calWeeks'),t=d+w*7;if(!Number.isSafeInteger(t)||d<0||w<0||t<1||t>36500)return toast('Enter whole days and weeks, at least one day in total.');DB.calendar.day+=t;commit(`Advanced the calendar ${t} day${t>1?'s':''} to ${today()}`)},
+ async lock(){if(!gm())return;if(!DB.locked&&!await confirmDlg('Lock the hub','Editing and journeys stop for everyone until you unlock it.','Lock hub',true))return;DB.locked=!DB.locked;commit(DB.locked?'Locked the hub':'Unlocked the hub')}}});
+
+/* cargo deck */
+let cargoSel=null;
+function componentShape(tons){const n=Math.max(1,Math.floor(tons));let w=Math.min(10,Math.ceil(Math.sqrt(n))),best=null;
+ for(let width=1;width<=Math.min(10,n);width++)if(n%width===0){const h=n/width,sc=Math.abs(width-h);if(!best||sc<best.sc)best={w:width,sc}}
+ if(best&&best.sc<=1)w=best.w;return {w,h:Math.ceil(n/w),cells:Array.from({length:n},(_,i)=>({dx:i%w,dy:Math.floor(i/w)}))}}
+function buildLayout(items,capacity){const cols=10,slots=Math.max(0,Math.ceil(capacity)),rows=Math.ceil(slots/cols),occ=Array(slots).fill(false),pl=[],overflow=[];
+ const place=(item,shape,comp,partial)=>{for(let y=0;y<=rows-shape.h;y++)for(let x=0;x<=cols-shape.w;x++){const idx=shape.cells.map(c=>(y+c.dy)*cols+x+c.dx);if(idx.some(i=>i>=slots||occ[i]))continue;idx.forEach(i=>occ[i]=true);pl.push({item,x,y,shape,comp,partial});return true}return false};
+ for(const it of items.filter(i=>i.category==='upgrade'))if(!place(it,componentShape(it.tons),true,false))overflow.push(it.name);
+ for(const it of items.filter(i=>i.category!=='upgrade')){const n=Math.ceil(it.tons-1e-9);for(let i=0;i<n;i++)if(!place(it,{w:1,h:1,cells:[{dx:0,dy:0}]},false,i===n-1&&it.tons%1>1e-9)){overflow.push(it.name);break}}
+ return {cols,slots,rows,occ,pl,overflow}}
+const validHex=c=>/^#[0-9a-fA-F]{6}$/.test(c||'');
+const cColor=it=>validHex(it.color)?it.color:it.category==='upgrade'?'#375c91':'#8a6232';
+const cEdge=it=>validHex(it.color)?it.color:it.category==='upgrade'?'#93baf0':'#c79a5e';
+const editPerm=it=>can(it.category==='upgrade'?'upgradesEdit':'cargoEdit');
+function deckHTML(){const L2=buildLayout(DB.items,DB.set.capacity);let h='';
+ for(let i=0;i<L2.slots;i++)if(!L2.occ[i])h+=`<div class="slot empty" style="grid-column:${i%10+1};grid-row:${Math.floor(i/10)+1}" aria-hidden="true"></div>`;
+ for(const p of L2.pl)for(const c of p.shape.cells){let st=`grid-column:${p.x+c.dx+1};grid-row:${p.y+c.dy+1};--cc:${cColor(p.item)};--ce:${cEdge(p.item)}`;
+  if(p.comp){const set=new Set(p.shape.cells.map(t=>t.dx+','+t.dy)),e=cEdge(p.item),b=(k,v)=>`;border-${k}:${v?'2px solid '+e:'0'}`;st+=b('top',!set.has(c.dx+','+(c.dy-1)))+b('right',!set.has((c.dx+1)+','+c.dy))+b('bottom',!set.has(c.dx+','+(c.dy+1)))+b('left',!set.has((c.dx-1)+','+c.dy))}
+  let inner='';if(p.partial){const q=Math.max(1,Math.min(4,Math.ceil(((p.item.tons%1)-1e-8)*4)));inner=`<span class="q">${[0,1,2,3].map(z=>`<i class="${z>=q?'off':''}"></i>`).join('')}</span>`}
+  else if(p.comp&&c.dx===0&&c.dy===0)inner='◆';
+  h+=`<button class="slot ${p.comp?'comp':'loot'}${p.partial?' part':''}${cargoSel===p.item.id?' sel':''}" style="${st}" data-act="pick" data-id="${esc(p.item.id)}" title="${esc(p.item.name)} · ${fmt(p.item.tons)} t" aria-label="${esc(p.item.name)}, ${fmt(p.item.tons)} tons">${inner}</button>`}
+ return {html:`<div class="storage-grid" style="grid-template-rows:repeat(${L2.rows},var(--slot))">${h}</div>`,overflow:L2.overflow}}
+function itemEditor(it){const ok=editPerm(it),frac=it.category!=='upgrade'&&!Number.isInteger(+it.tons),d=ok?'':'disabled';
+ return `<div class="card" id="itemEd"><h3>${esc(it.name)}</h3><p class="muted small">${esc(DB.cats[it.category]||it.category)}${ok?'':' · view only'}</p><div class="form">
+ <label>Name<input id="eName" maxlength="80" value="${esc(it.name)}" ${d}></label>
+ <div class="two"><label>Tons<input id="eTons" type="number" min="${frac?.1:1}" step="${frac?.1:1}" value="${it.tons}" ${d}></label><label>Storage color<input id="eColor" type="color" value="${cColor(it)}" ${d}></label></div>
+ ${it.category!=='upgrade'?`<label class="check"><input type="checkbox" id="eFrac" ${frac?'checked':''} ${d}> Allow tenths of a ton</label>`:''}
+ ${it.category==='loot'||it.category==='other'?`<label>Sells as<select id="eGood" ${d}><option value="">${TRADE_PRICE.has(it.name)?'Its own name ('+esc(it.name)+')':'Not a trade good'}</option>${PRICE_ROWS.map(r=>`<option${it.good===r[0]?' selected':''}>${esc(r[0])}</option>`).join('')}</select></label>`:''}
+ <label>Description or function<textarea id="eDesc" maxlength="1000" ${d}>${esc(it.description||'')}</textarea></label></div>
+ <div class="acts"><button data-act="saveItem" ${d}>Save item</button><button class="alt" data-act="resetColor" ${d}>Default color</button><button class="danger" data-act="removeItem" ${d}>Remove</button><button class="alt" data-act="closeItem">Close</button></div></div>`}
+page('cargo','Cargo',()=>{const S=DB.set,used=usedTons(),deck=deckHTML(),it=DB.items.find(x=>x.id===cargoSel),addOK=can('cargoEdit')||can('upgradesEdit');
+ view('cargo',head('Cargo Deck','Each square is one ton. Installed components keep their shape; cargo fills the rest, with quarter marks for part tons. Select a square to inspect or edit it.',`<div class="stat"><small>Used</small><strong>${fmt(used)} / ${fmt(S.capacity)} t</strong></div>`)+`
+ <div class="deck"><div>${deck.html}<div class="legend"><span><i style="background:#375c91"></i>Ship component</span><span><i style="background:#8a6232"></i>Cargo and consumables</span><span><i style="background:#0c2431;border:1px solid #2c4a5a"></i>Free</span></div>${deck.overflow.length?`<p class="bad">Cannot fit: ${esc(deck.overflow.join(', '))}. Remove cargo or raise capacity in GM Settings.</p>`:''}</div>
+ <div style="flex:1 1 300px">${it?itemEditor(it):'<div class="card"><p class="muted">Select a square on the deck to see what is stored there.</p></div>'}</div></div>
+ <h3 style="margin-top:24px">Inventory</h3><div class="scroll"><table><thead><tr><th>Item</th><th>Category</th><th class="n">Tons</th><th></th></tr></thead><tbody>${DB.items.map(x=>`<tr><td>${esc(x.name)}${x.good?` <span class="pill">sells as ${esc(x.good)}</span>`:''}</td><td>${esc(DB.cats[x.category]||x.category)}</td><td class="n">${fmt(x.tons)} t</td><td class="n"><button class="btn small alt" data-act="pick" data-id="${esc(x.id)}">Open</button></td></tr>`).join('')}</tbody></table></div>
+ <div class="card" style="margin-top:20px"><h3>Add cargo or a component</h3><div class="row">
+  <label class="f grow">Name<input id="aName" maxlength="80" ${addOK?'':'disabled'}></label>
+  <label class="f">Category<select id="aCat" data-on="aCat" ${addOK?'':'disabled'}>${Object.entries(DB.cats).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('')}</select></label>
+  <label class="f">Tons<input id="aTons" type="number" min="1" step="1" ${addOK?'':'disabled'}></label>
+  <label class="check"><input type="checkbox" id="aFrac" data-on="aFrac" ${addOK?'':'disabled'}> Tenths of a ton</label></div>
+  <div class="row"><label class="f grow">Description, optional<input id="aDesc" maxlength="1000" ${addOK?'':'disabled'}></label><button class="btn" data-act="addItem" ${addOK?'':'disabled'}>Add item</button></div>
+  ${addOK?'':'<p class="note">You do not have permission to change cargo. The GM can grant it in Permissions.</p>'}</div>`)},{acts:{
+ pick(b){cargoSel=b.dataset.id;render();const e=$('itemEd');if(e)e.scrollIntoView({block:'nearest',behavior:RM.matches?'auto':'smooth'})},
+ closeItem(){cargoSel=null;render()},
+ resetColor(){const it=DB.items.find(x=>x.id===cargoSel);if(it)$('eColor').value=it.category==='upgrade'?'#375c91':'#8a6232'},
+ saveItem(){const it=DB.items.find(x=>x.id===cargoSel);if(!it||!editPerm(it))return;const name=$('eName').value.trim(),tons=num('eTons'),frac=it.category!=='upgrade'&&$('eFrac')&&$('eFrac').checked;
+  if(!name||!validTons(tons,frac))return toast('Enter a name and a positive tonnage in '+(frac?'tenths.':'whole tons.'));
+  const upd={...it,name,tons,color:$('eColor').value,description:$('eDesc').value.trim(),good:$('eGood')?$('eGood').value:it.good||''};
+  const lay=buildLayout(DB.items.map(x=>x===it?upd:x),DB.set.capacity);if(lay.overflow.length)return toast('Not enough space for '+lay.overflow.join(', ')+'.');
+  Object.assign(it,upd);commit(`Updated cargo item ${name} (${fmt(tons)} t)`)},
+ async removeItem(){const it=DB.items.find(x=>x.id===cargoSel);if(!it||!editPerm(it))return;if(!await confirmDlg('Remove item',`Remove ${it.name} (${fmt(it.tons)} t) from the ship?`,'Remove',true))return;DB.items=DB.items.filter(x=>x!==it);cargoSel=null;commit('Removed cargo item '+it.name)},
+ aCat(){const up=$('aCat').value==='upgrade';$('aFrac').checked=up?false:$('aFrac').checked;$('aFrac').disabled=up;ACTS.cargo.aFrac()},
+ aFrac(){const f=$('aFrac').checked;$('aTons').step=f?'0.1':'1';$('aTons').min=f?'0.1':'1'},
+ addItem(){const cat=$('aCat').value;if(!can(cat==='upgrade'?'upgradesEdit':'cargoEdit'))return toast('You do not have permission to add that category.');const name=$('aName').value.trim(),tons=num('aTons'),frac=cat!=='upgrade'&&$('aFrac').checked;
+  if(!name||!validTons(tons,frac))return toast('Enter a name and a tonnage in '+(frac?'tenths.':'whole tons.'));
+  const it={id:uid(),name,category:cat,tons,description:$('aDesc').value.trim()};if(buildLayout([...DB.items,it],DB.set.capacity).overflow.length)return toast('Not enough room for '+name+'.');
+  DB.items.push(it);commit(`Added ${name} (${fmt(tons)} t, ${DB.cats[cat]||cat})`)}}});
+
+/* lockers and personal credits */
+let lockerOwner='0';
+const lockerNames=()=>DB.players.map((p,i)=>({id:String(i),name:p.player||'Player '+(i+1)})).concat([{id:'communal',name:'Communal'}]);
+const lockerName=id=>(lockerNames().find(x=>x.id===id)||{}).name||id;
+const lockerCanEdit=id=>!DB.locked&&(gm()||id==='communal'||id===String(DB.me));
+page('lockers','Lockers',()=>{const names=lockerNames(),list=DB.lockers.filter(x=>x.owner===lockerOwner),ok=lockerCanEdit(lockerOwner),idx=+lockerOwner,P=DB.players[idx];
+ view('lockers',head('Equipment Lockers','Stored personal and communal equipment aboard ship, not gear carried in Roll20. Weights are for reference and do not use cargo space.')+`
+ <div class="pills" style="margin-bottom:14px">${names.map(o=>`<button class="btn ${o.id===lockerOwner?'':'alt'} small" data-act="tab" data-id="${o.id}">${esc(o.name)}</button>`).join('')}</div>
+ <div class="grid2"><div class="card"><h3>${esc(lockerName(lockerOwner))} ${lockerOwner==='communal'?'storage':'locker'}</h3><p class="muted small">${ok?'You can add, edit, remove and transfer items here.':'View only. The owner or GM can change this locker.'}</p>
+ <div class="scroll"><table><thead><tr><th>Item</th><th class="n">Qty</th><th class="n">kg each</th><th></th></tr></thead><tbody>${list.length?list.map(x=>`<tr><td><b>${esc(x.name)}</b>${x.notes?`<br><span class="muted small">${esc(x.notes)}</span>`:''}</td><td class="n">${x.qty}</td><td class="n">${fmt(x.weight)}</td><td class="n"><button class="btn small alt" data-act="edit" data-id="${x.id}" ${ok?'':'disabled'}>Edit</button> <button class="btn small alt" data-act="move" data-id="${x.id}" ${ok?'':'disabled'}>Transfer</button> <button class="btn small danger" data-act="del" data-id="${x.id}" ${ok?'':'disabled'}>Remove</button></td></tr>`).join(''):'<tr><td colspan="4" class="empty">Empty</td></tr>'}</tbody></table></div>
+ <p class="small muted" style="margin-top:8px">Stored weight ${fmt(list.reduce((a,x)=>a+x.qty*x.weight,0))} kg</p>
+ <div class="row"><label class="f grow">Item<input id="lName" maxlength="160" ${ok?'':'disabled'}></label><label class="f">Qty<input id="lQty" type="number" min="1" step="1" value="1" ${ok?'':'disabled'}></label><label class="f">kg each<input id="lW" type="number" min="0" step="0.01" value="0" ${ok?'':'disabled'}></label></div>
+ <div class="row"><label class="f grow">Notes<input id="lNotes" maxlength="500" ${ok?'':'disabled'}></label><button class="btn" data-act="add" ${ok?'':'disabled'}>Add item</button></div></div>
+ ${P?`<div class="card"><h3>Personal credits</h3><div class="big">${money(P.credits)}</div><p class="muted small">Separate from ship funds. Military pay and payouts land here.</p><div class="row"><label class="f">Amount<input id="pcAmt" type="number" min="1" step="1" value="100" ${ok?'':'disabled'}></label><button class="btn alt" data-act="spend" ${ok?'':'disabled'}>Spend</button><button class="btn" data-act="receive" ${ok?'':'disabled'}>Receive</button></div></div>`:''}</div>`)},{acts:{
+ tab(b){lockerOwner=b.dataset.id;render()},
+ add(){if(!lockerCanEdit(lockerOwner))return;const name=$('lName').value.trim(),qty=num('lQty'),w=num('lW');if(!name||!posInt(qty)||w<0)return toast('Enter a name, a whole quantity and a weight of zero or more.');DB.lockers.push({id:uid(),owner:lockerOwner,name,qty,weight:w,notes:$('lNotes').value.trim()});commit(`Stored ${qty} × ${name} in ${lockerName(lockerOwner)}'s locker`)},
+ async edit(b){const x=DB.lockers.find(y=>y.id===b.dataset.id);if(!x||!lockerCanEdit(x.owner))return;
+  const r=await dialog('Edit stored item',`<div class="form"><label>Item<input id="dN" value="${esc(x.name)}"></label><div class="two"><label>Quantity<input id="dQ" type="number" min="1" step="1" value="${x.qty}"></label><label>kg each<input id="dW" type="number" min="0" step="0.01" value="${x.weight}"></label></div><label>Notes<textarea id="dT">${esc(x.notes||'')}</textarea></label></div>`,[{label:'Cancel',cls:'alt',value:null},{label:'Save',value:()=>({n:$('dN').value.trim(),q:num('dQ'),w:num('dW'),t:$('dT').value.trim()})}]);
+  if(!r)return;if(!r.n||!posInt(r.q)||r.w<0)return toast('Enter a name, a whole quantity and a weight of zero or more.');Object.assign(x,{name:r.n,qty:r.q,weight:r.w,notes:r.t});commit('Edited locker item '+r.n)},
+ async move(b){const x=DB.lockers.find(y=>y.id===b.dataset.id);if(!x||!lockerCanEdit(x.owner))return;const opts=lockerNames().filter(o=>o.id!==x.owner);
+  const r=await dialog('Transfer '+x.name,`<div class="form"><label>To<select id="dTo">${opts.map(o=>`<option value="${o.id}">${esc(o.name)}</option>`).join('')}</select></label><label>Quantity, up to ${x.qty}<input id="dQ" type="number" min="1" max="${x.qty}" step="1" value="${x.qty}"></label></div>`,[{label:'Cancel',cls:'alt',value:null},{label:'Transfer',value:()=>({to:$('dTo').value,q:num('dQ')})}]);
+  if(!r)return;if(!posInt(r.q)||r.q>x.qty)return toast('Enter a whole quantity no larger than '+x.qty+'.');
+  const same=DB.lockers.find(y=>y.owner===r.to&&y.name===x.name&&y.weight===x.weight);if(same)same.qty+=r.q;else DB.lockers.push({...x,id:uid(),owner:r.to,qty:r.q});x.qty-=r.q;if(!x.qty)DB.lockers=DB.lockers.filter(y=>y!==x);
+  commit(`Transferred ${r.q} × ${x.name} from ${lockerName(x.owner)} to ${lockerName(r.to)}`)},
+ async del(b){const x=DB.lockers.find(y=>y.id===b.dataset.id);if(!x||!lockerCanEdit(x.owner))return;if(!await confirmDlg('Remove item',`Remove ${x.qty} × ${x.name}? This does not add it to Roll20.`,'Remove',true))return;DB.lockers=DB.lockers.filter(y=>y!==x);commit(`Removed ${x.qty} × ${x.name} from ${lockerName(x.owner)}'s locker`)},
+ spend(){ACTS.lockers.credit(-1)},receive(){ACTS.lockers.credit(1)},
+ credit(sign){const P=DB.players[+lockerOwner];if(!P||!lockerCanEdit(lockerOwner))return;const a=num('pcAmt');if(!posInt(a))return toast('Enter a positive whole number of credits.');if(sign<0&&a>P.credits)return toast(P.player+' only has '+money(P.credits)+'.');P.credits+=sign*a;commit(`${P.player} ${sign>0?'received':'spent'} ${money(a)} personal credits`)}}});
+
+/* fuel, purchase and scooping (house rules, November 5) */
+const SCOOP_DM={safe:2,normal:0,dangerous:-2};
+const SCOOP_TABLE=[[6,25,0,''],[4,20,0,''],[2,15,0,''],[0,10,0,''],[-1,7.5,0,''],[-3,5,1,''],[-5,2.5,2,''],[-99,0,0,'crit']];
+const scoopResult=e=>SCOOP_TABLE.find(r=>e>=r[0]);
+const scoopRulesHTML=`<details class="more"><summary>Scooping rules</summary><p class="small">Pilot 8+, 1D6 hours per attempt. Safe +2, Normal 0, Dangerous −2. Each further attempt in the same session takes a cumulative −2 (second −2, third −4, fourth −6, fifth −8). Refined fuel goes straight into the tanks; anything over capacity is lost.</p>
+ <table><thead><tr><th>Effect</th><th class="n">Fuel</th><th>Consequence</th></tr></thead><tbody><tr><td>+6 or more</td><td class="n">25 t</td><td>None</td></tr><tr><td>+4 to +5</td><td class="n">20 t</td><td>None</td></tr><tr><td>+2 to +3</td><td class="n">15 t</td><td>None</td></tr><tr><td>0 to +1</td><td class="n">10 t</td><td>None</td></tr><tr><td>−1</td><td class="n">7.5 t</td><td>None</td></tr><tr><td>−2 to −3</td><td class="n">5 t</td><td>1D6 Hull damage</td></tr><tr><td>−4 to −5</td><td class="n">2.5 t</td><td>2D6 Hull damage</td></tr><tr><td>−6 or less</td><td class="n">0 t</td><td>Critical hit; forced withdrawal</td></tr></tbody></table></details>`;
+page('fuel','Fuel',()=>{const S=DB.set,cap=S.fuelCap,pct=cap?100*DB.fuel/cap:0,miss=Math.max(0,cap-DB.fuel),cost=Math.round(miss*S.fuelPrice),y=shipSys(),sc=DB.scoop,cond=y&&y.gas?(y.scoop||'normal'):'',same=sc.hex===DB.ship&&sc.attempts>0,att=same?sc.attempts:0,canScoop=can('scoopFuel')&&!(same&&sc.ended);
+ view('fuel',head('Fuel','Fuel sits in dedicated tanks, not cargo space. Jumps use 4 t per parsec and cryopods 1 t per sleeper per week.')+`
+ <div class="grid2"><div class="card"><h3>Fuel tank</h3><div class="flex"><div class="tank" role="img" aria-label="Fuel ${Math.round(pct)} percent"><i style="height:${clamp(pct,0,100)}%"></i><b style="top:25%"></b><b style="top:50%"></b><b style="top:75%"></b></div>
+ <div style="flex:1 1 200px"><div class="big">${fmt(DB.fuel)} t</div><p class="muted">of ${fmt(cap)} t · ${Math.round(pct)}% full</p>
+ <div class="row"><label class="f">Set fuel (t)<input id="fSet" type="number" min="0" max="${cap}" step="0.5" value="${fmt(DB.fuel)}" ${can('suppliesEdit')?'':'disabled'}></label><button class="btn alt" data-act="setFuel" ${can('suppliesEdit')?'':'disabled'}>Set fuel</button></div>
+ <h4>Buy fuel</h4><p class="small">${fmt(miss)} t needed × ${money(S.fuelPrice)} per ton = <b>${money(cost)}</b>. Treasury holds ${money(DB.credits)}.</p>
+ <button class="btn" data-act="buy" ${can('refuelShip')&&miss&&cost<=DB.credits?'':'disabled'}>Fill tank for ${money(cost)}</button></div></div></div>
+ <div class="card"><h3>Fuel scooping</h3>
+ <p>${y?(y.gas?`${esc(y.name)} has a gas giant with <b>${esc(cond)}</b> scooping conditions (DM ${SCOOP_DM[cond]>=0?'+':''}${SCOOP_DM[cond]}).`:`${esc(y.name)} has no gas giant on record.`):'Your ship is in deep space, with no gas giant.'}</p>
+ <div class="row"><label class="f">Conditions<select id="scW" ${canScoop?'':'disabled'}>${Object.keys(SCOOP_DM).map(k=>`<option value="${k}" ${k===(same?sc.world:cond||'normal')?'selected':''}>${k[0].toUpperCase()+k.slice(1)} (${SCOOP_DM[k]>=0?'+':''}${SCOOP_DM[k]} DM)</option>`).join('')}</select></label><label class="f">Pilot DM<input id="scP" type="number" min="-10" max="20" step="1" value="${DB.scoopPilot??0}" ${canScoop?'':'disabled'}></label></div>
+ <p style="margin-top:10px">${same&&sc.ended?'<b class="bad">Forced withdrawal.</b> End the session before scooping again.':`Attempt ${att+1} · repeat penalty ${-2*att} DM`} · collected ${fmt(same?sc.fuel:0)} t over ${same?sc.hours:0} hours</p>
+ <div class="acts"><button data-act="scoop" ${canScoop&&(y&&y.gas)?'':'disabled'}>Roll scooping attempt</button><button class="alt" data-act="endScoop" ${same&&can('scoopFuel')?'':'disabled'}>End session</button></div>
+ ${same?`<div class="list" style="margin-top:12px">${sc.events.slice().reverse().map(x=>`<div class="item" style="--lc:${x.crit?'#ff4a55':x.damage?'#ffb84a':x.added?'#5fd6e6':'#33495a'}"><div class="meta">Attempt ${x.attempt} · 2D6 ${x.roll} ${x.dm>=0?'+':'−'} ${Math.abs(x.dm)} DM = ${x.total} · Effect ${x.effect>=0?'+':''}${x.effect} · ${x.hours} h</div>${x.yield?`${fmt(x.added)} t into the tanks${x.lost?` (${fmt(x.lost)} t over capacity, lost)`:''}`:'No fuel collected'}${x.damage?` · <b class="warn">${x.damage} Hull damage</b>`:''}${x.crit?' · <b class="bad">Critical hit; forced withdrawal.</b> Resolve the critical hit on Hull & Repairs.':''}</div>`).join('')}</div>`:''}
+ ${scoopRulesHTML}${can('scoopFuel')?'':'<p class="note">The GM, or a player with permission, rolls scooping.</p>'}</div></div>`)},{acts:{
+ setFuel(){if(!can('suppliesEdit'))return;const n=num('fSet');if(!(n>=0)||n>DB.set.fuelCap||Math.abs(n*2-Math.round(n*2))>1e-9)return toast('Fuel must be from 0 to '+DB.set.fuelCap+' t, in half tons.');DB.fuel=n;commit('Set fuel to '+fmt(n)+' t')},
+ async buy(){if(!can('refuelShip'))return;const miss=Math.max(0,DB.set.fuelCap-DB.fuel),cost=Math.round(miss*DB.set.fuelPrice);if(!miss||cost>DB.credits)return;if(!await confirmDlg('Buy fuel',`Buy ${fmt(miss)} t of fuel for ${money(cost)} from the ship treasury?`,'Buy fuel'))return;DB.fuel+=miss;DB.credits-=cost;commit(`Bought ${fmt(miss)} t of fuel for ${money(cost)}`)},
+ scoop(){if(!can('scoopFuel'))return;const y=shipSys();if(!y||!y.gas)return toast('There is no gas giant here.');const w=$('scW').value,pilot=num('scP');if(!Number.isInteger(pilot)||pilot<-10||pilot>20)return toast('Pilot DM must be a whole number from −10 to +20.');DB.scoopPilot=pilot;
+  const sc=DB.scoop;if(sc.hex!==DB.ship||sc.ended||!sc.attempts)Object.assign(sc,{hex:DB.ship,world:w,attempts:0,fuel:0,hours:0,events:[],ended:false});
+  const d=()=>1+((Math.random()*6)|0),roll=d()+d(),dm=pilot+SCOOP_DM[w]-2*sc.attempts,total=roll+dm,effect=total-8,res=scoopResult(effect),hours=d();
+  const yld=res[1],space=Math.max(0,DB.set.fuelCap-DB.fuel),added=Math.min(yld,space),lost=Math.max(0,yld-added);let damage=0;for(let k=0;k<res[2];k++)damage+=d();const crit=res[3]==='crit';
+  DB.fuel=Math.round((DB.fuel+added)*100)/100;if(damage)DB.hull=Math.max(0,DB.hull-damage);sc.attempts++;sc.fuel+=added;sc.hours+=hours;if(crit)sc.ended=true;
+  sc.events.push({attempt:sc.attempts,roll,dm,total,effect,yield:yld,added,lost,hours,damage,crit});
+  commit(`Scooping attempt ${sc.attempts} at ${y.name}: 2D6 ${roll}, Effect ${effect>=0?'+':''}${effect}, ${fmt(added)} t collected${lost?' ('+fmt(lost)+' t lost)':''}${damage?', '+damage+' Hull damage':''}${crit?', critical hit and forced withdrawal':''}`)},
+ async endScoop(){if(!await confirmDlg('End scooping session','This resets the repeat-attempt penalty.','End session'))return;DB.scoop={...DB.scoop,attempts:0,ended:false,events:[],fuel:0,hours:0};commit('Ended the scooping session')}}});
+
+/* treasury and payouts */
+page('treasury','Treasury',()=>{const n=DB.players.length;
+ view('treasury',head('Ship Treasury','Shared ship funds. Trade sales deposit here and fuel purchases come out of here. Payouts move credits into each crew member\'s personal balance.')+`
+ <div class="grid2"><div class="card"><small class="muted">Available</small><div class="big">${money(DB.credits)}</div>
+ <div class="row" style="margin-top:12px"><label class="f">Amount<input id="tAmt" type="number" min="1" step="1" value="1000" ${can('creditAdjust')?'':'disabled'}></label><button class="btn alt" data-act="withdraw" ${can('creditAdjust')?'':'disabled'}>Withdraw</button><button class="btn" data-act="deposit" ${can('creditAdjust')?'':'disabled'}>Deposit</button></div></div>
+ <div class="card"><h3>Pay the crew from ship funds</h3><div class="row"><label class="f">Recipient<select id="tTo" data-on="preview">${'<option value="all">Every crew member</option>'+DB.players.map((p,i)=>`<option value="${i}">${esc(p.player)}</option>`).join('')}</select></label><label class="f">Credits each<input id="tEach" type="number" min="1" step="1" value="1000" data-live="preview" ${can('creditPayout')?'':'disabled'}></label></div><p class="small muted" id="tPrev" style="margin-top:8px"></p><button class="btn" data-act="payout" ${can('creditPayout')?'':'disabled'}>Confirm payout</button></div></div>
+ <h3 style="margin-top:22px">Personal balances</h3><div class="scroll"><table><thead><tr><th>Crew member</th><th class="n">Credits</th></tr></thead><tbody>${DB.players.map(p=>`<tr><td>${esc(plabel(p))}</td><td class="n">${money(p.credits)}</td></tr>`).join('')}</tbody></table></div>`);ACTS.treasury.preview()},{acts:{
+ preview(){const el=$('tPrev');if(!el)return;const a=num('tEach'),k=$('tTo').value==='all'?DB.players.length:1;el.textContent=`${k} recipient${k>1?'s':''} × ${money(a)} = ${money(a*k)}. Treasury after: ${money(DB.credits-a*k)}.`},
+ deposit(){ACTS.treasury.adj(1)},withdraw(){ACTS.treasury.adj(-1)},
+ async adj(sign){if(!can('creditAdjust'))return;const a=num('tAmt');if(!posInt(a))return toast('Enter a positive whole number.');if(sign<0&&a>DB.credits)return toast('The treasury only holds '+money(DB.credits)+'.');if(!await confirmDlg(sign>0?'Deposit':'Withdraw',`${sign>0?'Deposit':'Withdraw'} ${money(a)} ${sign>0?'into':'from'} the ship treasury?`,sign>0?'Deposit':'Withdraw'))return;DB.credits+=sign*a;commit(`${sign>0?'Deposited':'Withdrew'} ${money(a)} ${sign>0?'into':'from'} the ship treasury`)},
+ async payout(){if(!can('creditPayout'))return;const a=num('tEach'),to=$('tTo').value,list=to==='all'?DB.players:[DB.players[+to]];if(!posInt(a))return toast('Enter a positive whole payout.');const tot=a*list.length;if(tot>DB.credits)return toast('That needs '+money(tot)+'; the treasury holds '+money(DB.credits)+'.');
+  if(!await confirmDlg('Confirm payout',`Pay ${money(a)} to ${to==='all'?'each of '+list.length+' crew members':list[0].player}, ${money(tot)} in total?`,'Pay'))return;list.forEach(p=>p.credits+=a);DB.credits-=tot;commit(`Paid ${money(a)} from ship funds to ${to==='all'?'every crew member':list[0].player}`)}}});
+
+/* hull and repairs */
+function repairCost(type,h,e,s){if(type==='hull'){if(!Number.isSafeInteger(h)||h<10||h%10)return {error:'Enter a positive multiple of 10 Hull points (1 ton of parts per 10 Hull).'};return {tons:h/10,desc:`${h} Hull restored (Routine 6+ Mechanic, 1 hour per point; 1 ton of spare parts per 10 Hull)`}}
+ if(!Number.isInteger(e)||!Number.isInteger(s)||s<1||s>6)return {error:'Enter a whole-number Effect and a Severity from 1 to 6.'};const adj=e-s;if(adj<1)return {error:'Effect minus Severity is below 1. The rules give no parts cost, so the GM decides.'};return {tons:roundT((6-Math.min(6,adj))*.2),desc:`Critical hit repair: Effect ${e} − Severity ${s} = ${adj} (Engineer or Mechanic, 1D hours)`}}
+page('hull','Hull & Repairs',()=>{const S=DB.set,hp=100*DB.hull/S.hullMax,R=DB.repair||{type:'hull',h:10,e:6,s:2},c=repairCost(R.type,R.h,R.e,R.s),spare=spareTotal();
+ view('hull',head('Hull & Repairs','Hull changes in single points; repairs follow the Core Rulebook spare-parts accounting (p. 149).')+`
+ <div class="grid2"><div class="card"><h3>Hull integrity</h3><div class="big">${DB.hull} / ${S.hullMax}</div>${meter(hp,'hull',`--mc:${hullColor(hp)}`)}<p class="muted">${Math.round(hp)}% integrity</p>
+ <div class="row"><label class="f">Adjust by<input id="hAmt" type="number" min="1" step="1" value="1" ${gmOK()?'':'disabled'}></label><button class="btn danger" data-act="dmg" ${gmOK()?'':'disabled'}>Damage</button><button class="btn" data-act="heal" ${gmOK()?'':'disabled'}>Repair</button></div>${gm()?'':'<p class="note">Only the GM adjusts hull directly. Repairs below use spare parts.</p>'}</div>
+ <div class="card"><h3>Ship repairs</h3><div class="row"><label class="f">Repair type<select id="rType" data-on="rUpd"><option value="hull" ${R.type==='hull'?'selected':''}>Hull damage</option><option value="critical" ${R.type==='critical'?'selected':''}>Critical hit</option></select></label>
+ ${R.type==='hull'?`<div class="f"><label for="rH">Hull restored</label><div class="stepper"><button class="btn alt" data-act="hStep" data-d="-10" aria-label="10 less" ${R.h<=10?'disabled':''}>▼</button><input id="rH" type="number" min="10" step="10" value="${R.h}" data-on="rUpd"><button class="btn alt" data-act="hStep" data-d="10" aria-label="10 more">▲</button></div></div>`:`<label class="f">Check Effect<input id="rE" type="number" step="1" value="${R.e}" data-on="rUpd"></label><label class="f">Severity<input id="rS" type="number" min="1" max="6" step="1" value="${R.s}" data-on="rUpd"></label>`}</div>
+ ${c.error?`<p class="bad" style="margin-top:10px">${esc(c.error)}</p>`:`<p style="margin-top:10px">${esc(c.desc)}</p><p><b>${fmt(c.tons)} t</b> of spare parts needed · <b>${fmt(spare)} t</b> aboard</p>${c.tons>spare?'<p class="bad">Not enough spare parts.</p>':''}`}
+ <button class="btn" data-act="repair" ${!c.error&&c.tons<=spare&&can('repairShip')?'':'disabled'}>Confirm repair and use parts</button>${can('repairShip')?'':'<p class="note">Anyone can prepare a repair; the GM, or a player with permission, confirms it.</p>'}</div></div>`)},{acts:{
+ dmg(){ACTS.hull.adj(-1)},heal(){ACTS.hull.adj(1)},
+ adj(sign){if(!gmOK())return;const a=num('hAmt');if(!posInt(a))return toast('Enter a positive whole number.');const before=DB.hull;DB.hull=clamp(DB.hull+sign*a,0,DB.set.hullMax);commit(`Hull ${sign<0?'damaged':'repaired'} from ${before} to ${DB.hull}`)},
+ hStep(b){const cur=$('rH')?num('rH'):10,h=Math.max(10,Math.round((cur+Number(b.dataset.d))/10)*10);DB.repair={...(DB.repair||{type:'hull',e:6,s:2}),type:'hull',h};persist();render();const nb=document.querySelector('[data-act="hStep"][data-d="'+b.dataset.d+'"]');if(nb&&!nb.disabled)nb.focus()},
+ rUpd(){const t=$('rType').value;DB.repair={type:t,h:$('rH')?num('rH'):(DB.repair||{}).h||10,e:$('rE')?num('rE'):(DB.repair||{}).e??6,s:$('rS')?num('rS'):(DB.repair||{}).s??2};persist();render()},
+ async repair(){if(!can('repairShip'))return;const R=DB.repair||{type:'hull',h:10,e:6,s:2},c=repairCost(R.type,R.h,R.e,R.s);if(c.error||c.tons>spareTotal())return;if(!await confirmDlg('Confirm repair',`${c.desc}. Use ${fmt(c.tons)} t of spare parts?`,'Repair'))return;
+  let left=c.tons;for(const x of DB.items.filter(x=>x.category==='repair')){const n=Math.min(left,x.tons);x.tons=roundT(x.tons-n);left=roundT(left-n)}DB.items=DB.items.filter(x=>x.category!=='repair'||x.tons>=.01);
+  if(R.type==='hull')DB.hull=Math.min(DB.set.hullMax,DB.hull+R.h);commit(`${c.desc}; used ${fmt(c.tons)} t of spare parts`)}}});
