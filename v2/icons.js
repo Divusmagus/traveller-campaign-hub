@@ -78,6 +78,8 @@ const IC={
  hourglass:'<path d="M6 3h12M6 21h12M7 3c0 5 5 6 5 9s-5 4-5 9M17 3c0 5-5 6-5 9s5 4 5 9"/><path d="M9.5 18.5h5"/>',
  intel:'<path d="M5 3h10l4 4v14H5z"/><path d="M15 3v4h4"/><circle cx="11" cy="13" r="2.6"/><path d="M13 15l2.5 2.5"/>',
  contact:'<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2.4"/><path d="M5.5 16.5c.6-1.8 1.9-2.7 3.5-2.7s2.9.9 3.5 2.7M14.5 10h4M14.5 13.5h3"/>',
+ shuffle:'<path d="M3 7h3.5c5 0 6 10 11 10H21M3 17h3.5c1.8 0 3-1.3 4.1-3M21 7h-3.5c-1.8 0-3 1.3-4.1 3"/><path d="M18 4l3 3-3 3M18 14l3 3-3 3"/>',
+ repeat:'<path d="M4 11V9a3 3 0 0 1 3-3h13M20 13v2a3 3 0 0 1-3 3H4"/><path d="M17 3l3 3-3 3M7 21l-3-3 3-3"/>',
  bunk:'<path d="M3 20V5M21 20V5M3 9.5h18M3 16h18"/><rect x="5" y="6.5" width="4" height="3" rx="1"/><rect x="5" y="13" width="4" height="3" rx="1"/>'};
 /* names shown in the icon picker; navigation-only icons are left out */
 const ICON_NAMES={box:'Box',crate:'Crate',barrel:'Barrel',canister:'Gas canister',fuelcan:'Fuel can',food:'Food tin',ration:'Ration pack',water:'Water',plant:'Plants and crops',bottle:'Bottle',ore:'Ore',ingot:'Metal ingot',gem:'Gem',chip:'Chip',computer:'Computer',disk:'Data disk',robot:'Robot',battery:'Battery',medical:'Medical',pill:'Pills',flask:'Chemicals',hazard:'Hazard',gun:'Gun',ammo:'Ammunition',missile:'Missile',target:'Weapon mount',armor:'Armour',helmet:'Vacc suit',vehicle:'Vehicle',drone:'Drone',textile:'Textiles',relic:'Relic',star:'Valuable',wrench:'Spare parts',gear:'Machinery',unknown:'Unknown',drive:'Drive',power:'Power plant',cryo:'Cryopods',dock:'Docking bay',sensor:'Sensors',bunk:'Quarters',treasury:'Credits',fuel:'Fuel',salvage:'Salvage'};

@@ -176,7 +176,7 @@ function showSys(y){sel={type:'sys',y};const p=parts(y.uwp),z=zoneOf(y),R=T(y.i)
  <div class="acts">${routeActs(y.i)}<button class="alt gm" data-pact="edit">Edit world</button><button class="alt gm" data-pact="pinhere">Pin a mission here</button><button class="alt gm" data-pact="ship">Move ship here</button><button class="alt gm" data-pact="rev">${y.rev?'Hide from players':'Reveal to players'}</button></div>
  ${gm()&&editMode?'<p class="note">Edit mode: drag this world on the map to move it.</p>':''}`;
  drawPlanet($('planet'),p,y.i);openPanel()}
-function showHex(i){sel={type:'hex',i};pbody.innerHTML=`<h2>Empty hex</h2><p class="sub">Hex ${hexCode(i)} · ${esc(T(i).name)}</p><p class="sub">${esc(T(i).desc||'')}</p>${routeBox(i)}${hereBlock(i)}<div class="acts">${routeActs(i)}<button class="alt gm" data-pact="addsys">Add a world here</button><button class="alt gm" data-pact="pinhere">Pin a mission here</button><button class="alt gm" data-pact="ship">Move ship here</button></div>`;openPanel()}
+function showHex(i){sel={type:'hex',i};pbody.innerHTML=`<h2>Empty hex</h2><p class="sub">Hex ${hexCode(i)} · ${esc(T(i).name)}</p><p class="sub">${esc(T(i).desc||'')}</p>${routeBox(i)}${hereBlock(i)}<div class="acts">${routeActs(i)}<button class="gm" data-pact="addrand">Add random world here</button><button class="alt gm" data-pact="addsys">Add a world here</button><button class="alt gm" data-pact="pinhere">Pin a mission here</button><button class="alt gm" data-pact="ship">Move ship here</button></div>`;openPanel()}
 function showMission(m){sel={type:'mis',m};const h=m.hex;
  pbody.innerHTML=`<h2>${esc(m.title)}</h2><div class="pills"><span class="pill st-${m.status}">${STATUS_LABEL[m.status]}</span><span class="pill ${m.priority}">${m.priority} priority</span>${m.deadline?`<span class="pill">Due ${esc(m.deadline)}</span>`:''}</div>
  <p style="margin-top:12px;white-space:pre-wrap">${esc(m.briefing||'No briefing.')}</p><p class="sub">${h==null?'Not placed on the map.':esc(placeName(h))+' · Hex '+hexCode(h)+' · '+esc(T(h).name)}</p>${h!=null?routeBox(h):''}
@@ -206,6 +206,7 @@ const PACT={
  rev(){if(!gmOK())return;sel.y.rev=!sel.y.rev;chartChanged((sel.y.rev?'Revealed ':'Hid ')+sel.y.name+' to players');showSys(sel.y)},
  edit(){if(gm()){SYSEDIT={id:sel.y.i};go('systems')}},
  addsys(){if(!gmOK()||SBH.has(sel.i))return;SYSEDIT={newHex:sel.i};go('systems')},
+ addrand(){if(!gmOK()||SBH.has(sel.i))return;const y=randomWorld(sel.i);DB.systems.push(y);rangeKey='';rebuildRange();chartChanged(`Charted ${y.name} at hex ${hexCode(y.i)} (${y.uwp[4]==='0'?'uninhabited':'inhabited'})`);showSys(y)},
  pinhere(){if(gmOK()){MISEDIT={newHex:sel.type==='sys'?sel.y.i:sel.i};go('missions')}},
  goto(){const h=sel.m.hex;if(h!=null)flyTo(CX[h],CY[h],Math.max(V.s,1.6))},
  board(){MISFOCUS=sel.m.id;go('missions')},boardall(){go('missions')},
@@ -343,3 +344,13 @@ async function exportDialog(){const def=DB.exportOpts||{gm:false,scale:1,area:'a
   ${window.self===window.top?`<p><a class="btn" href="${exportURL}" download="${esc(name)}">Download ${esc(name)}</a></p>`:`<p class="small"><b>To save it:</b> right-click the image and choose Save image as, or on a phone or tablet press and hold it. Suggested name: ${esc(name)}</p>`}
   <p class="small"><b>In Roll20:</b> Page Settings → Grid type Hex (H), cell size ${o.scale}. Page size ${units(z.w)} × ${units(z.h)} units. Drop the image on the Map layer, set it to exactly ${z.w} × ${z.h} px, and snap its top-left corner to the page's top-left. ${o.grid?'Or hide Roll20\'s grid and use the one drawn in the image.':''} If the hexes drift a little, Roll20's Align to Grid tool fixes it.</p>`,[{label:'Close',value:null}])}
 $('exportBtn').onclick=exportDialog;
+
+/* A world dropped into an uncharted hex. Whether anyone lives there depends on whose space it is:
+   Kharak space is crowded, core worlds often settled, frontier and unclaimed space mostly empty. */
+const INHABIT={hostile:.7,core:.55,shared:.4,frontier:.25,none:.12};
+function inhabitChance(i){const t=T(i);if(!reg[i]||!t.group)return t.species&&reg[i]?INHABIT.frontier:INHABIT.none;if(t.relation==='hostile')return INHABIT.hostile;if(t.id==='frontier'||/frontier/i.test(t.name))return INHABIT.frontier;if(t.id==='accord'||/shared/i.test(t.name))return INHABIT.shared;return INHABIT.core}
+function randomWorld(i){const r=Math.random,t=T(i),hostile=t.relation==='hostile',kharak=hostile||/kharak/i.test(t.species||''),lives=r()<inhabitChance(i);
+ const star=['M','M','M','K','K','G','F','A'][(r()*8)|0],gas=r()<.62,used=new Set(DB.systems.map(y=>y.name.toLowerCase()));
+ const uwp=genUWP(r,{star,pop:lives?'inhabited':'empty',kind:kharak&&lives?'kharak':'wild',hostility:50});
+ return {i,name:genName(r,kharak?'kharak':r()<.3?'real':'mixed',used)||genName(r,'mixed',used),uwp,star,gas,scoop:gas?['safe','normal','normal','dangerous'][(r()*4)|0]:'',cap:false,kc:false,lore:false,
+  note:lives?`Charted by the crew on ${longDate(DB.calendar.day)}.`:`An uninhabited system, charted by the crew on ${longDate(DB.calendar.day)}.`,gm:'',rev:true,zone:'',base:'Green',folder:'',relation:'',control:'',primary:lives?'':'Uninhabited',residents:[],disp:0,market:lives?'':'closed',strategic:'',visits:[]}}

@@ -298,3 +298,8 @@ table.rules input{width:100%}table.rules td{vertical-align:middle}
 .chead h3{margin:0}.chead small{color:var(--mute)}.chead>div{flex:1}
 .att{font:700 12px var(--label);letter-spacing:.12em;text-transform:uppercase;color:var(--ac);border:1px solid var(--ac);padding:2px 8px}
 .nbadge{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;margin-left:6px;font:700 12px var(--label);color:#061015;background:var(--amber);box-shadow:0 0 8px rgba(240,166,42,.6)}
+
+.music .mrow{flex-wrap:wrap}.music .mrow input{flex-basis:100%}
+.music .mrow button .ic{width:18px;height:18px}
+.music .mrow button[aria-pressed=true]{border-color:var(--glow);color:var(--glow);box-shadow:0 0 8px var(--glow2)}
+.music #mRep{position:relative}.music #mRep b{position:absolute;right:3px;bottom:1px;font:700 10px var(--label);color:var(--glow)}
