@@ -225,12 +225,28 @@ function convertLive(B,db){
   const f={uwp:UWP_RE.test(s.uwp||'')?s.uwp:undefined,star:STAR_COL[s.star]?s.star:undefined,gas:!!s.gas,scoop:s.gas?(s.scoop||'normal'):'',note:s.notes||'',rev:s.revealed!==false,relation:s.relation||'',control:s.controlSpecies||'',primary:s.primarySpecies||'',residents:Array.isArray(s.residents)?s.residents:[],disp:n(s.localDisposition,0),market:s.marketAccess||'',strategic:s.strategic||'',folder:s.folder||'',visits:Array.isArray(s.visits)?s.visits:[]};
   for(const k in f)if(f[k]===undefined)delete f[k];
   if(y){Object.assign(y,f);placed++}else{db.unplaced=db.unplaced.filter(u=>normName(u.name)!==full);db.unplaced.push({name:s.name,star:f.star||'G',uwp:f.uwp||'X000000-0',...f});waiting++}}
- if(placed+waiting)report.push(`${placed} worlds matched on the map${waiting?`, ${waiting} waiting to be placed`:''}`);
+ const auto=waiting?autoPlace(db):[];
+ if(placed+waiting)report.push(`${placed} worlds matched by name${auto.length?`, ${auto.length} new worlds placed (${auto.join(', ')})`:''}${db.unplaced.length?`, ${db.unplaced.length} left to place by hand`:''}`);
  if(Array.isArray(L.lockers))db.lockers=L.lockers.map(x=>({id:String(x.id||uid()),owner:String(x.owner??'communal'),name:x.name||'Item',qty:n(x.qty,1),weight:n(x.weight,0),notes:x.notes||''}));
  if(Array.isArray(L.playlist)){db.music=L.playlist.map(x=>({title:x.title||'Song',path:x.path||'',cover:x.cover||'',visible:x.visible!==false}));report.push(db.music.length+' songs')}
  if(Array.isArray(S.draft))db.salvage.draft=S.draft;if(Array.isArray(S.pending))db.salvage.pending=S.pending;
  const hist=((B.traveller_read_v11||{}).history||[]).map((h,k)=>({c:'v16-'+(h.timestamp||k),t:h.timestamp,day:0,who:h.actor==='Authenticated GM'?'GM':h.actor||'Player',gm:h.actor!=='Player',text:(h.changes||[]).join('; ')||'Change'})).filter(h=>h.t).reverse();
  return {report,hist}}
+/* Put imported worlds on the map: in their controlling species' territory, near the ship's
+   home world, on the front line for Frontline worlds and in frontier space for Frontier worlds. */
+function autoPlace(db){const r=db===DB?reg:(decodeTerr(db.territory)||reg),used=new Set(db.systems.map(y=>y.i)),out=[];
+ const home=(db.systems.find(y=>/^teyara/i.test(y.name))||{}).i??db.ship,hostile=k=>!!(db.terr[k]&&db.terr[k].relation==='hostile'),fdl=frontDist(r,hostile);
+ for(const w of db.unplaced.slice()){const st=String(w.strategic||'').toLowerCase(),front=st.includes('front')&&!st.includes('frontier'),frontier=st.includes('frontier');
+  const own=new Set(db.terr.map((t,k)=>w.control&&t.species===w.control?k:-1).filter(k=>k>=0));let best=-1,bs=1e9;
+  for(let i=0;i<N;i++){if(used.has(i))continue;const k=r[i],t=db.terr[k];if(!k||!t||hostile(k))continue;
+   if(frontier){if(t.id!=='frontier'&&t.group)continue}else if(own.size&&!own.has(k))continue;
+   let sc=hexDist(i,home);if(front)sc=fdl[i]*4+sc*.5;let near=0;for(let d=0;d<6;d++)if(used.has(NB[i*6+d]))near++;sc+=near*1.5;
+   if(sc<bs){bs=sc;best=i}}
+  if(best<0)continue;const t=db.terr[r[best]]||{};
+  const y={i:best,name:w.name,uwp:w.uwp,star:w.star||'G',gas:!!w.gas,scoop:w.gas?(w.scoop||'normal'):'',cap:false,kc:false,lore:true,note:w.note||'',gm:w.gm||'',rev:w.rev!==false,zone:'',base:'Green',folder:w.folder||'',
+   relation:w.relation&&w.relation!==t.relation?w.relation:'',control:w.control&&w.control!==t.species?w.control:'',primary:w.primary&&w.primary!==(w.control||t.species)?w.primary:'',residents:w.residents||[],disp:w.disp||0,market:w.market&&w.market!==(t.market||'legal')?w.market:'',strategic:w.strategic||'',visits:w.visits||[]};
+  db.systems.push(y);used.add(best);db.unplaced.splice(db.unplaced.indexOf(w),1);out.push(w.name+' at hex '+hexCode(best))}
+ return out}
 async function installCampaign(db,hist){
  db.role=DB.role;db.me=0;DB=db;if(DB.missions.length>1)DB.missions.sort(misOrder);
  const r=decodeTerr(DB.territory);if(r)reg=r;terrChanged();indexSystems();
