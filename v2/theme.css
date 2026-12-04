@@ -430,24 +430,28 @@ table.rules input{width:100%}table.rules td{vertical-align:middle}
 .luset>button,.luedit>button{justify-self:start}
 
 /* ---------- ship systems blueprint ---------- */
-.bpwrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,380px);gap:16px;align-items:start;margin-bottom:16px}
-@media(max-width:1100px){.bpwrap{grid-template-columns:1fr}}
-.blueprint{display:block;width:100%;height:auto;background:radial-gradient(ellipse at 55% 50%,rgba(25,120,160,.22),transparent 70%),#06111a;border:1px solid #1d3a4c}
+.bpframe{margin-bottom:16px}
+.bpwrap{display:grid;grid-template-columns:minmax(320px,420px) minmax(0,1fr);gap:16px;align-items:start;margin-bottom:16px}
+.bpwrap .lostats{margin:0;grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
+@media(max-width:1000px){.bpwrap{grid-template-columns:1fr}}
+.bpview{margin:0 0 10px}
+.blueprint{display:block;width:100%;height:auto;background:radial-gradient(ellipse at 50% 45%,rgba(25,120,160,.25),transparent 70%),#06111a;border:1px solid #1d3a4c}
+.blueprint.photo{background:#020406}
 .bhull path{fill:rgba(60,150,200,.08);stroke:#5fb8dc;stroke-width:2}
 .bhull .bin{fill:none;stroke:rgba(95,184,220,.28);stroke-width:1;stroke-dasharray:6 6}
-.bbow{fill:#5fb8dc;font:700 13px var(--label);letter-spacing:.14em}
+.bbow{fill:#5fb8dc;font:700 18px var(--label);letter-spacing:.14em}
 .bslot{cursor:pointer}
-.bslot rect{fill:#0a1c27;stroke:#7cf0ff;stroke-width:1.5}
-.blueprint .bt{fill:#7fb3c7;font:700 12px var(--label);letter-spacing:.12em}
-.bslot .bn{fill:#e8f6fb;font:600 15px var(--label);letter-spacing:.02em}
-.bslot.empty rect{fill:rgba(4,10,14,.85);stroke:#3f6475;stroke-dasharray:5 4}
+.bslot rect{fill:rgba(5,18,26,.74);stroke:#7cf0ff;stroke-width:2.5}
+.blueprint .bt{fill:#8fd0e4;font:700 16px var(--label);letter-spacing:.12em}
+.bslot .bn{fill:#f2fbff;font:700 21px var(--label);letter-spacing:.02em}
+.bslot.empty rect{fill:rgba(2,8,12,.7);stroke:#6f9fb2;stroke-dasharray:8 6}
 .bslot.empty .bn{fill:#5d8191}
 .bslot.damaged rect{stroke:#f0a62a;fill:#1f1808}.bslot.damaged .bdot{fill:#f0a62a}
 .bslot.offline rect{stroke:#7d8a92;fill:#101417}.bslot.offline .bn{fill:#9aa6ad}.bslot.offline .bdot{fill:#9aa6ad}
 .bslot.destroyed rect{stroke:#ff5a64;fill:#210b0f}.bslot.destroyed .bn{fill:#ff9aa0;text-decoration:line-through}.bslot.destroyed .bdot{fill:#ff5a64}
-.bslot:hover rect,.bslot:focus rect{stroke-width:2.5;filter:drop-shadow(0 0 6px rgba(124,240,255,.6))}
+.bslot:hover rect,.bslot:focus rect{stroke-width:4;filter:drop-shadow(0 0 6px rgba(124,240,255,.6))}
 .bslot:focus{outline:none}
-.bslot.sel rect{stroke:#fff;stroke-width:3;filter:drop-shadow(0 0 10px rgba(124,240,255,.9))}
+.bslot.sel rect{stroke:#fff;stroke-width:5;filter:drop-shadow(0 0 10px rgba(124,240,255,.9))}
 .bplegend{display:flex;flex-wrap:wrap;gap:8px 16px;margin:10px 0;font:700 12px var(--label);letter-spacing:.1em;text-transform:uppercase}
 .bplegend span::before{content:'';display:inline-block;width:14px;height:10px;margin-right:6px;vertical-align:-1px;border:1.5px solid}
 .bplegend .ok{color:#7cf0ff}.bplegend .damaged{color:#f0a62a}.bplegend .offline{color:#9aa6ad}.bplegend .destroyed{color:#ff5a64}.bplegend .empty{color:#5d8191}.bplegend .empty::before{border-style:dashed}
@@ -461,4 +465,5 @@ table.rules input{width:100%}table.rules td{vertical-align:middle}
 .lolist tr.damaged td{color:#f5c77a}.lolist tr.offline td,.lolist tr.destroyed td{opacity:.6}
 .pst{font:700 12px var(--label);letter-spacing:.1em;text-transform:uppercase;padding:1px 6px;border:1px solid currentColor}
 .pst.ok{color:#7ef0a6}.pst.damaged{color:#f0a62a}.pst.offline{color:#9aa6ad}.pst.destroyed{color:#ff5a64}
-.bpscroll{overflow-x:auto}.bpscroll .blueprint{min-width:760px}
+.bpscroll{overflow-x:auto}.bpscroll .blueprint{min-width:900px}
+.bplegend{align-items:center}.bplegend span{display:inline-flex;align-items:center}
