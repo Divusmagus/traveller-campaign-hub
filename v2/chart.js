@@ -224,7 +224,7 @@ cv.addEventListener('pointerup',endPtr);cv.addEventListener('pointercancel',endP
 cv.addEventListener('wheel',e=>{e.preventDefault();const p=pos(e);fly=null;zoomAt(p.x,p.y,Math.exp(-e.deltaY*(e.ctrlKey?.01:.0016)));hideHint()},{passive:false});
 function tap(p){const wx=(p.x-V.tx)/V.s,wy=(p.y-V.ty)/V.s;
  if(placingWorld){const i=hexAt(wx,wy);if(i<0)return;if(SBH.has(i)){toast('That hex already has a world. Tap an empty hex.',true,()=>{placingWorld=null;showUnplaced()});return}
-  const w=placingWorld;const y={i,name:w.name,uwp:w.uwp,star:w.star,gas:w.gas,scoop:w.gas?'normal':'',cap:false,kc:false,lore:true,note:w.note||'',gm:w.gm||'',rev:w.rev,zone:'',base:'Green',folder:w.folder||'',relation:w.relation||'',control:w.control||'',primary:'',residents:[],disp:0,market:w.market||'',strategic:w.strategic||'',visits:[]};
+  const w=placingWorld;const y={i,name:w.name,uwp:w.uwp,star:w.star,gas:w.gas,scoop:w.gas?(w.scoop||'normal'):'',cap:false,kc:false,lore:true,note:w.note||'',gm:w.gm||'',rev:w.rev,zone:'',base:'Green',folder:w.folder||'',relation:w.relation||'',control:w.control||'',primary:w.primary||'',residents:w.residents||[],disp:w.disp||0,market:w.market||'',strategic:w.strategic||'',visits:w.visits||[]};
   DB.systems.push(y);DB.unplaced=DB.unplaced.filter(u=>u!==w);placingWorld=null;hideToast();chartChanged('Placed '+y.name+' at hex '+hexCode(i));showSys(y);return}
  if(placing){const i=hexAt(wx,wy);if(i>=0){const m=placing;m.hex=i;placing=null;hideToast();chartChanged('Pinned '+m.title+' at '+placeName(i));showMission(m)}return}
  if(L.missions)for(const h of pinHits)if((h.x-p.x)**2+(h.y-p.y)**2<15*15){showMission(h.m);return}
