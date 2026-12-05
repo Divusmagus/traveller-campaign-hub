@@ -498,3 +498,6 @@ table.rules input{width:100%}table.rules td{vertical-align:middle}
 .sidehead.ground{color:#c9a66b}.sidehead.wildlife,.side.wildlife{color:#9fe07a}
 .bodyp .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;align-items:center;margin:0}.bodyp .kv dt{color:#8fa6b3}.bodyp .kv dd{margin:0}
 .svlog{max-height:560px;overflow-y:auto;padding-right:4px}
+.encmode{margin:0 0 10px;display:inline-flex!important}
+.encmode button{display:inline-flex;align-items:center;gap:10px;min-height:52px;padding:0 22px;font-size:16px}
+.encmode .ic{width:22px!important;height:22px!important;flex:none}
