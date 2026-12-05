@@ -183,7 +183,15 @@ page('trade','Trade',()=>{indexSystems();const T=DB.trade||(DB.trade={route:'leg
  ${can('sellTrade')?'':'<p class="note">The GM, or a player with permission, completes sales.</p>'}</div>`)},{acts:{
  tsel(el){const id=el.dataset.id||el.dataset.t,e=tradeSel[id]||(tradeSel[id]={});if(el.dataset.id)e.on=el.checked;else e.t=Number(el.value);render()},
  tset(){const T=DB.trade;T.route=$('trR').value;T.broker=Math.trunc(num('trB'));T.street=Math.trunc(num('trS'));T.other=Math.trunc(num('trO'));if($('trW'))T.world=+$('trW').value;persist();render()},
- world(b){DB.trade.world=+b.dataset.i;persist();render()},
+ async world(b){const i=+b.dataset.i,y=SBH.get(i);if(!y)return;const d=hexDist(i,DB.ship);let info,first=null;
+  if(i===DB.ship)info='<p>Your ship is here.</p>';
+  else if(d<=maxHop()){first=i;info=`<p><b>${d} parsec${d===1?'':'s'}</b>: one jump at Jump-${J()}, ${dLabel(d)}.</p>${costLines([d])}`}
+  else{const r=plotRoute(y);if(r.fail)info=`<p><b>${d} parsecs</b>: too far for one jump, and no route through charted systems with jumps of ${maxHop()} pc or less.</p>`;
+   else{first=r.path[1].i;const legs=r.path.slice(1).map((z,k)=>({z,d:hexDist(r.path[k].i,z.i)}));info=`<p><b>${d} parsecs</b>: ${r.jumps} jumps, ${r.pc} pc in all.</p><ol class="legs">${legs.map(l=>`<li>${esc(placeName(l.z.i))} · ${l.d} pc · ${dLabel(l.d)}</li>`).join('')}</ol>${costLines(legs.map(l=>l.d))}`}}
+  const v=await dialog(y.name,`<p class="muted">${esc(wRel(y))} · ${worldTradeAccess(y)} market · disposition ${dispOf(y)>0?'+':''}${dispOf(y)}%</p>${info}`,[{label:'Close',cls:'alt',value:null},...(i!==DB.ship?[{label:'Show route on the Star Chart',cls:'alt',value:'chart'}]:[]),...(first!=null?[{label:i===first?'Plan this jump in Travel':'Plan the first jump in Travel',cls:'alt',value:'plan'}]:[]),{label:'Get sale quotes here',value:'quote'}]);
+  if(v==='quote'){DB.trade.world=i;persist();render()}
+  else if(v==='plan'){DB.travel.dest=first;persist();go('travel')}
+  else if(v==='chart'){route=plotRoute(y);go('chart');setTimeout(()=>{showSys(y);openPanel()},80)}},
  mktF(el){mktF[el.dataset.k]=el.value;saveMktF();render()},
  roll(){const T=DB.trade,w=SBH.get(T.world);if(!w)return;if(![T.broker,T.street,T.other].every(v=>Number.isInteger(v)&&Math.abs(v)<=20))return toast('Modifiers must be whole numbers from −20 to +20.');
   const cargo=DB.items.filter(x=>goodOf(x)&&x.tons>0&&tradeSel[x.id]?.on!==false).map(x=>({...x,sell:Math.min(x.tons,Math.max(0,tradeSel[x.id]?.t??x.tons))})).filter(x=>x.sell>0);
