@@ -8,7 +8,7 @@ const RM=matchMedia('(prefers-reduced-motion: reduce)');
 const KEY='traveller-hub-prototype-v1';
 const PLAYER_NAMES=['Jay','Joe','Dan','Matt','Paul'];
 const DIPLO_DEFAULT=[['Human',false,0,'allow'],['Hocek',false,0,'allow'],['Avari',false,0,'allow'],['Dorrak',true,0,'inherit'],['Selyri',true,0,'inherit'],['Veyrin',true,0,'inherit'],['Ilyr',true,0,'inherit'],['Talarin',true,0,'inherit'],['Nimiri',true,0,'inherit'],['Serathi',true,0,'inherit'],['Qesh',true,0,'inherit'],['Othari',true,0,'inherit'],['Velkari',true,0,'inherit'],['Kharak',false,0,'ban']].map(([name,accord,disp,policy])=>({name,accord,disp,policy}));
-const PERMS={cargoEdit:'Add, edit or remove ordinary cargo',upgradesEdit:'Install or remove ship components',arrangeDeck:'Move and turn ship components on the cargo deck',suppliesEdit:'Set fuel tank contents',refuelShip:'Purchase ship fuel',creditAdjust:'Deposit or withdraw ship credits',creditPayout:'Distribute ship credits to crew',sellTrade:'Sell trade goods',scoopFuel:'Scoop fuel',repairShip:'Confirm repairs and use spare parts',applyJourney:'Apply journeys and deduct supplies',advanceTime:'Advance personal studies',studyEdit:'Edit own personal studies',systemsEdit:'Edit the ship systems blueprint'};
+const PERMS={cargoEdit:'Add, edit or remove ordinary cargo',upgradesEdit:'Install or remove ship components',arrangeDeck:'Move and turn ship components on the cargo deck',suppliesEdit:'Set fuel tank contents',refuelShip:'Purchase ship fuel',creditAdjust:'Deposit or withdraw ship credits',creditPayout:'Distribute ship credits to crew',sellTrade:'Sell trade goods',scoopFuel:'Scoop fuel',repairShip:'Confirm repairs and use spare parts',applyJourney:'Apply journeys and deduct supplies',advanceTime:'Advance personal studies',studyEdit:'Edit own personal studies',systemsEdit:'Edit the ship systems blueprint',gatherRes:'Sweep, survey and gather resources in a system'};
 const STATUSES=['hidden','available','active','completed','failed'];
 const STATUS_LABEL={hidden:'Hidden (GM only)',available:'Available',active:'Active',completed:'Completed',failed:'Failed'};
 
@@ -32,14 +32,15 @@ const autoStr=y=>y.cap?'Core':!T(y.i).group?'Frontier':fd[y.i]<=3?'Frontline':'I
 const wStr=y=>y.strategic||T(y.i).strategic||autoStr(y);
 function upgradeAll(db,regArr){const notes=[];if((db.mapV||0)<2){const n=upgradeMap(db,regArr);notes.push(`added Serathi, Othari, Qesh and Velkari space with ${n} worlds`)}if((db.mapV||0)<3)inheritClean(db);for(let i=0;i<N;i++)if(regArr[i]>=db.terr.length)regArr[i]=0;if((db.mapV||0)<4){const n=accordLayout(db,regArr);notes.push(`redrew Accord space as compact cores with shared space and a frontier, ${n} frontier worlds added`)}return notes}
 function inheritClean(db){for(const y of db.systems){const t=db.terr[reg[y.i]]||db.terr[0];if(y.relation===t.relation)y.relation='';if(y.control===t.species)y.control='';if(y.primary===(y.control||t.species))y.primary='';if(y.market===(t.market||'legal'))y.market='';if(['Core','Frontier','Frontline','Interior'].includes(y.strategic))y.strategic=''}db.mapV=3}
+const DEFAULT_PERMS={cargoEdit:true,upgradesEdit:false,arrangeDeck:true,suppliesEdit:false,refuelShip:false,creditAdjust:false,creditPayout:false,sellTrade:false,scoopFuel:false,repairShip:false,applyJourney:false,advanceTime:false,studyEdit:true,systemsEdit:false,gatherRes:true};
 function freshDB(){const w=generateWorlds(),start='2264-06-17';return {v:1,mapV:2,terr:defaultTerr(),role:'player',me:0,
  calendar:{start,day:0},locked:false,
  players:PLAYER_NAMES.map((n,i)=>({id:'p'+(i+1),player:n,name:'Traveller '+(i+1),skill:i===0?'Engineering':'',level:0,periods:0,weeks:i===0?6:0,credits:0})),
- set:{capacity:50,fuelCap:100,jump:4,hullMax:100,foodRate:.1,minAwake:1,npcCrew:0,jumpFuel:4,jumpBase:2,cryoFuel:1,minFactor:.5,maxFactor:2,travelBonus:10,fuelPrice:500,salary:0,accordLegal:'allow'},
+ set:{encSweep:5,encGather:15,encScoop:10,capacity:50,fuelCap:100,jump:4,hullMax:100,foodRate:.1,minAwake:1,npcCrew:0,jumpFuel:4,jumpBase:2,cryoFuel:1,minFactor:.5,maxFactor:2,travelBonus:10,fuelPrice:500,salary:0,accordLegal:'allow'},
  fuel:100,hull:100,credits:0,
  items:[{id:'i1',name:'Fighter dock',category:'upgrade',tons:9,description:'A dedicated docking facility for a fighter.'},{id:'i5',name:'Fuel refiner',category:'upgrade',tons:2,description:'Refines collected fuel for shipboard use.'},{id:'i6',name:'Drone fabricator',category:'upgrade',tons:3,description:'Fabricates and services deployable drones.'},{id:'i2',name:'Recovered salvage',category:'loot',tons:8,description:''},{id:'i7',name:'Advanced Weapons',category:'loot',tons:3,description:'Kharak weapon crates recovered at Teyara.'},{id:'i3',name:'Food',category:'food',tons:5,description:''},{id:'i4',name:'Repair parts',category:'repair',tons:7,description:''}],
  cats:{loot:'Loot / trade goods',food:'Food',repair:'Repair parts',upgrade:'Ship component (installed)',other:'Other'},
- perms:{cargoEdit:true,upgradesEdit:false,arrangeDeck:true,suppliesEdit:false,refuelShip:false,creditAdjust:false,creditPayout:false,sellTrade:false,scoopFuel:false,repairShip:false,applyJourney:false,advanceTime:false,studyEdit:true,systemsEdit:false},
+ perms:{...DEFAULT_PERMS},
  lockers:[{id:uid(),owner:'communal',name:'Vacc suit',qty:4,weight:8,notes:'Standard issue'},{id:uid(),owner:'0',name:'Medkit',qty:1,weight:1.5,notes:''}],
  missions:sampleMissions(w.systems,start),notes:[],
  systems:w.systems,folders:[],territory:'',ship:w.ship,unplaced:[],species:DIPLO_DEFAULT.map(x=>({...x})),
@@ -65,7 +66,7 @@ function persist(){DB.territory=encodeTerr(typeof frontLive!=='undefined'&&front
 /* roles and permissions */
 const gm=()=>DB.role==='gm';
 const gmOK=()=>gm()&&!DB.locked;
-const can=p=>!DB.locked&&(gm()||!!DB.perms[p]);
+const can=p=>!DB.locked&&(gm()||!!(DB.perms[p]??DEFAULT_PERMS[p]));
 const me=()=>DB.players[DB.me]||DB.players[0];
 const plabel=p=>(p.player||'Player')+' — '+p.name;
 /* fuel burned every time the drive powers up, on top of the fuel per parsec */
@@ -100,7 +101,7 @@ function copyDlg(title,text,note){return dialog(title,`${note?`<p class="muted">
 function copyText(ta){navigator.clipboard.writeText(ta.value).then(()=>toast('Copied.'),()=>{ta.select();toast('Copy was blocked here. The text is selected, so copy it by hand.')})}
 
 /* pages and routing */
-const GROUPS=[{id:'ship',label:'Ship',pages:['overview','loadout','cargo','lockers','fuel','treasury','hull']},{id:'galaxy',label:'Galaxy',pages:['chart','systems','travel','trade']},{id:'ops',label:'Operations',pages:['missions','intel','contacts','salvage','encounters']},{id:'crew',label:'Crew',pages:['studies','pay','notes']},{id:'chron',label:'Timeline',pages:['timeline']},{id:'records',label:'Records',pages:['history','permissions','gm-settings']}];
+const GROUPS=[{id:'ship',label:'Ship',pages:['overview','loadout','cargo','lockers','fuel','treasury','hull']},{id:'galaxy',label:'Galaxy',pages:['chart','sysview','systems','travel','trade']},{id:'ops',label:'Operations',pages:['missions','intel','contacts','salvage','encounters']},{id:'crew',label:'Crew',pages:['studies','pay','notes']},{id:'chron',label:'Timeline',pages:['timeline']},{id:'records',label:'Records',pages:['history','permissions','gm-settings']}];
 const PAGES={},ACTS={};let current='overview';
 function page(id,label,renderFn,opts={}){PAGES[id]={id,label,render:renderFn,gm:!!opts.gm};ACTS[id]=opts.acts||{}}
 const groupOf=id=>GROUPS.find(g=>g.pages.includes(id));
