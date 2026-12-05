@@ -5,7 +5,10 @@ const TRADE_PRICE=new Map(PRICE_ROWS.map(x=>[x[0],x]));
 const SALE_PCT=[30,40,45,50,55,60,65,70,75,80,85,90,100,105,110,115,120,125,130,135,140,145,150,155,160];
 const salePct=res=>SALE_PCT[clamp(Math.floor(res)+1,0,24)];
 const D3=(()=>{const c=Array(19).fill(0);for(let a=1;a<=6;a++)for(let b=1;b<=6;b++)for(let d=1;d<=6;d++)c[a+b+d]++;return c})();
-const goodOf=it=>it.good&&TRADE_PRICE.has(it.good)?it.good:TRADE_PRICE.has(it.name)?it.name:null;
+/* cargo names match trade goods loosely: any capitals or spacing, and the 2e 'Common …' names for the 'Basic …' goods */
+const GOOD_KEY=n=>String(n||'').toLowerCase().replace(/\s+/g,' ').trim().replace(/^common /,'basic ');
+let GOOD_IDX=null;const goodByName=n=>{if(!GOOD_IDX){GOOD_IDX=new Map();for(const k of TRADE_PRICE.keys())GOOD_IDX.set(GOOD_KEY(k),k)}return GOOD_IDX.get(GOOD_KEY(n))||null};
+const goodOf=it=>it.good&&TRADE_PRICE.has(it.good)?it.good:goodByName(it.name);
 const speciesRow=n=>DB.species.find(s=>s.name===n);
 function speciesTradeAllowed(n){if(n==='Joint Accord'||n==='Accord')return DB.set.accordLegal!=='ban';const s=speciesRow(n);if(!s)return true;if(s.policy==='allow')return true;if(s.policy==='ban')return false;return s.accord?DB.set.accordLegal!=='ban':true}
 function worldTradeAccess(w){const m=wMkt(w);if(m==='closed')return 'closed';if(m==='restricted'||!speciesTradeAllowed(wCtl(w)))return 'restricted';return 'legal'}

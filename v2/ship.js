@@ -101,7 +101,7 @@ function itemEditor(it){const ok=editPerm(it),frac=it.category!=='upgrade'&&!Num
  <label>Name<input id="eName" maxlength="80" value="${esc(it.name)}" ${d}></label>
  <label>Tons<input id="eTons" type="number" min="${frac?.1:1}" step="${frac?.1:1}" value="${it.tons}" ${d}></label>
  ${it.category!=='upgrade'?`<label class="check"><input type="checkbox" id="eFrac" ${frac?'checked':''} ${d}> Allow tenths of a ton</label>`:''}
- ${it.category==='loot'||it.category==='other'?`<label>Sells as<select id="eGood" ${d}><option value="">${TRADE_PRICE.has(it.name)?'Its own name ('+esc(it.name)+')':'Not a trade good'}</option>${PRICE_ROWS.map(r=>`<option${it.good===r[0]?' selected':''}>${esc(r[0])}</option>`).join('')}</select></label>`:''}
+ ${it.category==='loot'||it.category==='other'?`<label>Sells as<select id="eGood" ${d}><option value="">${goodByName(it.name)?'Its own name ('+esc(goodByName(it.name))+')':'Not a trade good'}</option>${PRICE_ROWS.map(r=>`<option${it.good===r[0]?' selected':''}>${esc(r[0])}</option>`).join('')}</select></label>`:''}
  <div class="f">Icon<div class="iconpick" role="group" aria-label="Icon">${[{id:'',name:'Automatic, from the name'}].concat(iconChoices()).map(c=>`<button type="button" data-act="pickIcon" data-icon="${esc(c.id)}" aria-pressed="${(it.icon||'')===c.id&&(c.id===''||iconExists(c.id))||(c.id===''&&it.icon&&!iconExists(it.icon))}" title="${esc(c.name)}" ${d}>${icon(c.id||autoIcon(it))}${c.id?'':'<span>Auto</span>'}</button>`).join('')}</div></div>
  <label>Description or function<textarea id="eDesc" maxlength="1000" ${d}>${esc(it.description||'')}</textarea></label></div>
  <div class="acts"><button data-act="saveItem" ${d}>Save item</button><button class="alt" data-act="cancelEdit">Cancel</button></div></div>`}
