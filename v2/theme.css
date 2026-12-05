@@ -503,3 +503,5 @@ table.rules input{width:100%}table.rules td{vertical-align:middle}
 .encmode .ic{width:22px!important;height:22px!important;flex:none}
 .mktf{flex-wrap:wrap;gap:8px 12px;margin-bottom:6px}.mktf select{min-height:44px}
 #dlg dl.kv{display:grid!important;grid-template-columns:auto 1fr!important;gap:4px 14px;margin:8px 0}#dlg dl.kv dt{color:#8fa6b3}#dlg dl.kv dd{margin:0}#dlg .legs{margin:6px 0 10px;padding-left:22px}
+.sysmap .sunname{fill:#4a2a00;font:700 16px var(--label);letter-spacing:.08em;text-transform:uppercase}
+.sysmap .gg.saturn{fill:#d8c08a}.sysmap .gg.ice{fill:#9fd6df}.sysmap .gg.deep{fill:#4f7fd0}.sysmap .pl.mars{fill:#c4623a}.sysmap .pl.venus{fill:#e3c98c}

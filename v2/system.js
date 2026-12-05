@@ -7,10 +7,24 @@ const BODY_TYPES={main:'Main world',garden:'Garden world',rock:'Rocky world',des
 const ROMAN=['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'];
 const RES=[['food','Food','Survival'],['ore','Ore and raw materials','Profession (belter) or Science (planetology)'],['water','Water (unrefined fuel)','Mechanic or Engineer']];
 const clamp3=v=>Math.max(0,Math.min(3,v));
+/* a system's map label is usually its main world; the star can have a name of its own (Teyara orbits Alpha Hydrae) */
+const STAR_NAMES={'Sol':'Sol','Teyara':'Alpha Hydrae',"Esh'vara":'Iota Horologii'},WORLD_NAMES={'Sol':'Earth','Tau Ceti':'Eirene'};
+const starNameOf=y=>(y.starName||'').trim()||STAR_NAMES[y.name]||y.name;
+const mainNameOf=y=>(y.worldName||'').trim()||WORLD_NAMES[y.name]||y.name;
+function autoName(b,y,st){const star=starNameOf(y);if(b.main)return mainNameOf(y);if(b.type==='belt'){const belts=st.bodies.filter(x=>x.type==='belt');return belts.length>1?`${star} belt ${ROMAN[b.orbit]}`:`${star} belt`}return `${star} ${ROMAN[b.orbit]}`}
+function nameBodies(st,y){for(const b of st.bodies)if(!b.custom)b.name=autoName(b,y,st)}
+/* Sol is charted in full */
+function solBodies(y){const u=y.uwp&&y.uwp.length>=9?parts(y.uwp):{size:8,atmo:6,hydro:7};const B=(name,type,o)=>({name,type,custom:true,found:true,scanned:true,notes:'',att:{},atmo:0,hydro:0,food:0,ore:0,water:0,...o});
+ const list=[B('Mercury','rock',{size:3,ore:2,notes:'Baked and airless. Solar mining stations on the night side.'}),B('Venus','desert',{tint:'venus',size:8,atmo:11,ore:1,notes:'Crushing, corrosive atmosphere. Cloud-top research aerostats.'}),
+  B('Earth','main',{main:true,size:u.size,atmo:u.atmo,hydro:u.hydro,food:3,ore:1,water:3,notes:"Humanity's largest cultural and political center. Luna orbits it."}),
+  B('Mars','desert',{tint:'mars',size:4,atmo:1,ore:2,water:1,notes:'Settled. Domed cities and the old terraforming works.'}),B('Asteroid Belt','belt',{size:0,ore:3,water:1,notes:'Ceres and the belter habitats.'}),
+  B('Jupiter','gas',{gas:true,size:12,notes:"Europa's Thalassa Station lies under the ice of its moon."}),B('Saturn','gas',{tint:'saturn',gas:true,size:12,notes:'Titan and the ring refineries.'}),
+  B('Uranus','gas',{tint:'ice',gas:true,size:12,notes:'Ice giant.'}),B('Neptune','gas',{tint:'deep',gas:true,size:12,notes:'Ice giant. Triton outpost.'}),B('Kuiper Belt','belt',{size:0,water:3,ore:1,notes:'Icy bodies far out; Pluto among them.'})];
+ list.forEach((b,k)=>{b.id='b'+k;b.orbit=k});return list}
 function genBodies(y){const r=mulberry(y.i*131+17),out=[],pk=a=>{const t=a.reduce((s,x)=>s+x[1],0);let v=r()*t;return (a.find(x=>(v-=x[1])<0)||a[0])[0]};
  const u=y.uwp&&y.uwp.length>=9?parts(y.uwp):null;
  if(u){const gardenish=u.atmo>=4&&u.atmo<=9&&u.hydro>=2,food=u.size===0?0:gardenish?(u.atmo>=5&&u.atmo<=8&&u.hydro>=4?3:2):u.atmo>=2&&u.hydro>=1?1:0;
-  out.push({type:'main',main:true,name:y.name,size:u.size,atmo:u.atmo,hydro:u.hydro,food:clamp3(food+(r()<.2?-1:0)),ore:clamp3(u.size===0?3:1+(r()<.4?1:0)),water:clamp3(u.hydro>=5?3:u.hydro>=2?2:u.hydro>=1?1:r()<.3?1:0),found:true})}
+  out.push({type:'main',main:true,name:'',size:u.size,atmo:u.atmo,hydro:u.hydro,food:clamp3(food+(r()<.2?-1:0)),ore:clamp3(u.size===0?3:1+(r()<.4?1:0)),water:clamp3(u.hydro>=5?3:u.hydro>=2?2:u.hydro>=1?1:r()<.3?1:0),found:true})}
  const gg=y.gas?1+(r()<.35?1:0):0;for(let k=0;k<gg;k++)out.push({type:'gas',gas:true,name:'',size:12,atmo:0,hydro:0,food:0,ore:0,water:0,found:true});
  const n=1+((r()*4)|0);for(let k=0;k<n;k++){const t=pk([['rock',3],['belt',2],['ice',2],['desert',2],['ocean',1],['garden',.6]]);
   const b={type:t,name:'',found:false,size:t==='belt'?0:1+((r()*9)|0),atmo:0,hydro:0,food:0,ore:0,water:0};
@@ -24,10 +38,13 @@ function genBodies(y){const r=mulberry(y.i*131+17),out=[],pk=a=>{const t=a.reduc
  /* orbits: the main world sits in the middle band, gas giants further out */
  const inner=out.filter(b=>!b.main&&!b.gas&&b.type!=='ice'),outer=out.filter(b=>b.gas||b.type==='ice');const order=[];
  inner.forEach(b=>order.push(b));const m=out.find(b=>b.main);if(m)order.splice(Math.min(order.length,1+((r()*2)|0)),0,m);outer.forEach(b=>order.push(b));
- order.forEach((b,k)=>{b.id='b'+k;b.orbit=k;if(!b.name)b.name=b.type==='belt'?`${y.name} belt${order.filter(x=>x.type==='belt').length>1?' '+ROMAN[k]:''}`:`${y.name} ${ROMAN[k]}`;b.scanned=false;b.notes='';b.att={}});
+ order.forEach((b,k)=>{b.id='b'+k;b.orbit=k;b.name='';b.scanned=false;b.notes='';b.att={}});
  return order}
 const SURV=()=>DB.survey||(DB.survey={hex:{},pending:[]});
-function svState(i,make){const S=SURV(),k=String(i);if(S.hex[k])return S.hex[k];const y=SBH.get(i);if(!y)return null;const st={bodies:genBodies(y),sweeps:0,events:[]};if(make)S.hex[k]=st;return st}
+function svState(i,make){const S=SURV(),k=String(i),y=SBH.get(i);let st=S.hex[k];
+ if(st&&y&&y.name==='Sol'&&!st.real){st.bodies=solBodies(y);st.real=1}
+ if(!st){if(!y)return null;st={bodies:y.name==='Sol'?solBodies(y):genBodies(y),sweeps:0,events:[],...(y.name==='Sol'?{real:1}:{})};if(make)S.hex[k]=st}
+ if(y)nameBodies(st,y);return st}
 const svCan=()=>can('gatherRes');
 const encPct=k=>DB.set[k]??{encSweep:5,encGather:15,encScoop:10}[k];
 const d6=()=>1+((Math.random()*6)|0);
@@ -46,13 +63,13 @@ async function offerEncounter(e){const area=areaOf(e.hex),pool=encPool(area,e.wh
  SURV().pending=SURV().pending.filter(x=>x.id!==e.id);
  if(v==='run'){encTab='run';persist();go('encounters')}else{logEncounter(d,'Not run yet',d.fleet.map(r=>r.count+' × '+r.name).join(', '));encDraft=null;persist();render()}}
 function pendingHTML(){const P=(SURV().pending||[]);if(!P.length)return '';return `<div class="frame pendenc"><div class="ptitle">Contacts waiting for the GM<i class="chev"></i></div>${P.map(e=>`<div class="pe"><span class="blip${e.where==='ground'?'':' red'}"></span><div class="grow"><b>${e.where==='ground'?'Ground':'Space'} contact</b><small>${esc(e.what)} · ${esc(e.place)} · ${esc(longDate(e.day))}</small></div>${gm()?`<button class="btn small" data-act="svRunPend" data-id="${esc(e.id)}">Roll and run</button><button class="btn small alt" data-act="svDropPend" data-id="${esc(e.id)}">Dismiss</button>`:'<span class="muted small">Waiting for the GM</span>'}</div>`).join('')}</div>`}
-function bodyArt(b,R){if(b.gas)return `<circle r="${R}" class="gg"/><path d="M${-R} ${-R*.3}Q0 ${-R*.45} ${R} ${-R*.3}M${-R*.95} ${R*.15}Q0 0 ${R*.95} ${R*.15}M${-R*.8} ${R*.55}Q0 ${R*.4} ${R*.8} ${R*.55}" class="ggb"/>`;
+function bodyArt(b,R){if(b.gas)return `<circle r="${R}" class="gg ${b.tint||''}"/><path d="M${-R} ${-R*.3}Q0 ${-R*.45} ${R} ${-R*.3}M${-R*.95} ${R*.15}Q0 0 ${R*.95} ${R*.15}M${-R*.8} ${R*.55}Q0 ${R*.4} ${R*.8} ${R*.55}" class="ggb"/>`;
  if(b.type==='belt')return Array.from({length:9},(_,k)=>{const a=k/9*6.28;return `<circle cx="${Math.cos(a)*R}" cy="${Math.sin(a)*R*.5}" r="${2+(k%3)}" class="rk"/>`}).join('');
- return `<circle r="${R}" class="pl ${b.type}"/>`}
-function systemSVG(st,showHidden){const list=st.bodies.filter(b=>b.found||showHidden),n=st.bodies.length,W=1000,H=250,x0=110,step=(W-x0-60)/Math.max(1,n);
- return `<svg class="sysmap" viewBox="0 0 ${W} ${H}" role="group" aria-label="System map"><circle cx="-160" cy="125" r="230" class="sun"/><circle cx="-160" cy="125" r="250" class="sunglow"/>
+ return `<circle r="${R}" class="pl ${b.type} ${b.tint||''}"/>`}
+function systemSVG(st,showHidden,starName){const list=st.bodies.filter(b=>b.found||showHidden),n=st.bodies.length,W=1000,H=250,x0=110,step=(W-x0-60)/Math.max(1,n);
+ return `<svg class="sysmap" viewBox="0 0 ${W} ${n>6?H+30:H}" role="group" aria-label="System map"><circle cx="-160" cy="125" r="230" class="sun"/><circle cx="-160" cy="125" r="250" class="sunglow"/><text x="12" y="125" class="sunname">${esc(starName)}</text>
  ${st.bodies.map(b=>`<circle cx="-160" cy="125" r="${160+x0+step*b.orbit+step/2}" class="orb${b.found?'':' dim'}"/>`).join('')}
- ${list.map(b=>{const x=x0+step*b.orbit+step/2,R=b.gas?26:b.type==='belt'?24:9+Math.min(10,b.size||1)*1.2,sel=b.id===svSel;return `<g class="body${b.found?'':' hidden'}${sel?' sel':''}" data-act="svPick" data-id="${b.id}" transform="translate(${x} 125)" tabindex="0" role="button" aria-label="${esc(b.name)}">${sel?`<circle r="${R+10}" class="selring"/>`:''}${bodyArt(b,R)}<text y="${R+24}" text-anchor="middle" class="bname">${esc(b.found?b.name:'Not found yet')}</text><text y="${R+42}" text-anchor="middle" class="btype">${esc(b.found?BODY_TYPES[b.type]:BODY_TYPES[b.type]+' (GM)')}</text></g>`}).join('')}
+ ${list.map(b=>{const x=x0+step*b.orbit+step/2,R=b.gas?26:b.type==='belt'?24:9+Math.min(10,b.size||1)*1.2,sel=b.id===svSel;return `<g class="body${b.found?'':' hidden'}${sel?' sel':''}" data-act="svPick" data-id="${b.id}" transform="translate(${x} 125)" tabindex="0" role="button" aria-label="${esc(b.name)}">${sel?`<circle r="${R+10}" class="selring"/>`:''}${bodyArt(b,R)}<text y="${R+24+(n>6&&b.orbit%2?36:0)}" text-anchor="middle" class="bname">${esc(b.found?b.name:'Not found yet')}</text><text y="${R+42+(n>6&&b.orbit%2?36:0)}" text-anchor="middle" class="btype">${esc(b.found?BODY_TYPES[b.type]:BODY_TYPES[b.type]+' (GM)')}</text></g>`}).join('')}
  ${st.bodies.some(b=>!b.found)&&!showHidden?`<text x="${W-20}" y="${H-12}" text-anchor="end" class="btype">Sensors may find more</text>`:''}</svg>`}
 function bodyPanel(b,st){const E=svCan(),G=gm(),u=b.main&&SBH.get(DB.ship),pop=u&&u.uwp&&u.uwp.length>=9?parts(u.uwp).pop:0;
  const rating=k=>b.scanned||G?`<span class="rt r${b[k]}">${RATE[b[k]]}</span>${!b.scanned&&G?' <em class="muted small">(GM)</em>':''}`:'<span class="rt unk">Unknown</span>';
@@ -73,13 +90,13 @@ page('sysview','System View',()=>{indexSystems();const i=DB.ship,y=SBH.get(i),G=
  if(!y){view('sysview',head('System View','The bodies of the star system your ship is in.')+pendingHTML()+`<div class="frame"><p class="empty">${G?'Your ship is in deep space. There is nothing here to survey or land on.':'No charted system here. If the crew has arrived somewhere new, the GM reveals it on the Star Chart.'}</p></div>`);return}
  const st=svState(i,false),hidden=st.bodies.filter(b=>!b.found).length,b=st.bodies.find(x=>x.id===svSel)||null;if(b&&!b.found&&!G)svSel=null;
  view('sysview',head('System View',`${y.rev||G?esc(y.name):'This system'}: sweep for bodies, survey them, and send landing parties for food, ore and water. Any of it can bring an encounter.`)+pendingHTML()+`
- <div class="frame"><div class="ptitle">${esc(placeName(i))} · ${esc(y.star||'')} star<i class="chev"></i></div>${systemSVG(st,G)}
+ <div class="frame"><div class="ptitle">${esc(starNameOf(y))} system${starNameOf(y)!==y.name?` · ${esc(y.name)}`:''} · ${esc(y.star||'')} star<i class="chev"></i></div>${systemSVG(st,G,starNameOf(y))}
  <div class="gather sweep"><div><b>Sensor sweep</b><small>Uses Electronics (sensors) + characteristic DM. Roll 2D + DM, 8 or more finds bodies; a better Effect finds more. Each sweep here is −1 DM. ${st.sweeps?`${st.sweeps} sweep${st.sweeps>1?'s':''} so far.`:''} ${G?`${hidden} not found yet.`:''}</small></div>
  <label class="f" title="Electronics (sensors) plus INT or EDU DM">Roller's DM<input type="number" min="-6" max="12" step="1" value="${svSkill.sweep}" data-on="svSkill" data-k="sweep" style="width:70px" ${E?'':'disabled'}></label><span class="muted small">+ ship sensors DM ${sensorDM()>=0?'+':''}${sensorDM()} · −${st.sweeps} repeats</span>
  <button class="btn" data-act="svSweep" ${E&&hidden?'':'disabled'}>${icon('sensor')} ${hidden||!G?'Sweep':'Everything found'}</button></div></div>
  <div class="bpwrap">${b?bodyPanel(b,st):'<div class="frame bodyp"><div class="ptitle">Select a body<i class="chev"></i></div><p class="muted">Pick a world, belt or gas giant on the map.</p></div>'}
  <div class="frame"><div class="ptitle">Log<i class="chev"></i></div>${st.events.length?`<div class="list svlog">${st.events.slice().reverse().map(e=>`<div class="item" style="--lc:${e.enc?'#ff4a55':e.good?'#5fd6e6':'#33495a'}"><div class="meta">${esc(longDate(e.day))} · ${esc(e.what)}${e.roll?` · 2D6 ${e.roll} ${e.dm>=0?'+':'−'} ${Math.abs(e.dm)} = ${e.roll+e.dm} · Effect ${e.roll+e.dm-8>=0?'+':''}${e.roll+e.dm-8}`:''}</div>${esc(e.text)}${e.enc?` <b class="bad">${e.enc==='ground'?'Ground contact!':'Sensor contact!'}</b>`:''}</div>`).join('')}</div>`:'<p class="empty">Nothing done here yet.</p>'}
- ${G?`<h4>Encounter chances</h4><div class="row"><label class="f">Each sweep or survey (%)<input id="svEs" type="number" min="0" max="100" value="${encPct('encSweep')}" style="width:80px"></label><label class="f">Each landing (%)<input id="svEg" type="number" min="0" max="100" value="${encPct('encGather')}" style="width:80px"></label><label class="f">Each scooping attempt (%)<input id="svEf" type="number" min="0" max="100" value="${encPct('encScoop')}" style="width:80px"></label><button class="btn alt" data-act="svSaveEnc">Save</button></div><div class="acts"><button class="alt danger" data-act="svReset">Re-roll this system's bodies</button></div>`:''}
+ ${G?`<h4>Names</h4><div class="row"><label class="f">Star<input id="svStarN" value="${esc(y.starName||'')}" placeholder="${esc(starNameOf(y))}" maxlength="60"></label><label class="f">Main world<input id="svWorldN" value="${esc(y.worldName||'')}" placeholder="${esc(mainNameOf(y))}" maxlength="60"></label><button class="btn alt" data-act="svNames">Save names</button></div><p class="small muted">The other bodies take the star's name (${esc(starNameOf(y))} I, II…) unless you rename them.</p><h4>Encounter chances</h4><div class="row"><label class="f">Each sweep or survey (%)<input id="svEs" type="number" min="0" max="100" value="${encPct('encSweep')}" style="width:80px"></label><label class="f">Each landing (%)<input id="svEg" type="number" min="0" max="100" value="${encPct('encGather')}" style="width:80px"></label><label class="f">Each scooping attempt (%)<input id="svEf" type="number" min="0" max="100" value="${encPct('encScoop')}" style="width:80px"></label><button class="btn alt" data-act="svSaveEnc">Save</button></div><div class="acts"><button class="alt danger" data-act="svReset">Re-roll this system's bodies</button></div>`:''}
  ${E?'':'<p class="note">The GM, or a player with permission, rolls here.</p>'}</div></div>`);
  if(b){const c=$('svPlanet');if(c){if(b.gas){const g=c.getContext('2d'),r=mulberry(i*7+b.orbit);g.clearRect(0,0,140,140);const gr=g.createLinearGradient(0,20,0,120);const h=r()*360|0;gr.addColorStop(0,`hsl(${h},45%,60%)`);gr.addColorStop(.5,`hsl(${(h+25)%360},40%,45%)`);gr.addColorStop(1,`hsl(${h},35%,30%)`);g.fillStyle=gr;g.beginPath();g.arc(70,70,52,0,7);g.fill();g.globalAlpha=.25;g.fillStyle='#fff';for(let k=0;k<6;k++){g.fillRect(18,30+k*14+r()*6,104,2+r()*3)}g.globalAlpha=1}else drawPlanet(c,{size:b.size,atmo:b.atmo,hydro:b.hydro,port:'X',pop:0},i*13+b.orbit)}}},{acts:{
  svPick(el){svSel=svSel===el.dataset.id?null:el.dataset.id;render()},
@@ -100,7 +117,8 @@ page('sysview','System View',()=>{indexSystems();const i=DB.ship,y=SBH.get(i),G=
    else text=eff<=-6?'Nothing gathered, and someone was hurt (the GM decides how).':'Nothing worth taking.';text+=passDays(days)}
   const e=encCheck('ground',`${k==='food'?'Hunting and foraging':k==='ore'?'Mining':'Collecting water'} on ${b.name}`,encPct('encGather'));
   st.events.push({day:DB.calendar.day,what:`${k==='food'?'Hunting and foraging':k==='ore'?'Mining':'Water'} on ${b.name}`,roll,dm,text,good,enc:e?'ground':''});st.events=st.events.slice(-60);commit(`${b.name}: ${text}`)},
- svEdit(el){if(!gm())return;const st=svState(DB.ship,true),b=st.bodies.find(x=>x.id===svSel);if(!b)return;const f=el.dataset.f;if(f==='found'||f==='scanned')b[f]=el.checked;else if(['food','ore','water'].includes(f))b[f]=+el.value;else if(f==='name'){const v=el.value.trim();if(v)b.name=v.slice(0,60)}else b.notes=el.value.slice(0,1000);if(f==='notes')persist();else commit('Edited '+b.name)},
+ svEdit(el){if(!gm())return;const st=svState(DB.ship,true),b=st.bodies.find(x=>x.id===svSel);if(!b)return;const f=el.dataset.f;if(f==='found'||f==='scanned')b[f]=el.checked;else if(['food','ore','water'].includes(f))b[f]=+el.value;else if(f==='name'){const v=el.value.trim();if(v){b.name=v.slice(0,60);b.custom=true}}else b.notes=el.value.slice(0,1000);if(f==='notes')persist();else commit('Edited '+b.name)},
+ svNames(){if(!gm())return;const y=SBH.get(DB.ship);if(!y)return;y.starName=$('svStarN').value.trim().slice(0,60);y.worldName=$('svWorldN').value.trim().slice(0,60);commit(`Named the star ${starNameOf(y)} and the main world ${mainNameOf(y)}`)},
  svSaveEnc(){if(!gm())return;const v=id=>Math.max(0,Math.min(100,Math.round(num(id))));DB.set.encSweep=v('svEs');DB.set.encGather=v('svEg');DB.set.encScoop=v('svEf');commit('Updated encounter chances for sweeps, landings and scooping')},
  async svReset(){if(!gm()||!await confirmDlg('Re-roll the bodies','Throw away this system\'s bodies, surveys and log, and roll new ones?','Re-roll',true))return;delete SURV().hex[String(DB.ship)];svSel=null;commit('Re-rolled the bodies of '+placeName(DB.ship))},
  svRunPend(b){const e=(SURV().pending||[]).find(x=>x.id===b.dataset.id);if(e&&gm())offerEncounter(e)},
