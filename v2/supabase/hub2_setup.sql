@@ -201,3 +201,19 @@ grant execute on function public.hub2_push(uuid, jsonb, jsonb, text, boolean) to
 
 -- Quick check after running: should return {"gm": false, "rev": 0, "empty": true, ...}
 -- select public.hub2_pull('21840000-0000-4000-8000-000000000001', 0);
+
+-- Clear the change history (GM only).
+create or replace function public.hub2_clear_history(p_campaign uuid)
+returns bigint language plpgsql volatile security definer set search_path = public as $$
+declare n bigint;
+begin
+  if not public.hub2_is_gm(p_campaign) then
+    raise exception 'Only the GM can clear the change history';
+  end if;
+  -- the newest entry removed; browsers drop anything up to it from their own copies
+  select coalesce(max(seq), 0) into n from hub2_audit where campaign = p_campaign;
+  delete from hub2_audit where campaign = p_campaign and seq <= n;
+  return n;
+end $$;
+revoke all on function public.hub2_clear_history(uuid) from public;
+grant execute on function public.hub2_clear_history(uuid) to anon, authenticated;

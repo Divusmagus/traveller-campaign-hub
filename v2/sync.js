@@ -1,7 +1,7 @@
 /* Online play: Supabase storage, GM sign-in, live updates between devices,
    who is online, and the site version. Without a connection (or inside a preview frame)
    the hub runs as a local prototype that saves in this browser only. */
-const APP_VERSION='2.8.4';
+const APP_VERSION='2.8.5';
 const CAMPAIGN_ID='21840000-0000-4000-8000-000000000001';
 const SUPABASE_URL='https://zutsfliszfgdzlbfgttt.supabase.co';
 const SUPABASE_KEY='sb_publishable_1YMhQREfZlITx9ewH2z33w_QDDEu5yY';
@@ -106,7 +106,7 @@ async function pullNow(){
  if(wasEmpty&&!res.empty&&!NET.seeding){skeleton();res=await rpc('hub2_pull',{p_campaign:CAMPAIGN_ID,p_since:0})}
  const ch=new Set();
  for(const r of res.rows)applyRemote(r,ch);
- for(const a of res.audit)addAudit(a);
+ for(const a of res.audit)addAudit(a);pruneHistory();
  NET.since=Math.max(NET.since,res.rev);NET.lastSync=Date.now();
  if(ch.size||res.audit.length){saveCacheSoon();afterRemote(ch)}
  if(NET.empty&&!wasEmpty)render();
@@ -120,7 +120,9 @@ function applyRemote(r,ch){const key=r.k+':'+r.id,b=NET.base.get(key),local=getL
  NET.base.set(key,{rev:r.rev,del:!!r.del,gm:!!r.gm,d:r.del?null:r.d,j:r.del?null:canon(r.d)});
  if((next===undefined?undefined:canon(next))!==lj){setLocal(r.k,r.id,clone(next));ch.add(r.k==='doc'?r.id:r.k)}}
 
-function addAudit(a){const e=a.c&&DB.audit.find(x=>x.c===a.c);if(e){e.s=a.s;return}
+const histGone=a=>{const n=DB.set&&DB.set.histSeq;return !!n&&a.s!=null&&+a.s<=n};
+function pruneHistory(){if(DB.audit.some(histGone))DB.audit=DB.audit.filter(a=>!histGone(a))}
+function addAudit(a){if(histGone(a))return;const e=a.c&&DB.audit.find(x=>x.c===a.c);if(e){e.s=a.s;return}
  DB.audit.push({t:a.t,day:a.day??DB.calendar.day,role:a.gm?'gm':'player',who:a.who||'',text:a.text,c:a.c,s:a.s});
  DB.audit.sort((x,y)=>String(y.t).localeCompare(String(x.t)));if(DB.audit.length>1500)DB.audit.length=1500}
 
