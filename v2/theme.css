@@ -501,3 +501,4 @@ table.rules input{width:100%}table.rules td{vertical-align:middle}
 .encmode{margin:0 0 10px;display:inline-flex!important}
 .encmode button{display:inline-flex;align-items:center;gap:10px;min-height:52px;padding:0 22px;font-size:16px}
 .encmode .ic{width:22px!important;height:22px!important;flex:none}
+.mktf{flex-wrap:wrap;gap:8px 12px;margin-bottom:6px}.mktf select{min-height:44px}
