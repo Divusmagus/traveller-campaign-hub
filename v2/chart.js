@@ -120,7 +120,8 @@ function frame(t){raf=0;if(current!=='chart'||!vw)return;
     pinHits.push({m,x,y:hy})})}}
  if(mv){g.globalAlpha=.85;g.fillStyle=STAR_COL[mv.sys.star];g.beginPath();g.arc(mv.px,mv.py,6,0,7);g.fill();g.globalAlpha=1}
  if(sel&&(sel.type==='sys')){const [x,y]=P(sel.y.i);g.strokeStyle='#eaffff';g.lineWidth=1.6;g.beginPath();g.arc(x,y,(sel.y.cap?3.4:1.9)*k+12,0,7);g.stroke()}
- if(!RM.matches||fly)req()}
+ if(typeof drawLive==='function')drawLive(g,s,t);
+ if(!RM.matches||fly||(typeof liveBusy==='function'&&liveBusy()))req()}
 function req(){if(!raf&&current==='chart')raf=requestAnimationFrame(frame)}
 
 /* routes */

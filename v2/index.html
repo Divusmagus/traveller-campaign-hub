@@ -3,8 +3,8 @@
 <title>Traveller Campaign Hub</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Rajdhani:wght@500;600;700&family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=2.8.6">
-<link rel="stylesheet" href="theme.css?v=2.8.6">
+<link rel="stylesheet" href="style.css?v=2.9.0">
+<link rel="stylesheet" href="theme.css?v=2.9.0">
 </head><body>
 <div id="app">
 <header class="top">
@@ -12,6 +12,7 @@
  <div class="status">
   <button class="datepill" id="dateBtn" title="Campaign date"><small>Campaign date</small><b id="campDate">—</b><span id="lockPill" hidden>Locked</span></button>
   <button class="netpill" id="netBtn" data-state="connecting" title="Connection and who is online"><i></i><span id="netTxt">Connecting…</span></button>
+  <button class="netpill gm presbtn" id="presBtn" hidden title="Show players around the hub">Present</button>
   <button class="netpill mbtn" id="musicBtn" data-m="toggle" hidden aria-label="Music" title="Campaign soundtrack">♫</button>
   <label class="who"><span class="sr">Playing as</span><select id="charSel" aria-label="Playing as"></select></label>
  </div>
@@ -51,9 +52,12 @@
    <button class="chip gm" id="paintBtn" aria-pressed="false">Edit territory</button>
    <button class="chip gm" id="unpBtn" hidden>Worlds to place</button>
    <button class="chip" id="exportBtn">Export image</button>
+   <button class="chip" id="ptrBtn" aria-pressed="false" title="Show your pointer on everyone's map">Share pointer</button>
+   <button class="chip" id="drawBtn" aria-pressed="false" title="Draw on the map for everyone">Draw</button>
   </div>
   <div id="wrap">
    <canvas id="cv" role="img" aria-label="Interactive hex star chart of Accord and Kharak space"></canvas>
+   <div id="drawBar" class="drawbar" hidden></div>
    <div id="hint">Drag to pan · pinch or scroll to zoom · tap a star</div>
    <div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zfit">Fit</button><button id="zship">Ship</button></div>
    <details class="key"><summary>Key</summary>
@@ -97,21 +101,22 @@
 <div id="toast" hidden role="status"><span id="toastMsg"></span><button id="toastX" hidden>Cancel</button></div>
 <div id="dlg" hidden><div class="dbox" role="dialog" aria-modal="true" aria-labelledby="dlgTitle"><h2 id="dlgTitle"></h2><div id="dlgBody"></div><div class="acts" id="dlgActs"></div></div></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="icons.js?v=2.8.6"></script>
-<script src="geo.js?v=2.8.6"></script>
-<script src="lore.js?v=2.8.6"></script>
-<script src="core.js?v=2.8.6"></script>
-<script src="chart.js?v=2.8.6"></script>
-<script src="ship.js?v=2.8.6"></script>
-<script src="galaxy.js?v=2.8.6"></script>
-<script src="ops.js?v=2.8.6"></script>
-<script src="crew.js?v=2.8.6"></script>
-<script src="combat.js?v=2.8.6"></script>
-<script src="loadout.js?v=2.8.6"></script>
-<script src="system.js?v=2.8.6"></script>
-<script src="admin.js?v=2.8.6"></script>
-<script src="timeline.js?v=2.8.6"></script>
-<script src="intel.js?v=2.8.6"></script>
-<script src="sync.js?v=2.8.6"></script>
-<script src="main.js?v=2.8.6"></script>
+<script src="icons.js?v=2.9.0"></script>
+<script src="geo.js?v=2.9.0"></script>
+<script src="lore.js?v=2.9.0"></script>
+<script src="core.js?v=2.9.0"></script>
+<script src="chart.js?v=2.9.0"></script>
+<script src="ship.js?v=2.9.0"></script>
+<script src="galaxy.js?v=2.9.0"></script>
+<script src="ops.js?v=2.9.0"></script>
+<script src="crew.js?v=2.9.0"></script>
+<script src="combat.js?v=2.9.0"></script>
+<script src="loadout.js?v=2.9.0"></script>
+<script src="system.js?v=2.9.0"></script>
+<script src="admin.js?v=2.9.0"></script>
+<script src="timeline.js?v=2.9.0"></script>
+<script src="intel.js?v=2.9.0"></script>
+<script src="sync.js?v=2.9.0"></script>
+<script src="live.js?v=2.9.0"></script>
+<script src="main.js?v=2.9.0"></script>
 </body></html>

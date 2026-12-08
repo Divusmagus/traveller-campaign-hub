@@ -1,7 +1,7 @@
 /* Online play: Supabase storage, GM sign-in, live updates between devices,
    who is online, and the site version. Without a connection (or inside a preview frame)
    the hub runs as a local prototype that saves in this browser only. */
-const APP_VERSION='2.8.6';
+const APP_VERSION='2.9.0';
 const CAMPAIGN_ID='21840000-0000-4000-8000-000000000001';
 const SUPABASE_URL='https://zutsfliszfgdzlbfgttt.supabase.co';
 const SUPABASE_KEY='sb_publishable_1YMhQREfZlITx9ewH2z33w_QDDEu5yY';
@@ -11,7 +11,7 @@ const PREF_KEY='traveller-hub-v2-me';
 /* How the campaign is split into rows on the server. Players may save the first three
    documents; the rest, every world and every mission need the GM. */
 const DOC_KEYS={ship:['calendar','locked','players','fuel','hull','credits','items','lockers','pay','ship','travelLog','loadout'],
- live:['travel','repair','trade','quote','scoop','salvage','survey'],
+ live:['travel','repair','trade','quote','scoop','salvage','survey','drawings'],
  notes:['notes'],
  rules:['mapV','set','perms','cats','species','terr','territory','folders','unplaced','music','icons','iconRules'],
  gm:['encounters','ships','fleet','encLog','combat'],
@@ -173,14 +173,15 @@ async function chooseView(v){
  if(online()){savePrefs();track()}else persist();show(current)}
 
 /* ---------- who is online, and newer versions ---------- */
-function track(){if(NET.rt&&NET.chan)NET.chan.track({who:whoAmI(),gm:gm(),v:APP_VERSION,since:NET.joined}).catch(()=>{})}
-function updOnline(){const st=NET.chan?NET.chan.presenceState():{};NET.online=Object.values(st).flat().map(p=>({who:p.who||'Someone',gm:!!p.gm,v:p.v||'',since:p.since||0}));
- const top=NET.online.map(p=>p.v).filter(Boolean).sort((a,b)=>verNum(b)-verNum(a))[0];NET.newer=top&&verNum(top)>verNum(APP_VERSION)?top:'';renderNet()}
+function track(){if(NET.rt&&NET.chan)NET.chan.track({who:whoAmI(),gm:gm(),v:APP_VERSION,since:NET.joined,page:typeof current!=='undefined'?current:'',pres:typeof LIVE!=='undefined'&&LIVE.pres?{id:LIVE.pres.id,forced:LIVE.pres.forced}:null}).catch(()=>{})}
+function updOnline(){const st=NET.chan?NET.chan.presenceState():{};NET.online=Object.values(st).flat().map(p=>({who:p.who||'Someone',gm:!!p.gm,v:p.v||'',since:p.since||0,page:p.page||''}));
+ const top=NET.online.map(p=>p.v).filter(Boolean).sort((a,b)=>verNum(b)-verNum(a))[0];NET.newer=top&&verNum(top)>verNum(APP_VERSION)?top:'';renderNet();if(typeof renderPresBar==='function')renderPresBar()}
 function connectRealtime(){NET.joined=Date.now();
  const ch=NET.client.channel('hub2-'+CAMPAIGN_ID,{config:{presence:{key:NET.tab},broadcast:{self:false}}});NET.chan=ch;let t=0;
  ch.on('presence',{event:'sync'},updOnline).on('presence',{event:'join'},updOnline).on('presence',{event:'leave'},updOnline)
-  .on('broadcast',{event:'changed'},()=>{clearTimeout(t);t=setTimeout(()=>serial(pullNow),150)})
-  .subscribe(s=>{if(s==='SUBSCRIBED'){NET.rt=true;track();serial(pullNow)}else if(s==='CHANNEL_ERROR'||s==='TIMED_OUT'||s==='CLOSED'){NET.rt=false;updOnline()}})}
+  .on('broadcast',{event:'changed'},()=>{clearTimeout(t);t=setTimeout(()=>serial(pullNow),150)});
+ if(typeof liveHooks==='function')liveHooks(ch);
+ ch.subscribe(s=>{if(s==='SUBSCRIBED'){NET.rt=true;track();serial(pullNow)}else if(s==='CHANNEL_ERROR'||s==='TIMED_OUT'||s==='CLOSED'){NET.rt=false;updOnline()}})}
 
 /* ---------- header pill and connection dialog ---------- */
 function renderNet(){const b=$('netBtn');if(!b)return;const n=NET.online.length,s=NET.status;
@@ -192,7 +193,7 @@ function renderNet(){const b=$('netBtn');if(!b)return;const n=NET.online.length,
 function netDialog(){const ago=NET.lastSync?Math.round((Date.now()-NET.lastSync)/1000):null,list=[...NET.online].sort((a,b)=>b.gm-a.gm||a.who.localeCompare(b.who));
  const body=!online()?`<p>This copy is not connected, so it saves in this browser only. ${window.self!==window.top?'Previews inside Claude cannot reach Supabase; the version on GitHub Pages can.':'Supabase could not be loaded.'}</p>`:
   `<dl class="kv"><dt>Status</dt><dd>${esc({online:'Connected',saving:'Saving',connecting:'Connecting',offline:'Offline, retrying',error:'Problem'}[NET.status]||NET.status)}${NET.err?' · '+esc(NET.err):''}</dd><dt>Last update</dt><dd>${ago==null?'—':ago<5?'just now':ago+' s ago'}</dd><dt>Live updates</dt><dd>${NET.rt?'On':'Off (checking every 20 s)'}</dd><dt>You</dt><dd>${esc(whoAmI())}${NET.gm?' · signed in as GM':''}</dd><dt>Version</dt><dd>v${APP_VERSION}${NET.newer?` · <span class="warn">v${esc(NET.newer)} is open on another device. Reload to update.</span>`:''}</dd></dl>
-  <h4>Online now (${list.length||1})</h4><div class="list">${(list.length?list:[{who:whoAmI(),gm:gm(),v:APP_VERSION}]).map(p=>`<div class="item" style="--lc:${p.gm?'#a77ad1':'#2f6f80'}">${esc(p.who)}<span class="meta"> · v${esc(p.v||'?')}</span></div>`).join('')}</div>`;
+  <h4>Online now (${list.length||1})</h4><div class="list">${(list.length?list:[{who:whoAmI(),gm:gm(),v:APP_VERSION}]).map(p=>`<div class="item" style="--lc:${p.gm?'#a77ad1':'#2f6f80'}">${esc(p.who)}<span class="meta">${p.page&&PAGES[p.page]?' · on '+esc(PAGES[p.page].label):''} · v${esc(p.v||'?')}</span></div>`).join('')}</div>`;
  const acts=[{label:'Close',cls:'alt',value:null}];
  if(online()){acts.unshift({label:'Sync now',cls:'alt',value:'sync'});if(NET.gm)acts.unshift({label:'Sign out of GM',cls:'alt',value:'out'})}
  if(NET.newer)acts.push({label:'Reload now',value:'reload'});

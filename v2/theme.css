@@ -505,3 +505,25 @@ table.rules input{width:100%}table.rules td{vertical-align:middle}
 #dlg dl.kv{display:grid!important;grid-template-columns:auto 1fr!important;gap:4px 14px;margin:8px 0}#dlg dl.kv dt{color:#8fa6b3}#dlg dl.kv dd{margin:0}#dlg .legs{margin:6px 0 10px;padding-left:22px}
 .sysmap .sunname{fill:#4a2a00;font:700 16px var(--label);letter-spacing:.08em;text-transform:uppercase}
 .sysmap .gg.saturn{fill:#d8c08a}.sysmap .gg.ice{fill:#9fd6df}.sysmap .gg.deep{fill:#4f7fd0}.sysmap .pl.mars{fill:#c4623a}.sysmap .pl.venus{fill:#e3c98c}
+
+/* ---------- live table tools ---------- */
+.drawbar{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:6;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 14px;width:max-content;max-width:calc(100% - 24px);padding:10px 12px;border:1px solid var(--edge);background:rgba(6,12,18,.94);box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.drawbar .dtools,.drawbar .dacts{display:flex;flex-wrap:wrap;gap:6px}
+.drawbar button{min-height:40px;padding:0 12px;border:1px solid #2a4250;background:#0b1820;color:#cfe6ee;font:700 14px var(--label);letter-spacing:.06em;text-transform:uppercase;cursor:pointer}
+.drawbar button[aria-pressed=true]{background:#19b7cc;color:#061015;border-color:var(--glow)}
+.drawbar button.danger{color:#ff9aa0;border-color:#6b3a44}
+.drawbar button:disabled{opacity:.4;cursor:default}
+.drawbar .dcols{display:flex;gap:8px}
+.drawbar .dcols button{width:34px;min-height:34px;padding:0;background:var(--c);border:2px solid rgba(0,0,0,.6)}
+.drawbar .dcols button[aria-pressed=true]{outline:3px solid #fff;outline-offset:1px}
+.drawbar p{margin:0;flex-basis:100%;text-align:center}
+.drawbar .check{margin:0;white-space:nowrap}
+#ptrBtn[aria-pressed=true],#drawBtn[aria-pressed=true]{background:#19b7cc;color:#061015}
+.presbtn{font:700 13px var(--label);letter-spacing:.1em;text-transform:uppercase;padding:0 14px}
+.presbtn.on{background:#7a2a33;color:#fff;border-color:#ff5a64}
+.presbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:8px 16px;background:linear-gradient(90deg,rgba(122,42,51,.55),rgba(10,18,24,.95));border-bottom:1px solid #6b3a44;font-size:15px;position:sticky;top:0;z-index:30}
+.presbar b{font:700 16px var(--label);letter-spacing:.06em;text-transform:uppercase}
+.presbar button{min-height:38px;padding:0 14px;border:1px solid var(--glow);background:#19b7cc;color:#061015;font:700 13px var(--label);letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
+.presbar button.alt{background:transparent;color:#cfe6ee;border-color:#3a5260}
+.presbar button.danger{background:#7a2a33;color:#fff;border-color:#ff5a64}
+.presbar .blip{width:12px;height:12px}
