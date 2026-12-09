@@ -527,3 +527,4 @@ table.rules input{width:100%}table.rules td{vertical-align:middle}
 .presbar button.alt{background:transparent;color:#cfe6ee;border-color:#3a5260}
 .presbar button.danger{background:#7a2a33;color:#fff;border-color:#ff5a64}
 .presbar .blip{width:12px;height:12px}
+.usage{display:flex;align-items:baseline;gap:10px;margin:6px 0}.usage b{font:700 28px/1 var(--label);color:#eef6f9}.usage span{color:#8fa6b3}

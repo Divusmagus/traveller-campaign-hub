@@ -10,7 +10,15 @@ const PEN_COLORS=['#ffcf4a','#ff5a64','#5fd6e6','#7ef0a6','#c7a8f2','#ffffff'];
 const PEER_COL=['#ffcf4a','#7ef0a6','#ff9f5a','#5fd6e6','#f28ad2','#a8d26b','#ffd6a5','#9ab8ff'];
 const DRAW_LIFE=15*60*1000;
 const liveOn=()=>typeof online==='function'&&online()&&NET.rt&&NET.chan;
-const bsend=(event,payload)=>{if(liveOn())NET.chan.send({type:'broadcast',event,payload}).catch(()=>{})};
+const bsend=(event,payload)=>{if(liveOn()){countMsg();NET.chan.send({type:'broadcast',event,payload}).catch(()=>{})}};
+/* An estimate of Realtime messages, counted by every open hub: each message it sends or receives.
+   Totals are added into the shared data every few minutes and start again each billing cycle. */
+const MSG_QUOTA=2000000;
+function cycleKey(d=new Date()){const day=Math.max(1,Math.min(28,+(DB.set&&DB.set.usageDay)||1));let y=d.getFullYear(),m=d.getMonth();if(d.getDate()<day){m--;if(m<0){m=11;y--}}return `${y}-${String(m+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`}
+function countMsg(n=1){LIVE.used=(LIVE.used||0)+n}
+function flushUsage(){if(!LIVE.used||!liveOn())return;const k=cycleKey();let U=DB.usage;if(!U||U.cycle!==k)U=DB.usage={cycle:k,count:0};U.count=(+U.count||0)+LIVE.used;LIVE.used=0;persist()}
+const usageNow=()=>{const U=DB.usage,k=cycleKey();return (U&&U.cycle===k?+U.count||0:0)+(LIVE.used||0)};
+setInterval(flushUsage,5*60*1000);document.addEventListener('visibilitychange',()=>{if(document.hidden)flushUsage()});
 const myMark=()=>gm()?'gm':'p'+DB.me;
 const hashCol=s=>{let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))|0;return PEER_COL[Math.abs(h)%PEER_COL.length]};
 const W2S=(x,y)=>[x*V.s+V.tx,y*V.s+V.ty];
@@ -20,18 +28,19 @@ const strokeAlive=d=>d.keep||Date.now()-d.at<DRAW_LIFE;
 
 /* ---------- Realtime: hooked into the campaign channel before it subscribes ---------- */
 function liveHooks(ch){
- ch.on('broadcast',{event:'ptr'},({payload:p})=>{if(!p||!p.tab)return;if(p.off){LIVE.peers.delete(p.tab)}else{const o=LIVE.peers.get(p.tab);LIVE.peers.set(p.tab,{who:p.who,gm:p.gm,tx:p.x,ty:p.y,x:o?o.x:p.x,y:o?o.y:p.y,t:Date.now()})}if(typeof req==='function')req()})
-  .on('broadcast',{event:'pview'},({payload:p})=>{if(p)followView(p)})
-  .on('broadcast',{event:'present'},({payload:p})=>{if(p)presentChanged(p)})}
+ ch.on('broadcast',{event:'changed'},()=>countMsg()).on('presence',{event:'sync'},()=>countMsg());
+ ch.on('broadcast',{event:'ptr'},({payload:p})=>{countMsg();if(!p||!p.tab)return;if(p.off){LIVE.peers.delete(p.tab)}else{const o=LIVE.peers.get(p.tab);LIVE.peers.set(p.tab,{who:p.who,gm:p.gm,tx:p.x,ty:p.y,x:o?o.x:p.x,y:o?o.y:p.y,t:Date.now()})}if(typeof req==='function')req()})
+  .on('broadcast',{event:'pview'},({payload:p})=>{countMsg();if(p)followView(p)})
+  .on('broadcast',{event:'present'},({payload:p})=>{countMsg();if(p)presentChanged(p)})}
 
 /* ---------- shared pointers ---------- */
 function setPtr(on){LIVE.ptrOn=!!on&&liveOn();const b=$('ptrBtn');if(b)b.setAttribute('aria-pressed',LIVE.ptrOn);if(!LIVE.ptrOn)bsend('ptr',{tab:NET.tab,off:true});else LIVE.lastMove=Date.now()}
-/* up to 10 updates a second, and always the final resting place */
+/* up to 20 updates a second, and always the final resting place */
 let ptrPend=null,ptrTimer=0;
 function ptrFlush(){ptrTimer=0;if(!ptrPend||!LIVE.ptrOn)return;LIVE.lastSend=Date.now();bsend('ptr',ptrPend);ptrPend=null}
 function ptrMove(e){if(!LIVE.ptrOn||current!=='chart')return;const now=Date.now();LIVE.lastMove=now;
  const r=cv.getBoundingClientRect(),[x,y]=S2W({x:e.clientX-r.left,y:e.clientY-r.top});ptrPend={tab:NET.tab,who:whoAmI(),gm:gm(),x:Math.round(x*10)/10,y:Math.round(y*10)/10};
- const wait=100-(now-LIVE.lastSend);if(wait<=0){clearTimeout(ptrTimer);ptrFlush()}else if(!ptrTimer)ptrTimer=setTimeout(ptrFlush,wait)}
+ const wait=50-(now-LIVE.lastSend);if(wait<=0){clearTimeout(ptrTimer);ptrFlush()}else if(!ptrTimer)ptrTimer=setTimeout(ptrFlush,wait)}
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&LIVE.ptrOn){setPtr(false);toast('Pointer sharing switched off while the hub is in the background.')}});
 setInterval(()=>{if(LIVE.ptrOn&&Date.now()-LIVE.lastMove>10*60*1000){setPtr(false);toast('Pointer sharing switched off after 10 minutes without movement.')}
  const now=Date.now();let gone=false;for(const [k,p] of LIVE.peers)if(now-p.t>20000){LIVE.peers.delete(k);gone=true}if(gone&&typeof req==='function')req()},5000);

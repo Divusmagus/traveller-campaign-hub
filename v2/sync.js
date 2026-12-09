@@ -1,7 +1,7 @@
 /* Online play: Supabase storage, GM sign-in, live updates between devices,
    who is online, and the site version. Without a connection (or inside a preview frame)
    the hub runs as a local prototype that saves in this browser only. */
-const APP_VERSION='2.9.1';
+const APP_VERSION='2.9.2';
 const CAMPAIGN_ID='21840000-0000-4000-8000-000000000001';
 const SUPABASE_URL='https://zutsfliszfgdzlbfgttt.supabase.co';
 const SUPABASE_KEY='sb_publishable_1YMhQREfZlITx9ewH2z33w_QDDEu5yY';
@@ -11,7 +11,7 @@ const PREF_KEY='traveller-hub-v2-me';
 /* How the campaign is split into rows on the server. Players may save the first three
    documents; the rest, every world and every mission need the GM. */
 const DOC_KEYS={ship:['calendar','locked','players','fuel','hull','credits','items','lockers','pay','ship','travelLog','loadout'],
- live:['travel','repair','trade','quote','scoop','salvage','survey','drawings'],
+ live:['travel','repair','trade','quote','scoop','salvage','survey','drawings','usage'],
  notes:['notes'],
  rules:['mapV','set','perms','cats','species','terr','territory','folders','unplaced','music','icons','iconRules'],
  gm:['encounters','ships','fleet','encLog','combat'],
@@ -95,7 +95,7 @@ async function pushNow(tries=0){
  if(res.skipped.length){const ch=new Set();for(const s of res.skipped){const key=s.k+':'+s.id,b=NET.base.get(key);setLocal(s.k,s.id,b&&!b.del?clone(b.d):undefined);ch.add(s.k==='doc'?s.id:s.k)}
   toast(DB.locked?'The hub is locked, so that change was not saved.':'Only the GM can make that change, so it was undone.');afterRemote(ch)}
  saveCacheSoon();setStatus('online');
- if(NET.rt)NET.chan.send({type:'broadcast',event:'changed',payload:{v:APP_VERSION}});
+ if(NET.rt){if(typeof countMsg==='function')countMsg();NET.chan.send({type:'broadcast',event:'changed',payload:{v:APP_VERSION}})}
  if(NET.logs.length||collect().length)schedulePush(50)}
 
 async function pullNow(){
@@ -173,7 +173,7 @@ async function chooseView(v){
  if(online()){savePrefs();track()}else persist();show(current)}
 
 /* ---------- who is online, and newer versions ---------- */
-function track(){if(NET.rt&&NET.chan)NET.chan.track({who:whoAmI(),gm:gm(),v:APP_VERSION,since:NET.joined,page:typeof current!=='undefined'?current:'',pres:typeof LIVE!=='undefined'&&LIVE.pres?{id:LIVE.pres.id,forced:LIVE.pres.forced}:null}).catch(()=>{})}
+function track(){if(NET.rt&&NET.chan&&typeof countMsg==='function')countMsg();if(NET.rt&&NET.chan)NET.chan.track({who:whoAmI(),gm:gm(),v:APP_VERSION,since:NET.joined,page:typeof current!=='undefined'?current:'',pres:typeof LIVE!=='undefined'&&LIVE.pres?{id:LIVE.pres.id,forced:LIVE.pres.forced}:null}).catch(()=>{})}
 function updOnline(){const st=NET.chan?NET.chan.presenceState():{};NET.online=Object.values(st).flat().map(p=>({who:p.who||'Someone',gm:!!p.gm,v:p.v||'',since:p.since||0,page:p.page||''}));
  const top=NET.online.map(p=>p.v).filter(Boolean).sort((a,b)=>verNum(b)-verNum(a))[0];NET.newer=top&&verNum(top)>verNum(APP_VERSION)?top:'';renderNet();if(typeof renderPresBar==='function')renderPresBar()}
 function connectRealtime(){NET.joined=Date.now();
