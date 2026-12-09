@@ -37,8 +37,9 @@ function liveHooks(ch){
 function setPtr(on){LIVE.ptrOn=!!on&&liveOn();const b=$('ptrBtn');if(b)b.setAttribute('aria-pressed',LIVE.ptrOn);if(!LIVE.ptrOn)bsend('ptr',{tab:NET.tab,off:true});else LIVE.lastMove=Date.now()}
 /* up to 20 updates a second, and always the final resting place */
 let ptrPend=null,ptrTimer=0;
-function ptrFlush(){ptrTimer=0;if(!ptrPend||!LIVE.ptrOn)return;LIVE.lastSend=Date.now();bsend('ptr',ptrPend);ptrPend=null}
-function ptrMove(e){if(!LIVE.ptrOn||current!=='chart')return;const now=Date.now();LIVE.lastMove=now;
+function ptrFlush(){ptrTimer=0;if(!ptrPend||!ptrLive())return;LIVE.lastSend=Date.now();bsend('ptr',ptrPend);ptrPend=null}
+const ptrLive=()=>LIVE.ptrOn||LIVE.held;
+function ptrMove(e){if(!ptrLive()||current!=='chart'||!liveOn())return;const now=Date.now();LIVE.lastMove=now;
  const r=cv.getBoundingClientRect(),[x,y]=S2W({x:e.clientX-r.left,y:e.clientY-r.top});ptrPend={tab:NET.tab,who:whoAmI(),gm:gm(),x:Math.round(x*10)/10,y:Math.round(y*10)/10};
  const wait=50-(now-LIVE.lastSend);if(wait<=0){clearTimeout(ptrTimer);ptrFlush()}else if(!ptrTimer)ptrTimer=setTimeout(ptrFlush,wait)}
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&LIVE.ptrOn){setPtr(false);toast('Pointer sharing switched off while the hub is in the background.')}});
@@ -62,7 +63,7 @@ function strokeHit(d,sx,sy){const P=d.pts.map(([x,y])=>W2S(x,y));if(d.kind==='ci
 function eraseAt(p){const D=DRAW();let n=0;for(const k in D){const d=D[k];if(strokeAlive(d)&&canErase(d)&&strokeHit(d,p.x,p.y)){delete D[k];n++}}if(n){persist();renderDrawBar();req()}}
 const cpos=e=>{const r=cv.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top}};
 let drawPtrs=0;
-cv.addEventListener('pointerdown',e=>{if(!LIVE.tool||!e.isPrimary)return;drawPtrs++;if(drawPtrs>1){LIVE.cur=null;return}
+cv.addEventListener('pointerdown',e=>{if(!LIVE.tool||!e.isPrimary||e.button!==0)return;drawPtrs++;if(drawPtrs>1){LIVE.cur=null;return}
  e.stopImmediatePropagation();cv.setPointerCapture(e.pointerId);const p=cpos(e);
  if(LIVE.tool==='erase'){LIVE.cur={erase:true};eraseAt(p);return}
  const w=S2W(p).map(v=>Math.round(v*10)/10);LIVE.cur={id:uid(),kind:LIVE.tool,color:LIVE.color,pts:[w,w],by:myMark(),who:whoAmI(),at:Date.now(),keep:LIVE.keep};req()},true);
@@ -70,7 +71,7 @@ cv.addEventListener('pointermove',e=>{if(LIVE.tool&&LIVE.cur&&e.isPrimary){e.sto
   if(LIVE.cur.erase){eraseAt(p);return}const w=S2W(p).map(v=>Math.round(v*10)/10);
   if(LIVE.cur.kind==='pen'){const [lx,ly]=W2S(...LIVE.cur.pts[LIVE.cur.pts.length-1]);if(Math.hypot(p.x-lx,p.y-ly)>=3)LIVE.cur.pts.push(w)}else LIVE.cur.pts[1]=w;req()}
  ptrMove(e)},true);
-function endDraw(e){if(!LIVE.tool)return;drawPtrs=Math.max(0,drawPtrs-1);const d=LIVE.cur;if(!d||!e.isPrimary)return;e.stopImmediatePropagation();LIVE.cur=null;if(d.erase)return;
+function endDraw(e){if(!LIVE.tool||e.button!==0&&e.type!=='pointercancel')return;drawPtrs=Math.max(0,drawPtrs-1);const d=LIVE.cur;if(!d||!e.isPrimary)return;e.stopImmediatePropagation();LIVE.cur=null;if(d.erase)return;
  if(d.kind==='pen'&&d.pts.length>2)d.pts.shift();const [a,b]=[W2S(...d.pts[0]),W2S(...d.pts[d.pts.length-1])];if(d.kind!=='pen'&&Math.hypot(a[0]-b[0],a[1]-b[1])<6){req();return}
  if(d.pts.length>400)d.pts=d.pts.filter((_,k)=>k%Math.ceil(d.pts.length/400)===0);saveStroke(d)}
 cv.addEventListener('pointerup',endDraw,true);cv.addEventListener('pointercancel',endDraw,true);
@@ -82,6 +83,7 @@ function drawShape(g,d,alpha){const P=d.pts.map(([x,y])=>W2S(x,y));g.globalAlpha
  else{P.forEach(([x,y],k)=>k?g.lineTo(x,y):g.moveTo(x,y));if(d.kind==='arrow'&&P.length>1){const [a,b]=[P[0],P[P.length-1]],ang=Math.atan2(b[1]-a[1],b[0]-a[0]);for(const s of [-1,1]){g.moveTo(b[0],b[1]);g.lineTo(b[0]-14*Math.cos(ang+s*.45),b[1]-14*Math.sin(ang+s*.45))}}}
  g.stroke();g.shadowBlur=0;g.globalAlpha=1}
 function drawLive(g,s,t){const now=Date.now();
+ if(hexMenu){g.save();g.translate(V.tx,V.ty);g.scale(V.s,V.s);const hp=new Path2D();addHex(hp,hexMenu.i);g.fillStyle='rgba(124,240,255,.14)';g.fill(hp);g.strokeStyle='#7cf0ff';g.lineWidth=2.5/V.s;g.stroke(hp);g.restore()}
  for(const d of Object.values(DRAW())){if(!strokeAlive(d))continue;const left=d.keep?1:Math.min(1,(DRAW_LIFE-(now-d.at))/(2*60*1000));drawShape(g,d,Math.max(.15,left))}
  if(LIVE.cur&&!LIVE.cur.erase)drawShape(g,LIVE.cur,1);
  g.font="700 13px 'Barlow Condensed',sans-serif";g.textBaseline='middle';g.textAlign='left';
@@ -146,3 +148,41 @@ $('ptrBtn').addEventListener('click',()=>{if(!liveOn())return toast('Sharing you
 $('drawBtn').addEventListener('click',()=>{LIVE.tool=LIVE.tool?null:'pen';renderDrawBar();req()});
 $('presBtn').addEventListener('click',async()=>{if(LIVE.pres)return stopPresenting();const v=await dialog('Present to the players','<p>Players see the page you open, and on the star chart, the area you are looking at. They can still scroll and click.</p>',[{label:'Cancel',cls:'alt',value:null},{label:'Invite everyone',cls:'alt',value:'invite'},{label:'Bring everyone now',value:'force'}]);if(v)startPresenting(v==='force')});
 const _liveShow=show;show=function(id){_liveShow(id);liveOnShow(id);renderPresBar();if(id!=='chart'&&LIVE.tool){LIVE.tool=null;renderDrawBar()}};
+
+/* ---------- right button: hold to show your pointer, click for a hex menu ---------- */
+let rdown=null;
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+cv.addEventListener('mousedown',e=>{if(e.button===1)e.preventDefault()});
+cv.addEventListener('pointerdown',e=>{if(e.button!==2)return;e.stopImmediatePropagation();closeHexMenu();const p=cpos(e);rdown={x:p.x,y:p.y,t:Date.now(),moved:false};
+ if(liveOn()){LIVE.held=true;LIVE.lastSend=0;ptrMove(e)}},true);
+cv.addEventListener('pointermove',e=>{if(!rdown)return;const p=cpos(e);if(Math.hypot(p.x-rdown.x,p.y-rdown.y)>6)rdown.moved=true},true);
+function endHeld(){if(!LIVE.held)return;LIVE.held=false;clearTimeout(ptrTimer);ptrTimer=0;ptrPend=null;if(!LIVE.ptrOn)bsend('ptr',{tab:NET.tab,off:true})}
+window.addEventListener('pointerup',e=>{if(e.button!==2||!rdown)return;const r=rdown;rdown=null;endHeld();if(!r.moved&&Date.now()-r.t<450&&current==='chart')openHexMenu(r)},true);
+window.addEventListener('blur',()=>{rdown=null;endHeld()});
+
+let hexMenu=null;
+function closeHexMenu(){if(hexMenu){hexMenu.el.remove();hexMenu=null;req()}}
+function openHexMenu(p){const i=hexAt((p.x-V.tx)/V.s,(p.y-V.ty)/V.s);if(i<0||!inArea(i))return;closeHexMenu();
+ const y=SBH.get(i),G=gmOK(),t=T(i),d=hexDist(i,DB.ship),mine=y&&(y.rev||gm());
+ const name=mine?y.name:'Hex '+hexCode(i),k=reg[i]||0;
+ const items=[['details',mine?'World details':'Hex details']];
+ if(i!==DB.ship){items.push(['route','Plot route here']);if(d<=maxHop())items.push(['plan','Plan a jump here'])}
+ if(G){items.push(['sep']);
+  if(y){items.push(['edit','Edit world'],['rev',y.rev?'Hide from players':'Reveal to players'])}else items.push(['addrand','Add random world here'],['addsys','Add a world here…']);
+  if(i!==DB.ship)items.push(['ship','Move ship here']);items.push(['pinhere','Pin a mission here'],['sep'],['terr','Territory'])}
+ const el=document.createElement('div');el.className='hexmenu';el.setAttribute('role','menu');
+ el.innerHTML=`<div class="hmh"><b>${esc(name)}</b><small>Hex ${hexCode(i)} · ${esc(t.name)}${i===DB.ship?' · your ship':d?` · ${d} pc away`:''}</small></div>`+items.map(([a,l])=>a==='sep'?'<hr>':a==='terr'?`<label class="hmt">Territory<select data-hm="terr">${DB.terr.map((x,n)=>`<option value="${n}" ${n===k?'selected':''}>${esc(n===0?'Unclaimed':x.name)}</option>`).join('')}</select></label>`:`<button role="menuitem" data-hm="${a}">${l}</button>`).join('');
+ wrap.appendChild(el);const w=el.offsetWidth,h=el.offsetHeight;el.style.left=Math.max(6,Math.min(vw-w-6,p.x+8))+'px';el.style.top=Math.max(6,Math.min(vh-h-6,p.y+8))+'px';
+ hexMenu={el,i,y};req();const f=el.querySelector('button');if(f)f.focus({preventScroll:true})}
+function hexAct(a,el){const m=hexMenu;if(!m)return;const {i,y}=m;
+ if(a==='terr'){if(!gmOK())return;const v=+el.value,old=reg[i]||0;if(v===old)return;undoStack.push(reg.slice());if(undoStack.length>25)undoStack.shift();reg[i]=v;rebuildTerritory();closeHexMenu();commit(`Set hex ${hexCode(i)} to ${v?DB.terr[v].name:'unclaimed space'}`);return}
+ closeHexMenu();sel=y?{type:'sys',y}:{type:'hex',i};
+ if(a==='details'){y&&(y.rev||gm())?showSys(y):showHex(i);return}
+ if(a==='route'){route=plotRoute(y||{i,name:'Hex '+hexCode(i)});y&&(y.rev||gm())?showSys(y):showHex(i);return}
+ if(a==='plan'){DB.travel.dest=i;persist();go('travel');return}
+ const f=PACT[a];if(f)f({dataset:{hex:i}})}
+document.addEventListener('click',e=>{if(!hexMenu)return;const b=e.target.closest('[data-hm]');if(b&&b.tagName==='BUTTON'){hexAct(b.dataset.hm,b);return}if(!e.target.closest('.hexmenu'))closeHexMenu()},true);
+document.addEventListener('change',e=>{const s=e.target.closest('[data-hm]');if(s&&s.tagName==='SELECT')hexAct('terr',s)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeHexMenu()});
+cv.addEventListener('wheel',()=>closeHexMenu(),{passive:true});
+cv.addEventListener('pointerdown',e=>{if(e.button!==2)closeHexMenu()},true);

@@ -223,7 +223,7 @@ const pos=e=>{const r=cv.getBoundingClientRect();return {x:e.clientX-r.left,y:e.
 const hideHint=()=>{$('hint').style.opacity=0};
 function sysNear(p,rad){let best=null,bd=rad*rad;for(const y of visSystems()){const d=(CX[y.i]*V.s+V.tx-p.x)**2+(CY[y.i]*V.s+V.ty-p.y)**2;if(d<bd){bd=d;best=y}}return best}
 cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);const p=pos(e);ptrs.set(e.pointerId,p);hideHint();fly=null;
- if(ptrs.size===1){const hit=editMode&&gmOK()&&!placing&&!placingWorld?sysNear(p,20):null;gest=hit?{type:'move',sys:hit,x:p.x,y:p.y,moved:false,ghost:-1}:{type:painting?'paint':'pan',x:p.x,y:p.y,tx:V.tx,ty:V.ty,moved:false};if(painting&&!hit){stroke=stroke||new Map();paintAt(p)}}
+ if(ptrs.size===1){const mid=e.button===1,hit=!mid&&editMode&&gmOK()&&!placing&&!placingWorld?sysNear(p,20):null;gest=hit?{type:'move',sys:hit,x:p.x,y:p.y,moved:false,ghost:-1}:{type:painting&&!mid?'paint':'pan',btn:e.button,x:p.x,y:p.y,tx:V.tx,ty:V.ty,moved:false};if(painting&&!hit&&!mid){stroke=stroke||new Map();paintAt(p)}}
  else if(ptrs.size===2){if(gest&&gest.type==='paint')stroke=null;const [a,b]=[...ptrs.values()];gest={type:'pinch',d:Math.hypot(a.x-b.x,a.y-b.y)||1,mx:(a.x+b.x)/2,my:(a.y+b.y)/2,s:V.s,tx:V.tx,ty:V.ty}}});
 cv.addEventListener('pointermove',e=>{if(!ptrs.has(e.pointerId)||!gest)return;const p=pos(e);ptrs.set(e.pointerId,p);
  if(gest.type==='pan'){const dx=p.x-gest.x,dy=p.y-gest.y;if(Math.hypot(dx,dy)>5)gest.moved=true;if(gest.moved){V.tx=gest.tx+dx;V.ty=gest.ty+dy;clampView();staticDirty=true;req()}}
@@ -231,7 +231,7 @@ cv.addEventListener('pointermove',e=>{if(!ptrs.has(e.pointerId)||!gest)return;co
  else if(gest.type==='move'){if(Math.hypot(p.x-gest.x,p.y-gest.y)>6)gest.moved=true;if(gest.moved){gest.ghost=hexAt((p.x-V.tx)/V.s,(p.y-V.ty)/V.s);gest.px=p.x;gest.py=p.y;req()}}
  else if(gest.type==='pinch'&&ptrs.size>=2){const [a,b]=[...ptrs.values()],d=Math.hypot(a.x-b.x,a.y-b.y),mx=(a.x+b.x)/2,my=(a.y+b.y)/2,s=clamp(gest.s*d/gest.d,minS(),maxS),wx=(gest.mx-gest.tx)/gest.s,wy=(gest.my-gest.ty)/gest.s;V.s=s;V.tx=mx-wx*s;V.ty=my-wy*s;clampView();staticDirty=true;req()}});
 function endPtr(e){if(!ptrs.has(e.pointerId))return;const p=pos(e);ptrs.delete(e.pointerId);
- if(gest&&gest.type==='pan'&&!gest.moved&&ptrs.size===0)tap(p);
+ if(gest&&gest.type==='pan'&&!gest.moved&&ptrs.size===0&&gest.btn!==1)tap(p);
  if(gest&&gest.type==='paint'&&ptrs.size===0)commitPaint();
  if(gest&&gest.type==='move'&&ptrs.size===0){const g0=gest;gest=null;if(g0.moved)moveSys(g0.sys,g0.ghost);else showSys(g0.sys)}
  if(ptrs.size===1){const q=[...ptrs.values()][0];gest={type:'pan',x:q.x,y:q.y,tx:V.tx,ty:V.ty,moved:true}}else if(!ptrs.size)gest=null}
