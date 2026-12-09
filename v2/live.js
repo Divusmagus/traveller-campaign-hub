@@ -26,8 +26,12 @@ function liveHooks(ch){
 
 /* ---------- shared pointers ---------- */
 function setPtr(on){LIVE.ptrOn=!!on&&liveOn();const b=$('ptrBtn');if(b)b.setAttribute('aria-pressed',LIVE.ptrOn);if(!LIVE.ptrOn)bsend('ptr',{tab:NET.tab,off:true});else LIVE.lastMove=Date.now()}
-function ptrMove(e){if(!LIVE.ptrOn||current!=='chart')return;const now=Date.now();LIVE.lastMove=now;if(now-LIVE.lastSend<250)return;LIVE.lastSend=now;
- const r=cv.getBoundingClientRect(),[x,y]=S2W({x:e.clientX-r.left,y:e.clientY-r.top});bsend('ptr',{tab:NET.tab,who:whoAmI(),gm:gm(),x:Math.round(x*10)/10,y:Math.round(y*10)/10})}
+/* up to 10 updates a second, and always the final resting place */
+let ptrPend=null,ptrTimer=0;
+function ptrFlush(){ptrTimer=0;if(!ptrPend||!LIVE.ptrOn)return;LIVE.lastSend=Date.now();bsend('ptr',ptrPend);ptrPend=null}
+function ptrMove(e){if(!LIVE.ptrOn||current!=='chart')return;const now=Date.now();LIVE.lastMove=now;
+ const r=cv.getBoundingClientRect(),[x,y]=S2W({x:e.clientX-r.left,y:e.clientY-r.top});ptrPend={tab:NET.tab,who:whoAmI(),gm:gm(),x:Math.round(x*10)/10,y:Math.round(y*10)/10};
+ const wait=100-(now-LIVE.lastSend);if(wait<=0){clearTimeout(ptrTimer);ptrFlush()}else if(!ptrTimer)ptrTimer=setTimeout(ptrFlush,wait)}
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&LIVE.ptrOn){setPtr(false);toast('Pointer sharing switched off while the hub is in the background.')}});
 setInterval(()=>{if(LIVE.ptrOn&&Date.now()-LIVE.lastMove>10*60*1000){setPtr(false);toast('Pointer sharing switched off after 10 minutes without movement.')}
  const now=Date.now();let gone=false;for(const [k,p] of LIVE.peers)if(now-p.t>20000){LIVE.peers.delete(k);gone=true}if(gone&&typeof req==='function')req()},5000);
@@ -61,7 +65,7 @@ function endDraw(e){if(!LIVE.tool)return;drawPtrs=Math.max(0,drawPtrs-1);const d
  if(d.kind==='pen'&&d.pts.length>2)d.pts.shift();const [a,b]=[W2S(...d.pts[0]),W2S(...d.pts[d.pts.length-1])];if(d.kind!=='pen'&&Math.hypot(a[0]-b[0],a[1]-b[1])<6){req();return}
  if(d.pts.length>400)d.pts=d.pts.filter((_,k)=>k%Math.ceil(d.pts.length/400)===0);saveStroke(d)}
 cv.addEventListener('pointerup',endDraw,true);cv.addEventListener('pointercancel',endDraw,true);
-cv.addEventListener('pointerleave',()=>{if(LIVE.ptrOn)bsend('ptr',{tab:NET.tab,off:true})});
+cv.addEventListener('pointerleave',()=>{if(LIVE.ptrOn){clearTimeout(ptrTimer);ptrTimer=0;ptrPend=null;bsend('ptr',{tab:NET.tab,off:true})}});
 
 /* ---------- drawn on top of the chart every frame ---------- */
 function drawShape(g,d,alpha){const P=d.pts.map(([x,y])=>W2S(x,y));g.globalAlpha=alpha;g.strokeStyle=d.color;g.lineWidth=3;g.lineCap='round';g.lineJoin='round';g.shadowColor='rgba(0,0,0,.8)';g.shadowBlur=4;g.beginPath();
@@ -72,7 +76,7 @@ function drawLive(g,s,t){const now=Date.now();
  for(const d of Object.values(DRAW())){if(!strokeAlive(d))continue;const left=d.keep?1:Math.min(1,(DRAW_LIFE-(now-d.at))/(2*60*1000));drawShape(g,d,Math.max(.15,left))}
  if(LIVE.cur&&!LIVE.cur.erase)drawShape(g,LIVE.cur,1);
  g.font="700 13px 'Barlow Condensed',sans-serif";g.textBaseline='middle';g.textAlign='left';
- for(const p of LIVE.peers.values()){p.x+=(p.tx-p.x)*.25;p.y+=(p.ty-p.y)*.25;const [x,y]=W2S(p.x,p.y),c=p.gm?'#c7a8f2':hashCol(p.who);
+ for(const p of LIVE.peers.values()){p.x+=(p.tx-p.x)*.45;p.y+=(p.ty-p.y)*.45;const [x,y]=W2S(p.x,p.y),c=p.gm?'#c7a8f2':hashCol(p.who);
   g.fillStyle=c;g.strokeStyle='rgba(2,5,9,.9)';g.lineWidth=1.5;g.beginPath();g.moveTo(x,y);g.lineTo(x+4,y+15);g.lineTo(x+7.5,y+9.5);g.lineTo(x+14,y+9);g.closePath();g.fill();g.stroke();
   const w=g.measureText(p.who).width;g.fillStyle='rgba(6,12,18,.85)';g.fillRect(x+14,y+12,w+10,18);g.fillStyle=c;g.fillText(p.who,x+19,y+21)}
  if(LIVE.pres&&current==='chart')sendView()}
