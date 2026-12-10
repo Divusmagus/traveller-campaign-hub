@@ -34,7 +34,7 @@ function liveHooks(ch){
   .on('broadcast',{event:'present'},({payload:p})=>{countMsg();if(p)presentChanged(p)})}
 
 /* ---------- shared pointers ---------- */
-function setPtr(on){LIVE.ptrOn=!!on&&liveOn();const b=$('ptrBtn');if(b)b.setAttribute('aria-pressed',LIVE.ptrOn);if(!LIVE.ptrOn)bsend('ptr',{tab:NET.tab,off:true});else LIVE.lastMove=Date.now()}
+function setPtr(on){LIVE.ptrOn=!!(on&&liveOn());const b=$('ptrBtn');if(b)b.setAttribute('aria-pressed',LIVE.ptrOn);if(!LIVE.ptrOn)bsend('ptr',{tab:NET.tab,off:true});else LIVE.lastMove=Date.now()}
 /* up to 20 updates a second, and always the final resting place */
 let ptrPend=null,ptrTimer=0;
 function ptrFlush(){ptrTimer=0;if(!ptrPend||!ptrLive())return;LIVE.lastSend=Date.now();bsend('ptr',ptrPend);ptrPend=null}
@@ -97,7 +97,7 @@ const liveBusy=()=>LIVE.peers.size>0||LIVE.cur!=null;
 function presState(){if(!liveOn())return null;for(const arr of Object.values(NET.chan.presenceState()))for(const p of arr)if(p.gm&&p.pres)return p;return null}
 function viewNow(){return current==='chart'&&vw?{wx:Math.round((vw/2-V.tx)/V.s),wy:Math.round((vh/2-V.ty)/V.s),ww:Math.round(vw/V.s),wh:Math.round(vh/V.s)}:null}
 function sendView(){const v=viewNow();if(!v)return;const k=JSON.stringify(v),now=Date.now();if(k===LIVE.viewSent||now-LIVE.lastView<300)return;LIVE.viewSent=k;LIVE.lastView=now;bsend('pview',{id:LIVE.pres.id,page:current,view:v})}
-function startPresenting(forced){if(!gm()||!liveOn())return toast('Presenting needs the online campaign.');LIVE.pres={id:uid(),forced:!!forced};LIVE.viewSent='';track();
+function startPresenting(forced){if(!gm())return;if(!liveOn())return liveMissing('Presenting');LIVE.pres={id:uid(),forced:!!forced};LIVE.viewSent='';track();
  bsend('present',{id:LIVE.pres.id,on:true,forced:!!forced,page:current,view:viewNow()});renderPresBar();toast(forced?'Everyone online now follows you.':'Everyone online has been invited to follow you.')}
 function stopPresenting(){if(!LIVE.pres)return;bsend('present',{id:LIVE.pres.id,on:false});LIVE.pres=null;track();renderPresBar()}
 function presentChanged(p){if(gm())return;
@@ -139,12 +139,16 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-pr]');if(b
 document.addEventListener('change',e=>{if(e.target.id==='dKeep')LIVE.keep=e.target.checked});
 /* players who arrive while the GM is presenting: forced presentations pull them in, others get the invitation */
 setInterval(()=>{if(gm()||!liveOn())return;const ps=presState();
- if(ps&&ps.pres){if(ps.pres.forced&&(!LIVE.follow||LIVE.follow.id!==ps.pres.id)){LIVE.follow={id:ps.pres.id,forced:true,paused:false};renderPresBar();followView({id:ps.pres.id,page:ps.page,view:null})}
+ if(ps&&ps.pres){LIVE.noPres=0;const f=LIVE.follow;/* catch up after a missed message, using where the GM's presence says they are */
+  if(f&&f.id===ps.pres.id&&!f.paused&&ps.page&&(!LIVE.lastGM||LIVE.lastGM.page!==ps.page))followView({id:f.id,page:ps.page,view:null});
+  if(ps.pres.forced&&(!LIVE.follow||LIVE.follow.id!==ps.pres.id)){LIVE.follow={id:ps.pres.id,forced:true,paused:false};renderPresBar();followView({id:ps.pres.id,page:ps.page,view:null})}
   else if(!ps.pres.forced&&!LIVE.follow&&(!LIVE.invite||LIVE.invite.id!==ps.pres.id)){LIVE.invite={id:ps.pres.id,page:ps.page,view:null};renderPresBar()}}
- else if(LIVE.follow||LIVE.invite){LIVE.follow=null;LIVE.invite=null;renderPresBar()}},3000);
+ else if(LIVE.follow||LIVE.invite){if(!LIVE.noPres)LIVE.noPres=Date.now();/* a brief drop of the GM's connection does not end following */
+  if(Date.now()-LIVE.noPres>30000||!liveOn()&&false){LIVE.follow=null;LIVE.invite=null;LIVE.noPres=0;renderPresBar()}return}LIVE.noPres=0},3000);
 
 /* buttons, and following page changes */
-$('ptrBtn').addEventListener('click',()=>{if(!liveOn())return toast('Sharing your pointer needs the online campaign.');setPtr(!LIVE.ptrOn);if(LIVE.ptrOn)toast('Your pointer now shows on everyone\'s star chart.')});
+const liveMissing=what=>{if(online()&&NET.client){ensureRealtime(true);toast('The live connection dropped. Reconnecting; try again in a few seconds.')}else toast(what+' needs the online campaign.')};
+$('ptrBtn').addEventListener('click',()=>{if(!liveOn())return liveMissing('Sharing your pointer');setPtr(!LIVE.ptrOn);if(LIVE.ptrOn)toast('Your pointer now shows on everyone\'s star chart.')});
 $('drawBtn').addEventListener('click',()=>{LIVE.tool=LIVE.tool?null:'pen';renderDrawBar();req()});
 $('presBtn').addEventListener('click',async()=>{if(LIVE.pres)return stopPresenting();const v=await dialog('Present to the players','<p>Players see the page you open, and on the star chart, the area you are looking at. They can still scroll and click.</p>',[{label:'Cancel',cls:'alt',value:null},{label:'Invite everyone',cls:'alt',value:'invite'},{label:'Bring everyone now',value:'force'}]);if(v)startPresenting(v==='force')});
 const _liveShow=show;show=function(id){_liveShow(id);liveOnShow(id);renderPresBar();if(id!=='chart'&&LIVE.tool){LIVE.tool=null;renderDrawBar()}};

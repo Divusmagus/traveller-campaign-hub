@@ -1,7 +1,7 @@
 /* Online play: Supabase storage, GM sign-in, live updates between devices,
    who is online, and the site version. Without a connection (or inside a preview frame)
    the hub runs as a local prototype that saves in this browser only. */
-const APP_VERSION='2.9.5';
+const APP_VERSION='2.9.6';
 const CAMPAIGN_ID='21840000-0000-4000-8000-000000000001';
 const SUPABASE_URL='https://zutsfliszfgdzlbfgttt.supabase.co';
 const SUPABASE_KEY='sb_publishable_1YMhQREfZlITx9ewH2z33w_QDDEu5yY';
@@ -181,11 +181,21 @@ function connectRealtime(){NET.joined=Date.now();
  ch.on('presence',{event:'sync'},updOnline).on('presence',{event:'join'},updOnline).on('presence',{event:'leave'},updOnline)
   .on('broadcast',{event:'changed'},()=>{clearTimeout(t);t=setTimeout(()=>serial(pullNow),150)});
  if(typeof liveHooks==='function')liveHooks(ch);
- ch.subscribe(s=>{if(s==='SUBSCRIBED'){NET.rt=true;track();serial(pullNow)}else if(s==='CHANNEL_ERROR'||s==='TIMED_OUT'||s==='CLOSED'){NET.rt=false;updOnline()}})}
+ ch.subscribe(s=>{if(NET.chan!==ch)return;if(s==='SUBSCRIBED'){NET.rt=true;RT.retry=0;track();serial(pullNow);renderNet()}else if(s==='CHANNEL_ERROR'||s==='TIMED_OUT'||s==='CLOSED'){NET.rt=false;updOnline();setTimeout(()=>ensureRealtime(),1500)}})}
+/* Keeps the live connection alive: if the channel drops (sleep, a background tab, a network blip) it is rebuilt,
+   with growing waits between tries, and anything missed meanwhile is pulled in again. */
+const RT={retry:0,last:0};
+function rtHealthy(){try{return !!(NET.rt&&NET.chan&&NET.chan.state==='joined'&&(!NET.client.realtime||!NET.client.realtime.isConnected||NET.client.realtime.isConnected()))}catch(e){return false}}
+function ensureRealtime(force){if(!online()||!NET.client||typeof NET.client.channel!=='function')return;if(rtHealthy())return;
+ const now=Date.now(),wait=force?0:Math.min(30000,1500*2**RT.retry);if(now-RT.last<wait)return;RT.last=now;RT.retry++;
+ const old=NET.chan;NET.chan=null;NET.rt=false;try{if(old)NET.client.removeChannel(old)}catch(e){}connectRealtime();renderNet()}
+setInterval(()=>ensureRealtime(),8000);
+window.addEventListener('online',()=>{ensureRealtime(true);serial(pullNow)});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&online()){ensureRealtime(true);serial(pullNow)}});
 
 /* ---------- header pill and connection dialog ---------- */
 function renderNet(){const b=$('netBtn');if(!b)return;const n=NET.online.length,s=NET.status;
- const txt=!online()?'Local <span class="nl">prototype</span>':s==='connecting'?'Connecting…':s==='offline'?'Offline':s==='error'?'Sync problem':s==='saving'?'Saving…':(n||1)+' <span class="nl">online</span>';
+ const txt=!online()?'Local <span class="nl">prototype</span>':s==='connecting'?'Connecting…':s==='offline'?'Offline':s==='error'?'Sync problem':s==='saving'?'Saving…':NET.chan&&!NET.rt?'Reconnecting…':(n||1)+' <span class="nl">online</span>';
  b.dataset.state=!online()?'local':s;$('netTxt').innerHTML=txt;$('verPill').textContent='v'+APP_VERSION+(NET.newer?' · update':'');$('verPill').classList.toggle('warnpill',!!NET.newer);
  const bar=$('setupBar'),broken=online()&&s==='error'&&!NET.base.size;bar.hidden=!(online()&&(NET.empty||broken));
  if(broken)bar.textContent=/hub2_|function/i.test(NET.err)?'The online database is not set up yet: the GM needs to run hub2_setup.sql in Supabase.':'Cannot load the campaign: '+NET.err;
@@ -282,7 +292,7 @@ function onlineSectionHTML(){
 function bootLocal(){NET.mode='local';DB=loadDB();reg=decodeTerr(DB.territory)||TRACED.slice();
  {const notes=upgradeAll(DB,reg);if(nameHomeworlds(DB))notes.push('gave the homeworlds their names');if(notes.length&&DB.audit.length)log('Map updated: '+notes.join('; '));if(notes.length)persist()}}
 async function bootOnline(){NET.mode='online';NET.status='connecting';
- NET.client=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
+ NET.client=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true},realtime:{worker:true,heartbeatIntervalMs:20000}});
  const p=loadPrefs();DB={...freshShell(),role:'player',me:+p.me||0};if(p.music)MUSIC.pref={...MUSIC.pref,...p.music};
  let session=null;try{session=(await NET.client.auth.getSession()).data.session}catch(e){}
  if(session){NET.email=session.user&&session.user.email||'';NET.gm=await checkGM()}
