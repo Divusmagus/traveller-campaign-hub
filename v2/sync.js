@@ -1,7 +1,7 @@
 /* Online play: Supabase storage, GM sign-in, live updates between devices,
    who is online, and the site version. Without a connection (or inside a preview frame)
    the hub runs as a local prototype that saves in this browser only. */
-const APP_VERSION='2.9.3';
+const APP_VERSION='2.9.4';
 const CAMPAIGN_ID='21840000-0000-4000-8000-000000000001';
 const SUPABASE_URL='https://zutsfliszfgdzlbfgttt.supabase.co';
 const SUPABASE_KEY='sb_publishable_1YMhQREfZlITx9ewH2z33w_QDDEu5yY';
@@ -344,3 +344,14 @@ async function decryptBackup(box,pass){const u=x=>Uint8Array.from(atob(x),c=>c.c
  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:u(box.iv)},key,u(box.data))))}
 function dbFromRows(rows){const d=freshShell();for(const r of rows){if(r.del||!r.d)continue;if(r.k==='doc'){for(const k of DOC_KEYS[r.id]||[])if(k in r.d)d[k]=clone(r.d[k])}else{const K=KINDS[r.k];if(!K)continue;const x=clone(r.d);if(r.k==='world')x.i=+r.id;(d[K.arr]=d[K.arr]||[]).push(x)}}
  if(d.missions.length>1)d.missions.sort(misOrder);return d}
+/* The soundtrack follows music/playlist.json in the repository: its songs come first, in its order, and are added
+   automatically; songs the GM added by hand stay after them. Runs once per visit when the GM's data has loaded. */
+const songKey=p=>decodeURIComponent(String(p||'')).toLowerCase().replace(/^\.?\/+/,'').trim();
+async function syncPlaylist(){if(!gm())return;let pl;try{const r=await fetch(musicSrc('music/playlist.json'),{cache:'no-cache'});if(!r.ok)return;pl=await r.json()}catch(e){return}
+ const songs=(pl&&pl.songs||[]).filter(s=>s&&s.file&&s.title);if(!songs.length)return;
+ const cur=DB.music||[],used=new Set(),out=[];
+ for(const s of songs){const k=songKey(s.file),ex=cur.find(m=>songKey(m.path)===k);if(ex)used.add(ex);out.push({title:ex&&ex.titleSet?ex.title:s.title,path:s.file,cover:ex?ex.cover||'':'',visible:ex?ex.visible!==false:true,...(ex&&ex.titleSet?{titleSet:true}:{})})}
+ for(const m of cur)if(!used.has(m)&&!out.some(o=>songKey(o.path)===songKey(m.path)))out.push(m);
+ if(JSON.stringify(out)===JSON.stringify(cur))return;const added=out.filter(o=>!cur.some(m=>songKey(m.path)===songKey(o.path))).length;
+ DB.music=out;commit(added?`Added ${added} song${added>1?'s':''} from the playlist and put the soundtrack in order`:'Put the soundtrack in playlist order');if(typeof renderMusic==='function')renderMusic()}
+let playlistDone=false;setInterval(()=>{if(playlistDone||!gm())return;if(online()&&!(NET.since>0))return;playlistDone=true;syncPlaylist()},2000);
