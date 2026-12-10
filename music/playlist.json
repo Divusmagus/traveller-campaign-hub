@@ -2,56 +2,69 @@
  "note": "The jukebox plays these in this order. Add a song by uploading it to this folder and adding a line here; the hub adds it to the soundtrack the next time the GM opens the site.",
  "songs": [
   {
-   "title": "Still They Came",
-   "file": "music/Still%20They%20Came.mp3"
-  },
-  {
-   "title": "Lesser Evil",
-   "file": "music/LESSER%20EVIL.mp3"
-  },
-  {
-   "title": "When We Called",
-   "file": "music/When%20We%20Called.mp3"
-  },
-  {
+   "era": "Ancient past",
    "title": "Va'Kora",
    "file": "music/VaKora.mp3"
   },
   {
-   "title": "Why We Fight",
-   "file": "music/Why%20We%20Fight.mp3"
-  },
-  {
-   "title": "Run to the Fire",
-   "file": "music/Run%20to%20the%20Fire.mp3"
-  },
-  {
-   "title": "The Leviathan Wakes",
-   "file": "music/THE%20LEVIATHAN%20WAKES.mp3"
-  },
-  {
+   "era": "Accord judgment",
    "title": "Blood Beneath the Banners",
    "file": "music/Blood%20Beneath%20the%20Banners.mp3"
   },
   {
-   "title": "Still They Rise",
-   "file": "music/STILL%20THEY%20RISE.mp3"
-  },
-  {
+   "era": "Accord judgment",
    "title": "May Our Swords Grow Rust",
    "file": "music/May%20Our%20Swords%20Grow%20Rust.mp3"
   },
   {
-   "title": "When the Guns Fall Silent",
-   "file": "music/WHEN%20THE%20GUNS%20FALL%20SILENT.mp3"
+   "era": "Accord judgment",
+   "title": "Still They Came",
+   "file": "music/Still%20They%20Came.mp3"
   },
   {
+   "era": "Early Kharak war",
    "title": "When the War Comes Home",
    "file": "music/When%20the%20War%20Comes%20Home.mp3"
   },
   {
+   "era": "Early Kharak war",
+   "title": "Run to the Fire",
+   "file": "music/Run%20to%20the%20Fire.mp3"
+  },
+  {
+   "era": "Early Kharak war",
+   "title": "Why We Fight",
+   "file": "music/Why%20We%20Fight.mp3"
+  },
+  {
+   "era": "Early Kharak war",
+   "title": "When We Called",
+   "file": "music/When%20We%20Called.mp3"
+  },
+  {
+   "era": "After Teyara",
    "title": "The Next Time",
    "file": "music/The%20Next%20Time.mp3"
+  },
+  {
+   "era": "After Teyara",
+   "title": "Still They Rise",
+   "file": "music/STILL%20THEY%20RISE.mp3"
+  },
+  {
+   "era": "After Teyara",
+   "title": "Lesser Evil",
+   "file": "music/LESSER%20EVIL.mp3"
+  },
+  {
+   "era": "After Teyara",
+   "title": "When the Guns Fall Silent",
+   "file": "music/WHEN%20THE%20GUNS%20FALL%20SILENT.mp3"
+  },
+  {
+   "era": "After Teyara",
+   "title": "The Leviathan Wakes",
+   "file": "music/THE%20LEVIATHAN%20WAKES.mp3"
   }
  ]
 }

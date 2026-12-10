@@ -1,7 +1,7 @@
 /* Online play: Supabase storage, GM sign-in, live updates between devices,
    who is online, and the site version. Without a connection (or inside a preview frame)
    the hub runs as a local prototype that saves in this browser only. */
-const APP_VERSION='2.9.4';
+const APP_VERSION='2.9.5';
 const CAMPAIGN_ID='21840000-0000-4000-8000-000000000001';
 const SUPABASE_URL='https://zutsfliszfgdzlbfgttt.supabase.co';
 const SUPABASE_KEY='sb_publishable_1YMhQREfZlITx9ewH2z33w_QDDEu5yY';
@@ -313,7 +313,7 @@ function renderMusic(){const box=$('music'),btn=$('musicBtn');if(!box)return;con
  if(MUSIC.pref.open){const r=btn.getBoundingClientRect();box.style.top=Math.round(r.bottom+6)+'px'}
  const k=Math.min(MUSIC.pref.song||0,list.length-1),s=list[k],playing=a&&!a.paused;
  $('mNow').textContent=playing?'♪ '+s.title:'Campaign soundtrack';
- const opts=list.map((x,i)=>`<option value="${i}">${esc(x.title)}</option>`).join('');if($('mSel').innerHTML!==opts)$('mSel').innerHTML=opts;$('mSel').value=String(k);
+ let opts='',era=null;list.forEach((x,i)=>{const e=x.era||'';if(e!==era){if(era!==null&&era)opts+='</optgroup>';if(e)opts+=`<optgroup label="${esc(e)}">`;era=e}opts+=`<option value="${i}">${esc(x.title)}</option>`});if(era)opts+='</optgroup>';if($('mSel').innerHTML!==opts)$('mSel').innerHTML=opts;$('mSel').value=String(k);
  $('mPlay').textContent=playing?'❚❚':'▶';const rp=MUSIC.pref.repeat||'off';$('mShuf').innerHTML=icon('shuffle');$('mShuf').setAttribute('aria-pressed',String(!!MUSIC.pref.shuffle));$('mShuf').title='Shuffle: '+(MUSIC.pref.shuffle?'on':'off');
  $('mRep').innerHTML=icon('repeat')+(rp==='one'?'<b>1</b>':'');$('mRep').setAttribute('aria-pressed',String(rp!=='off'));$('mRep').title='Repeat: '+{off:'off',all:'whole playlist',one:'this song'}[rp];$('mRep').setAttribute('aria-label',$('mRep').title);$('mVol').value=MUSIC.pref.vol;$('mVol').style.setProperty('--f',MUSIC.pref.vol);if(a)a.volume=MUSIC.pref.vol}
 /* what plays next: the same song (repeat one), a random one not heard lately (shuffle), or the
@@ -350,7 +350,7 @@ const songKey=p=>decodeURIComponent(String(p||'')).toLowerCase().replace(/^\.?\/
 async function syncPlaylist(){if(!gm())return;let pl;try{const r=await fetch(musicSrc('music/playlist.json'),{cache:'no-cache'});if(!r.ok)return;pl=await r.json()}catch(e){return}
  const songs=(pl&&pl.songs||[]).filter(s=>s&&s.file&&s.title);if(!songs.length)return;
  const cur=DB.music||[],used=new Set(),out=[];
- for(const s of songs){const k=songKey(s.file),ex=cur.find(m=>songKey(m.path)===k);if(ex)used.add(ex);out.push({title:ex&&ex.titleSet?ex.title:s.title,path:s.file,cover:ex?ex.cover||'':'',visible:ex?ex.visible!==false:true,...(ex&&ex.titleSet?{titleSet:true}:{})})}
+ for(const s of songs){const k=songKey(s.file),ex=cur.find(m=>songKey(m.path)===k);if(ex)used.add(ex);out.push({title:ex&&ex.titleSet?ex.title:s.title,path:s.file,...(s.era?{era:String(s.era).slice(0,40)}:{}),cover:ex?ex.cover||'':'',visible:ex?ex.visible!==false:true,...(ex&&ex.titleSet?{titleSet:true}:{})})}
  for(const m of cur)if(!used.has(m)&&!out.some(o=>songKey(o.path)===songKey(m.path)))out.push(m);
  if(JSON.stringify(out)===JSON.stringify(cur))return;const added=out.filter(o=>!cur.some(m=>songKey(m.path)===songKey(o.path))).length;
  DB.music=out;commit(added?`Added ${added} song${added>1?'s':''} from the playlist and put the soundtrack in order`:'Put the soundtrack in playlist order');if(typeof renderMusic==='function')renderMusic()}
