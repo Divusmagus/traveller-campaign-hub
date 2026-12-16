@@ -79,8 +79,8 @@ const today=()=>dateOf(DB.calendar.day);
 function longDate(day,start){const d=new Date(dateOf(day,start)+'T12:00:00Z');return isFinite(d)?d.toLocaleDateString('en-US',{timeZone:'UTC',year:'numeric',month:'long',day:'numeric'}):'Day '+day}
 
 /* change history */
-function log(text){const e={t:new Date().toISOString(),day:DB.calendar.day,role:DB.role,who:gm()?'GM':plabel(me()),text,c:uid()};DB.audit.unshift(e);if(DB.audit.length>1500)DB.audit.length=1500;if(typeof queueLog==='function')queueLog(e)}
-function commit(text){if(text)log(text);persist();render()}
+function log(text,secret){const e={t:new Date().toISOString(),day:DB.calendar.day,role:DB.role,who:gm()?'GM':plabel(me()),text,c:uid()};if(secret&&gm())e.secret=true;DB.audit.unshift(e);if(DB.audit.length>1500)DB.audit.length=1500;if(typeof queueLog==='function')queueLog(e)}
+function commit(text,secret){if(text)log(text,secret);persist();render()}
 
 /* toast and dialogs (the page frame blocks the browser's own confirm and prompt) */
 let toastTimer=0,toastCancel=null;

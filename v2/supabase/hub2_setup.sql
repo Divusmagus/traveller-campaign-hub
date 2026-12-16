@@ -184,7 +184,7 @@ begin
            case when (e->>'day') ~ '^-?[0-9]{1,7}$' then (e->>'day')::int end,
            case when g then coalesce(nullif(left(e->>'who', 80), ''), 'GM') else left(coalesce(p_who, 'Player'), 80) end,
            case when g then coalesce((e->>'gm')::boolean, true) else false end,
-           g and wrote > 0 and not any_public, left(e->>'text', 600)
+           g and ((wrote > 0 and not any_public) or coalesce((e->>'secret')::boolean, false)), left(e->>'text', 600)
       from jsonb_array_elements(p_log) e
      where length(coalesce(e->>'text', '')) > 0;
   end if;

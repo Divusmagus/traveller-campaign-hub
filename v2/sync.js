@@ -1,7 +1,7 @@
 /* Online play: Supabase storage, GM sign-in, live updates between devices,
    who is online, and the site version. Without a connection (or inside a preview frame)
    the hub runs as a local prototype that saves in this browser only. */
-const APP_VERSION='2.9.6';
+const APP_VERSION='2.9.7';
 const CAMPAIGN_ID='21840000-0000-4000-8000-000000000001';
 const SUPABASE_URL='https://zutsfliszfgdzlbfgttt.supabase.co';
 const SUPABASE_KEY='sb_publishable_1YMhQREfZlITx9ewH2z33w_QDDEu5yY';
@@ -78,7 +78,7 @@ let pushTimer=0,retryTimer=0,cacheTimer=0;
 function schedulePush(ms=350){if(!online())return;clearTimeout(pushTimer);pushTimer=setTimeout(()=>serial(pushNow),ms)}
 function retryLater(){clearTimeout(retryTimer);retryTimer=setTimeout(()=>serial(async()=>{if(await pullNow())await pushNow()}),8000)}
 const whoAmI=()=>gm()?'GM':plabel(me());
-function queueLog(e){if(!online())return;NET.logs.push({c:e.c,day:e.day,text:e.text})}
+function queueLog(e){if(!online())return;NET.logs.push(e.secret?{c:e.c,day:e.day,text:e.text,secret:true}:{c:e.c,day:e.day,text:e.text})}
 
 async function pushNow(tries=0){
  if(!online()||(NET.empty&&!NET.seeding))return;

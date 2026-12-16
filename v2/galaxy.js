@@ -121,13 +121,13 @@ page('systems','Star Systems',()=>{indexSystems();startDraft();const q=sysQuery.
 
 /* ---------- travel ---------- */
 function travelCalc(){const T=DB.travel,S=DB.set,j=S.jump,destOK=T.dest>=0&&T.dest<N&&T.dest!==DB.ship,p0=destOK?hexDist(T.dest,DB.ship):Math.max(0,Math.floor(T.parsecs||0)),limit=j+S.travelBonus,p=Math.min(p0,limit);
- const min=p?Math.ceil(p*S.minFactor):0,max=Math.max(min,Math.ceil(p*S.maxFactor)),weeks=Math.ceil(Math.min(max,Math.max(min,p-T.eff))),raw=4+p-j,rounded=Math.max(2,2*Math.ceil(raw/2));
+ const raw=4+p-j,rounded=Math.max(2,2*Math.ceil(raw/2)),dbl=hardDouble(rounded,T.eff),effUsed=dbl?T.eff*2:T.eff,min=p?Math.ceil(p*S.minFactor):0,max=Math.max(min,Math.ceil(p*S.maxFactor)),weeks=Math.ceil(Math.min(max,Math.max(min,p-effUsed)));
  const crew=Math.max(0,Math.floor(T.crew)),cryo=T.sleepers.length,chosen=T.sleepers.filter(x=>x!==''),validCryo=cryo===0||(chosen.length===cryo&&new Set(chosen).size===cryo);
  const jf=p>0?p*S.jumpFuel+jumpBase():0,cf=Math.min(cryo,crew)*weeks*S.cryoFuel,fu=(crew-Math.min(cryo,crew))*weeks*S.foodRate,tf=jf+cf;const msgs=[];
  if(p0>limit)msgs.push(`Too far: the limit at Jump-${j} is ${limit} parsecs. Split the trip into more jumps.`);if(raw>14)msgs.push('Above 14+ Formidable, the maximum difficulty.');
  if(crew<crewAboard())msgs.push(`Total crew cannot be below the ${crewAboard()} people aboard.`);if(crew-cryo<S.minAwake)msgs.push(`At least ${S.minAwake} must stay awake.`);if(cryo>DB.players.length)msgs.push('There are more cryopods than named characters.');if(!validCryo)msgs.push('Choose a different character for each occupied cryopod.');
  if(tf>DB.fuel+1e-8)msgs.push(`Not enough fuel: ${fmt(tf)} t needed, ${fmt(DB.fuel)} t aboard.`);if(fu>foodTotal()+1e-8)msgs.push(`Not enough food: ${fmt(fu)} t needed, ${fmt(foodTotal())} t aboard.`);if(!p)msgs.push('Choose a destination or enter a distance.');
- return {p,p0,limit,min,max,weeks,raw,rounded,crew,cryo,jf,cf,fu,tf,msgs,valid:!msgs.length,destOK,sleepers:chosen.map(Number)}}
+ return {dbl,effUsed,p,p0,limit,min,max,weeks,raw,rounded,crew,cryo,jf,cf,fu,tf,msgs,valid:!msgs.length,destOK,sleepers:chosen.map(Number)}}
 page('travel','Travel',()=>{indexSystems();const T=DB.travel,S=DB.set,c=travelCalc(),reach=visSystems().filter(y=>y.i!==DB.ship&&hexDist(y.i,DB.ship)<=c.limit).sort((a,b)=>hexDist(a.i,DB.ship)-hexDist(b.i,DB.ship)),destSys=SBH.get(T.dest),edit=!DB.locked;
  if(T.dest>=0&&T.dest!==DB.ship&&!reach.some(y=>y.i===T.dest))reach.unshift({i:T.dest,name:destSys&&(gm()||destSys.rev)?destSys.name:'Hex '+hexCode(T.dest)});
  view('travel',head('Astrogation & Journey',`From ${esc(placeName(DB.ship))}. Jump-${S.jump}: difficulty is 4 + parsecs − Jump, odd results round up, 14+ is the maximum. One week per parsec, adjusted by Effect.`,'<button class="btn alt" data-act="chart">Plan on the Star Chart</button>')+`
@@ -139,7 +139,7 @@ page('travel','Travel',()=>{indexSystems();const T=DB.travel,S=DB.set,c=travelCa
  <div class="card ${c.valid?'':'alert'}"><h3>${c.p?esc(c.destOK?placeName(T.dest):c.p+' parsecs'):'No destination'}</h3>
   <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr))">
    <div class="stat"><small>Difficulty</small><strong>${c.rounded}+</strong><span>${DN[c.rounded]||'Impossible'} · formula ${c.raw}</span></div>
-   <div class="stat"><small>Duration</small><strong>${c.weeks} weeks</strong><span>allowed ${c.min}–${c.max}</span></div>
+   <div class="stat"><small>Duration</small><strong>${c.weeks} weeks${stopDaysOn()&&c.destOK?' + 1D days':''}</strong><span>allowed ${c.min}–${c.max}${c.dbl?` · Effect doubled to ${c.effUsed>=0?'+':''}${c.effUsed} for a ${c.rounded}+ jump`:''}${stopDaysOn()&&c.destOK?' · 1D days in-system on arrival':''}</span></div>
    <div class="stat"><small>Fuel</small><strong>${fmt(c.tf)} t</strong><span>${fmt(c.jf)} jump${c.jf?` (${fmt(jumpBase())} to start it)`:''} + ${fmt(c.cf)} cryopods</span></div>
    <div class="stat"><small>Food</small><strong>${fmt(c.fu)} t</strong><span>${c.crew-Math.min(c.cryo,c.crew)} awake</span></div>
    <div class="stat"><small>Fuel after</small><strong class="${DB.fuel-c.tf<0?'bad':''}">${fmt(DB.fuel-c.tf)} t</strong></div>
@@ -153,12 +153,16 @@ page('travel','Travel',()=>{indexSystems();const T=DB.travel,S=DB.set,c=travelCa
   const n=clamp(Math.floor(num('tCryo')),0,DB.players.length);T.sleepers=Array.from({length:n},(_,k)=>T.sleepers[k]??'');if($('tAdv'))T.advance=$('tAdv').checked;persist();render()},
  pod(el){DB.travel.sleepers[+el.dataset.pod]=el.value;persist();render()},
  async apply(){if(!can('applyJourney'))return;const c=travelCalc(),T=DB.travel;if(!c.valid)return;const dest=c.destOK?T.dest:null,advance=T.advance&&can('advanceTime');
-  if(!await confirmDlg('Apply journey',`${c.p} parsecs to ${dest!=null?placeName(dest):'an unnamed destination'}, ${c.weeks} weeks.\nUse ${fmt(c.tf)} t of fuel and ${fmt(c.fu)} t of food.\n${c.cryo} in cryosleep. Studies advance: ${advance?'yes':'no'}.`,'Apply journey'))return;
+  if(!await confirmDlg('Apply journey',`${c.p} parsecs to ${dest!=null?placeName(dest):'an unnamed destination'}, ${c.weeks} weeks${stopDaysOn()&&dest!=null?', plus 1D days in-system on arrival (rolled now; the crew eats as normal)':''}.\nUse ${fmt(c.tf)} t of fuel and ${fmt(c.fu)} t of food.\n${c.cryo} in cryosleep. Studies advance: ${advance?'yes':'no'}.`,'Apply journey'))return;
   DB.fuel=roundT(DB.fuel-c.tf);let left=c.fu;for(const x of DB.items.filter(x=>x.category==='food')){const n=Math.min(left,x.tons);x.tons=roundT(x.tons-n);left=roundT(left-n)}DB.items=DB.items.filter(x=>x.category!=='food'||x.tons>=.001);
   if(advance)DB.players.forEach((p,i)=>{if(p.skill.trim()&&!c.sleepers.includes(i))p.weeks+=c.weeks});
-  const from=DB.ship,d0=DB.calendar.day;DB.calendar.day+=c.weeks*7;logJourney({d0,d1:DB.calendar.day,from,to:dest,fromName:placeName(from),toName:dest!=null?placeName(dest):'',pc:c.p,weeks:c.weeks,fuel:roundT(c.tf),food:roundT(c.fu),sleep:c.cryo});if(dest!=null){DB.ship=dest;const y=SBH.get(dest);if(y)(y.visits=y.visits||[]).push({date:today(),real:new Date().toISOString()});rangeKey='';route=null}
-  T.dest=-1;commit(`Journey: ${c.p} pc in ${c.weeks} weeks${dest!=null?' to '+placeName(dest):''}; used ${fmt(c.tf)} t fuel and ${fmt(c.fu)} t food; ${c.cryo} in cryosleep${c.cryo?' ('+c.sleepers.map(i=>DB.players[i].name).join(', ')+')':''}; studies ${advance?'advanced':'not advanced'}`);
-  toast(`Journey applied. It is now ${longDate(DB.calendar.day)}.`);if(gm()&&dest!=null)setTimeout(()=>arrivalEncounter(dest,DB.calendar.day),400)}}});
+  const from=DB.ship,d0=DB.calendar.day;DB.calendar.day+=c.weeks*7;let inDays=0,inFood=0;if(stopDaysOn()&&dest!=null){inDays=1+((Math.random()*6)|0);inFood=roundT((c.crew-c.cryo)*S_food()*inDays/7);let l2=inFood;for(const x of DB.items.filter(x=>x.category==='food')){const n=Math.min(l2,x.tons);x.tons=roundT(x.tons-n);l2=roundT(l2-n)}DB.items=DB.items.filter(x=>x.category!=='food'||x.tons>=.001);inFood=roundT(inFood-l2);DB.calendar.day+=inDays}logJourney({d0,d1:DB.calendar.day,from,to:dest,fromName:placeName(from),toName:dest!=null?placeName(dest):'',pc:c.p,weeks:c.weeks,fuel:roundT(c.tf),food:roundT(c.fu),sleep:c.cryo});if(dest!=null){DB.ship=dest;const y=SBH.get(dest);if(y)(y.visits=y.visits||[]).push({date:today(),real:new Date().toISOString()});rangeKey='';route=null}
+  T.dest=-1;commit(`Journey: ${c.p} pc in ${c.weeks} weeks${inDays?` and ${inDays} day${inDays>1?'s':''} in-system`:''}${c.dbl?` (Effect doubled to ${c.effUsed>=0?'+':''}${c.effUsed})`:''}${dest!=null?' to '+placeName(dest):''}; used ${fmt(c.tf)} t fuel and ${fmt(roundT(c.fu+inFood))} t food; ${c.cryo} in cryosleep${c.cryo?' ('+c.sleepers.map(i=>DB.players[i].name).join(', ')+')':''}; studies ${advance?'advanced':'not advanced'}`);
+  toast(`Journey applied. It is now ${longDate(DB.calendar.day)}.`);if(dest!=null){if(gm())setTimeout(()=>arrivalEncounter(dest,DB.calendar.day),400);else{const ch=encChance(dest);if(Math.random()<ch&&typeof encCheck==='function'){encCheck('space','Arrival at '+placeName(dest),100);persist()}}}}}});
+/* Effect counts double on a successful Very Difficult (12+) or Formidable (14+) jump */
+function hardDouble(diff,eff){return DB.set.hardBonus!==false&&diff>=12&&eff>0}
+const stopDaysOn=()=>DB.set.stopDays!==false;
+const S_food=()=>DB.set.foodRate;
 
 /* ---------- trade (selling only) ---------- */
 let tradeSel={};

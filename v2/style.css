@@ -261,3 +261,11 @@ details.wrow .wc{color:var(--mute);text-align:right;font-size:15px}
 .mbtn{justify-content:center;min-width:44px;padding:0;font-size:18px}
 .mbtn.on{border-color:#4fd18b;color:#9ff0c4}
 @media (max-width:700px){.netpill{min-height:42px;padding:0 8px;font-size:14px}.netpill span{max-width:84px;overflow:hidden;text-overflow:ellipsis}.netpill .nl{display:none}.mbtn{min-width:42px;padding:0}}
+
+/* map search results */
+.qwrap{position:relative}.qwrap label{display:block}
+.qres{position:fixed;z-index:60;min-width:280px;max-width:min(380px,90vw);background:#0b151d;border:1px solid #2b3f4c;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.55);padding:4px;display:flex;flex-direction:column}
+.qres[hidden]{display:none}
+.qhit{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:1px;padding:7px 10px;border-radius:7px}
+.qhit b{font:600 16px 'Barlow Condensed',sans-serif;color:#e3eef4}.qhit span{font:13px Barlow,sans-serif;color:#8ea4b0}
+.qhit.on,.qhit:hover{background:#16303d}.qnone{padding:8px 10px;color:#8ea4b0;font-size:14px}

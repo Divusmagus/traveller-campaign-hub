@@ -74,9 +74,10 @@ const AB=['veth','rion','thara','kesh','lune','vaar','qeth','nara','zhal','thex'
 const REAL_STARS=['Betelgeuse','Rigel','Bellatrix','Saiph','Mintaka','Alnilam','Alnitak','Meissa','Adhara','Wezen','Aludra','Mirzam','Naos','Canopus','Achernar','Hadar','Acrux','Mimosa','Spica','Antares','Shaula','Sargas','Nunki','Deneb','Sadr','Albireo','Enif','Markab','Scheat','Mirach','Almach','Elnath','Alhena','Algieba','Dubhe','Alkaid','Kochab','Pherkad','Eltanin','Rastaban','Thuban','Izar','Sheliak','Sulafat','Tarazed','Matar','Hatsya','Menkib','Kornephoros','Rasalgethi','Vindemiatrix','Peacock','Sadalmelik','Sadalsuud','Skat','Nashira','Sualocin','Homam','Sadalbari','Polaris','Gienah','Kaus Australis'];
 function genName(r,mode,used){const one=a=>a[(r()*a.length)|0];
  for(let t=0;t<200;t++){let n;
-  if(mode==='kharak')n=one(KA)+one(KB)+(r()<.25?'-'+one(KB):'');
-  else if(mode==='alien')n=one(AA)+one(AB)+(r()<.18?'-'+one(AB):'');
+  if(mode==='kharak'){const b=one(KB);n=one(KA)+b;if(r()<.25){const c=one(KB);if(c!==b)n+='-'+c}}
+  else if(mode==='alien'){const b=one(AB);n=one(AA)+b;if(r()<.18){const c=one(AB);if(c!==b)n+='-'+c}}
   else if(mode==='real')n=one(REAL_STARS);
+  else if(mode==='world')n=(r()<.12?'New ':'')+one(SA)+one(SB)+(r()<.15?one(SB):'');
   else n=r()<.1?one(REAL_STARS):one(SA)+one(SB)+(r()<.18?one(SB):'');
   if(!used.has(n.toLowerCase())){used.add(n.toLowerCase());return n}}
  return mode==='real'?'':'Survey '+(used.size+1)}

@@ -132,7 +132,7 @@ function plotRoute(target){const pool=visSystems().slice();if(!pool.includes(tar
  const path=[];for(let u=b;u>=0;u=prev[u])path.unshift(pool[u]);let pc=0;for(let k=1;k<path.length;k++)pc+=hexDist(path[k-1].i,path[k].i);
  return {to:target,path,jumps:path.length-1,pc}}
 /* the homebrew travel rules, shared with the Travel page */
-function legWeeks(d,eff){const S=DB.set,base=d,lo=Math.ceil(base*S.minFactor),hi=Math.max(lo,Math.ceil(base*S.maxFactor));return Math.ceil(Math.min(hi,Math.max(lo,base-eff)))}
+function legWeeks(d,eff){const S=DB.set,base=d,lo=Math.ceil(base*S.minFactor),hi=Math.max(lo,Math.ceil(base*S.maxFactor)),raw=4+d-S.jump,diff=Math.max(2,2*Math.ceil(raw/2)),e=typeof hardDouble==='function'&&hardDouble(diff,eff)?eff*2:eff;return Math.ceil(Math.min(hi,Math.max(lo,base-e)))}
 function journeyCost(legs,eff,crew,sleep){const S=DB.set,ws=legs.map(d=>legWeeks(d,eff)),tw=ws.reduce((a,b)=>a+b,0),pc=legs.reduce((a,b)=>a+b,0),awake=Math.max(0,crew-sleep);
  return {ws,tw,pc,jf:pc*S.jumpFuel+legs.length*jumpBase(),cf:sleep*tw*S.cryoFuel,food:awake*tw*S.foodRate,awake,big:Math.max(0,...legs.map((d,k)=>d*S.jumpFuel+jumpBase()+sleep*ws[k]*S.cryoFuel))}}
 
@@ -158,7 +158,7 @@ const missionsAt=i=>visMissions().filter(m=>m.hex===i);
 function missionList(arr){return `<div class="mlist">${arr.map(m=>`<button data-mis="${esc(m.id)}"><i style="background:${PIN[m.status]}"></i><span>${esc(m.title)}</span><small>${STATUS_LABEL[m.status]}${m.hex==null?' · not on map':''}</small></button>`).join('')}</div>`}
 const hereBlock=i=>{const a=missionsAt(i);return a.length?'<h4>Missions here</h4>'+missionList(a):''};
 function costLines(legs){const T=DB.travel,c=journeyCost(legs,T.eff,T.crew,T.sleepers.length);
- return `<dl class="kv" style="margin-top:8px"><dt>Time</dt><dd>${c.tw} weeks at Effect ${T.eff>=0?'+':''}${T.eff}</dd><dt>Fuel</dt><dd>${fmt(c.jf)} t jump${legs.length>1?` (includes ${fmt(jumpBase())} t × ${legs.length} jumps to start each)`:` (includes ${fmt(jumpBase())} t to start it)`} + ${fmt(c.cf)} t cryopods = <b>${fmt(c.jf+c.cf)} t</b></dd><dt>Food</dt><dd>${fmt(c.food)} t for ${c.awake} awake</dd>${legs.length>1?`<dt>Largest jump</dt><dd>${fmt(c.big)} t of fuel</dd>`:''}</dl><p class="small muted">Crew, cryopods and Effect come from the Travel page.</p>`}
+ return `<dl class="kv" style="margin-top:8px"><dt>Time</dt><dd>${c.tw} weeks at Effect ${T.eff>=0?'+':''}${T.eff}${typeof stopDaysOn==='function'&&stopDaysOn()?`, plus 1D days in-system at each of ${legs.length} stop${legs.length>1?'s':''}`:''}</dd><dt>Fuel</dt><dd>${fmt(c.jf)} t jump${legs.length>1?` (includes ${fmt(jumpBase())} t × ${legs.length} jumps to start each)`:` (includes ${fmt(jumpBase())} t to start it)`} + ${fmt(c.cf)} t cryopods = <b>${fmt(c.jf+c.cf)} t</b></dd><dt>Food</dt><dd>${fmt(c.food)} t for ${c.awake} awake</dd>${legs.length>1?`<dt>Largest jump</dt><dd>${fmt(c.big)} t of fuel</dd>`:''}</dl><p class="small muted">Crew, cryopods and Effect come from the Travel page.</p>`}
 function routeBox(i){if(i===DB.ship)return '<div class="box"><p>Your ship is here.</p></div>';
  if(route&&route.to.i===i){if(route.fail)return `<div class="box warnbox"><p>No route with jumps of ${maxHop()} parsecs or less through charted systems. Raise the difficulty limit or reveal more systems.</p></div>`;
   const legs=route.path.slice(1).map((y,k)=>({y,d:hexDist(route.path[k].i,y.i)}));
@@ -169,7 +169,7 @@ function routeBox(i){if(i===DB.ship)return '<div class="box"><p>Your ship is her
 const routeActs=i=>`${i!==DB.ship?'<button data-pact="route">Plot route</button>':''}${route?'<button class="alt" data-pact="clear">Clear route</button>':''}`;
 function openPanel(){panel.hidden=false;req()}
 function showSys(y){sel={type:'sys',y};const p=parts(y.uwp),z=zoneOf(y),R=T(y.i),codes=tradeCodes(p);
- pbody.innerHTML=`<div class="phead"><canvas id="planet" width="184" height="184" aria-hidden="true"></canvas><div><h2>${esc(y.name)}</h2><p class="sub">Hex ${hexCode(y.i)} · ${esc(R.name)}</p><p class="sub">${esc(R.desc||'')}</p><div class="pills"><span class="pill ${z}">${z} zone</span><span class="pill ${esc(wRel(y))}">${esc(wRel(y))}</span>${y.cap?'<span class="pill">Core capital</span>':''}${gm()&&!y.rev?'<span class="pill st-hidden">Hidden from players</span>':''}</div></div></div>
+ pbody.innerHTML=`<div class="phead"><canvas id="planet" width="184" height="184" aria-hidden="true"></canvas><div><h2>${esc(y.name)}</h2>${typeof starNameOf==='function'&&(starNameOf(y)!==y.name||mainNameOf(y)!==y.name)?`<p class="sub">${starNameOf(y)!==y.name?`Star ${esc(starNameOf(y))}`:''}${starNameOf(y)!==y.name&&mainNameOf(y)!==y.name?' · ':''}${mainNameOf(y)!==y.name?`Main world ${esc(mainNameOf(y))}`:''}</p>`:''}<p class="sub">Hex ${hexCode(y.i)} · ${esc(R.name)}</p><p class="sub">${esc(R.desc||'')}</p><div class="pills"><span class="pill ${z}">${z} zone</span><span class="pill ${esc(wRel(y))}">${esc(wRel(y))}</span>${y.cap?'<span class="pill">Core capital</span>':''}${gm()&&!y.rev?'<span class="pill st-hidden">Hidden from players</span>':''}</div></div></div>
  <div class="uwp">${esc(y.uwp)}</div>
  <dl class="kv"><dt>Starport</dt><dd>${p.port} · ${PORT[p.port]}</dd><dt>Size</dt><dd>${p.size?(p.size*1600).toLocaleString()+' km':'Asteroid belt'}</dd><dt>Atmosphere</dt><dd>${ATMO[p.atmo]}</dd><dt>Hydrographics</dt><dd>${Math.min(p.hydro,10)*10}% water</dd><dt>Population</dt><dd>${p.pop?'About 10<sup>'+p.pop+'</sup>':'Uninhabited'}</dd><dt>Government</dt><dd>${GOV[p.gov]}</dd><dt>Law level</dt><dd>${p.law}</dd><dt>Tech level</dt><dd>${p.tech}</dd><dt>Trade codes</dt><dd>${codes.join(' ')||'None'}</dd><dt>Star</dt><dd>${STAR_NAME[y.star]}</dd><dt>Gas giant</dt><dd>${y.gas?'Yes, '+esc(y.scoop||'normal')+' scooping':'None'}</dd><dt>Controlled by</dt><dd>${esc(wCtl(y))}</dd><dt>Market</dt><dd>${esc(wMkt(y))} · ${esc(worldTradeAccess(y))} trade</dd><dt>Strategic</dt><dd>${esc(wStr(y))}</dd>${y.visits&&y.visits.length?`<dt>Visits</dt><dd>${y.visits.length}, last ${esc(y.visits[y.visits.length-1].date)}</dd>`:''}</dl>
  ${y.note?`<p class="small" style="margin-top:10px">${esc(y.note)}</p>`:''}${gm()&&y.gm?`<p class="small warn">GM notes: ${esc(y.gm)}</p>`:''}
@@ -194,7 +194,7 @@ function closePanel(){panel.hidden=true;sel=null;req()}
 $('close').onclick=closePanel;
 function setPlacing(m){placing=m;if(m){closePanel();toast('Tap a world or hex to place “'+m.title+'”.',true,()=>{placing=null;showMission(m)})}else hideToast()}
 function setPlacingWorld(w){placingWorld=w;if(w){closePanel();toast('Tap an empty hex to place '+w.name+'.',true,()=>{placingWorld=null;showUnplaced()})}else hideToast()}
-function chartChanged(text){indexSystems();commit(text);updUnplaced();refreshNames();req()}
+function chartChanged(text,secret){indexSystems();commit(text,secret);updUnplaced();refreshNames();req()}
 function moveSys(y,t){if(t<0||t===y.i){showSys(y);return}if(SBH.has(t)){toast('That hex already has a world.');return}
  const old=y.i;y.i=t;DB.missions.forEach(m=>{if(m.hex===old)m.hex=t});if(DB.ship===old){DB.ship=t;rangeKey=''}route=null;chartChanged(`Moved ${y.name} from hex ${hexCode(old)} to ${hexCode(t)}`);rebuildRange();showSys(y)}
 const curTarget=()=>sel.type==='sys'?sel.y:sel.type==='hex'?(SBH.get(sel.i)||{i:sel.i,name:'Hex '+hexCode(sel.i)}):sel.type==='mis'&&sel.m.hex!=null?(SBH.get(sel.m.hex)||{i:sel.m.hex,name:'Hex '+hexCode(sel.m.hex)}):null;
@@ -204,7 +204,7 @@ const PACT={
  plan(b){DB.travel.dest=+b.dataset.hex;persist();go('travel')},
  autoplace(){if(!gmOK())return;const done=autoPlace(DB);if(!done.length)return toast('No suitable empty hexes were found.');chartChanged('Placed '+done.join(', '));toast('Placed '+done.length+' world'+(done.length>1?'s':'')+'.');if(DB.unplaced.length)showUnplaced();else closePanel()},
  ship(){if(!gmOK())return;const i=sel.type==='sys'?sel.y.i:sel.i;DB.ship=i;route=null;rangeKey='';rebuildRange();chartChanged('Moved the ship to '+placeName(i));refreshPanel()},
- rev(){if(!gmOK())return;sel.y.rev=!sel.y.rev;chartChanged((sel.y.rev?'Revealed ':'Hid ')+sel.y.name+' to players');showSys(sel.y)},
+ rev(){if(!gmOK())return;sel.y.rev=!sel.y.rev;chartChanged((sel.y.rev?'Revealed ':'Hid ')+sel.y.name+(sel.y.rev?' to players':' from players'),true);showSys(sel.y)},
  edit(){if(gm()){SYSEDIT={id:sel.y.i};go('systems')}},
  addsys(){if(!gmOK()||SBH.has(sel.i))return;SYSEDIT={newHex:sel.i};go('systems')},
  addrand(){if(!gmOK()||SBH.has(sel.i))return;const y=randomWorld(sel.i);DB.systems.push(y);rangeKey='';rebuildRange();chartChanged(`Charted ${y.name} at hex ${hexCode(y.i)} (${y.uwp[4]==='0'?'uninhabited':'inhabited'})`);showSys(y)},
@@ -253,9 +253,26 @@ addEventListener('keydown',e=>{if(current!=='chart'||!$('dlg').hidden||e.target.
 /* toolbar */
 document.querySelectorAll('[data-layer]').forEach(b=>b.onclick=()=>{const k=b.dataset.layer;L[k]=!L[k];b.setAttribute('aria-pressed',L[k]);if(k==='grid')buildWorldImage();staticDirty=true;req()});
 $('cap').onchange=()=>{CAP=+$('cap').value;rebuildRange();if(route)route=plotRoute(route.to);refreshPanel()};
-function refreshNames(){const h=visSystems().map(y=>y.name).sort().map(n=>`<option value="${esc(n)}"></option>`).join('');if($('names').innerHTML!==h)$('names').innerHTML=h}
-function findSys(){const v=$('q').value.trim().toLowerCase();if(!v)return;const list=visSystems(),y=list.find(y=>y.name.toLowerCase()===v)||list.find(y=>y.name.toLowerCase().startsWith(v));if(y){showSys(y);flyTo(CX[y.i],CY[y.i],Math.max(V.s,1.8));$('q').blur()}else toast('No charted system by that name.')}
-$('q').addEventListener('change',findSys);$('q').addEventListener('keydown',e=>{if(e.key==='Enter')findSys()});
+/* map search: system, star or main-world name, hex code, or words in a world's notes */
+function refreshNames(){if($('qRes')&&!$('qRes').hidden)qSearch()}
+let qHits=[],qSel=0;
+function qMatches(v){v=v.trim().toLowerCase();if(!v)return [];const G=gm(),hx=v.replace(/^hex\s*/,'');
+ const out=[];
+ if(/^\d{4}$/.test(hx)){const c=+hx.slice(0,2)-1,r=+hx.slice(2)-1;if(c>=0&&c<COLS&&r>=0&&c+r*COLS<N){const i=c+r*COLS,y=SBH.get(i);out.push({i,y:y&&(G||y.rev)?y:null,score:0,why:''})}}
+ for(const y of visSystems()){const names=[[y.name,'']];
+  if(typeof starNameOf==='function'){const st=starNameOf(y),mw=mainNameOf(y);if(st!==y.name)names.push([st,'star']);if(mw!==y.name)names.push([mw,'main world'])}
+  let best=null;for(const [n,k] of names){const l=n.toLowerCase(),sc=l===v?1:l.startsWith(v)?2:l.split(/[\s'\-]+/).some(w=>w.startsWith(v))?3:l.includes(v)?4:9;if(sc<9&&(!best||sc<best.score))best={score:sc,why:k?`${k}: ${n}`:''}}
+  if(!best&&v.length>=3){const t=[y.note,G?y.gm:'',(y.residents||[]).join(' ')].join(' ').toLowerCase();if(t.includes(v))best={score:6,why:'in notes'}}
+  if(best)out.push({i:y.i,y,...best})}
+ return out.sort((a,b)=>a.score-b.score||(b.y&&b.y.cap)-(a.y&&a.y.cap)||String(a.y&&a.y.name).localeCompare(String(b.y&&b.y.name))).slice(0,8)}
+function qSearch(){const box=$('qRes'),rc=$('q').getBoundingClientRect();box.style.top=Math.round(rc.bottom+4)+'px';box.style.left=Math.round(rc.left)+'px';qHits=qMatches($('q').value);qSel=0;if(!qHits.length){box.innerHTML=$('q').value.trim()?'<div class="qnone">No charted system matches.</div>':'';box.hidden=!$('q').value.trim();return}
+ box.innerHTML=qHits.map((h,k)=>{const y=h.y,t=T(h.i);return `<button type="button" class="qhit${k===qSel?' on':''}" data-k="${k}"><b>${esc(y?y.name:'Empty hex')}</b><span>${esc([h.why,'Hex '+hexCode(h.i),t.name].filter(Boolean).join(' · '))}</span></button>`}).join('');box.hidden=false}
+function qPick(k){const h=qHits[k];if(!h)return;$('qRes').hidden=true;$('q').value='';$('q').blur();if(h.y)showSys(h.y);else showHex(h.i);flyTo(CX[h.i],CY[h.i],Math.max(V.s,1.8))}
+function findSys(){if(!qHits.length)qSearch();if(qHits.length)qPick(qSel);else if($('q').value.trim())toast('No charted system matches that.')}
+$('q').addEventListener('input',qSearch);$('q').addEventListener('focus',()=>{if($('q').value.trim())qSearch()});
+$('q').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();findSys()}else if(e.key==='ArrowDown'||e.key==='ArrowUp'){if(!qHits.length)return;e.preventDefault();qSel=(qSel+(e.key==='ArrowDown'?1:qHits.length-1))%qHits.length;document.querySelectorAll('#qRes .qhit').forEach((b,k)=>b.classList.toggle('on',k===qSel))}else if(e.key==='Escape'){$('qRes').hidden=true;$('q').blur()}});
+$('q').addEventListener('blur',()=>setTimeout(()=>{if(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#qRes'))return;$('qRes').hidden=true},150));
+$('qRes').addEventListener('mousedown',e=>e.preventDefault());$('qRes').addEventListener('click',e=>{const b=e.target.closest('.qhit');if(b)qPick(+b.dataset.k)});
 $('misBtn').onclick=showMissionList;
 function setEdit(on){editMode=on;$('editBtn').setAttribute('aria-pressed',on);if(on){if(painting)setPaint(false);toast('Drag a world to move it. Tap a world or empty hex to edit or add.')}}
 $('editBtn').onclick=()=>setEdit(!editMode);
@@ -295,7 +312,7 @@ function exportBounds(area){let c0=COLS,c1=0,r0=ROWS,r1=0;const take=i=>{const c
 const REG_COL=70*1.5*S/H3,REG_ROW=70;
 function exportSpacing(o){const fx=+o.fx||1,fy=+o.fy||1;return o.mode==='grid'?[R20_COL*fx,R20_ROW*fy]:[REG_COL*fx,REG_ROW*fy]}
 function exportSize(o){const k=o.scale,[c0,r0]=exportSpacing(o),cs=c0*k,rs=r0*k,b=exportBounds(o.area);return {...b,k,cs,rs,w:Math.ceil((b.c1-b.c0)*cs+2*cs/1.5),h:Math.ceil((b.r1-b.r0+1)*rs+rs/2)}}
-function renderExport(o){const z=exportSize(o),k=z.k,sxs=z.cs/(1.5*S),sys=z.rs/H3,ox=-z.c0*1.5*S*sxs,oy=-z.r0*H3*sys,G=o.gm;
+function renderExport(o){const z=exportSize(o),k=z.k,sxs=z.cs/(1.5*S),sys=z.rs/H3,ox=-z.c0*1.5*S*sxs+(+o.nx||0)*k,oy=-z.r0*H3*sys+(+o.ny||0)*k,G=o.gm;
  const c=document.createElement('canvas');c.width=z.w;c.height=z.h;const g=c.getContext('2d');if(!g)throw new Error('canvas');
  g.fillStyle='#05070c';g.fillRect(0,0,z.w,z.h);
  g.setTransform(sxs,0,0,sys,ox,oy);
@@ -327,7 +344,7 @@ function renderExport(o){const z=exportSize(o),k=z.k,sxs=z.cs/(1.5*S),sys=z.rs/H
  if(o.ship){const [x,y]=P(DB.ship);g.fillStyle='#5fd6e6';g.beginPath();g.moveTo(x-8*u,y-22*u);g.lineTo(x+8*u,y-22*u);g.lineTo(x,y-10*u);g.closePath();g.fill()}
  return {canvas:c,z}}
 let exportURL=null;
-async function exportDialog(){const def={gm:false,scale:1,area:'all',fmt:'png',grid:true,names:true,pins:true,ship:true,front:true,mode:'regular',fx:1,fy:1,...(DB.exportOpts||{})};
+async function exportDialog(){const def={gm:false,scale:1,area:'all',fmt:'png',grid:true,names:true,pins:true,ship:true,front:true,mode:'regular',fx:1,fy:1,nx:0,ny:0,...(DB.exportOpts||{})};
  const opt=(n,v,l,cur)=>`<label class="check"><input type="radio" name="${n}" value="${v}" ${String(cur)===String(v)?'checked':''}> ${l}</label>`,chk=(id,l,v)=>`<label class="check"><input type="checkbox" id="${id}" ${v?'checked':''}> ${l}</label>`;
  const pct=v=>((v-1)*100).toFixed(2).replace(/\.?0+$/,'')+'%';
  const body=`<div class="form"><p class="muted small" style="margin:0">One hex equals one parsec.</p>
@@ -340,9 +357,12 @@ async function exportDialog(){const def={gm:false,scale:1,area:'all',fmt:'png',g
   <details class="xcal"><summary><b>Drift correction</b> <span class="muted small" id="xCalNow">width ${pct(def.fx)}, height ${pct(def.fy)}</span></summary>
    <p class="muted small">Place the image at its exact size with its top-left corner on Roll20's grid. Then look at the far edges: how far past Roll20's grid does the map's last column and bottom row end? Use minus if it falls short, and halves are fine (0.5).</p>
    <div class="row"><label class="f">Right edge off by (hexes)<input id="xdx" type="number" step="0.25" value="0"></label><label class="f">Bottom edge off by (hexes)<input id="xdy" type="number" step="0.25" value="0"></label><button type="button" class="btn small alt" id="xReset">Clear correction</button></div></details>
+  <details class="xcal"><summary><b>Nudge</b> <span class="muted small">${(+def.nx||0)||(+def.ny||0)?`right ${+def.nx||0} px, down ${+def.ny||0} px`:'none'}</span></summary>
+   <p class="muted small">If the whole map sits a little off Roll20's grid, slide it here. Pixels at Full size; minus moves left or up. It is remembered for next time.</p>
+   <div class="row"><label class="f">Right (px)<input id="xnx" type="number" step="1" value="${+def.nx||0}"></label><label class="f">Down (px)<input id="xny" type="number" step="1" value="${+def.ny||0}"></label></div></details>
   <p id="xInfo" class="small warn" style="margin:0"></p></div>`;
  let fx=+def.fx||1,fy=+def.fy||1;
- const read=()=>{const o={gm:gm()&&(document.querySelector('[name=xv]:checked')||{}).value==='true',scale:+document.querySelector('[name=xs]:checked').value,area:document.querySelector('[name=xa]:checked').value,fmt:document.querySelector('[name=xf]:checked').value,grid:$('xg').checked,names:$('xn').checked,pins:$('xp').checked,ship:$('xh').checked,front:$('xfl').checked,mode:document.querySelector('[name=xm]:checked').value,fx,fy};
+ const read=()=>{const o={gm:gm()&&(document.querySelector('[name=xv]:checked')||{}).value==='true',scale:+document.querySelector('[name=xs]:checked').value,area:document.querySelector('[name=xa]:checked').value,fmt:document.querySelector('[name=xf]:checked').value,grid:$('xg').checked,names:$('xn').checked,pins:$('xp').checked,ship:$('xh').checked,front:$('xfl').checked,mode:document.querySelector('[name=xm]:checked').value,fx,fy,nx:Math.round(+$('xnx').value||0),ny:Math.round(+$('xny').value||0)};
   const b=exportBounds(o.area),cols=b.c1-b.c0+1,rows=b.r1-b.r0+1,dx=+$('xdx').value||0,dy=+$('xdy').value||0;if(dx&&cols+dx>0)o.fx=fx*cols/(cols+dx);if(dy&&rows+dy>0)o.fy=fy*rows/(rows+dy);return o};
  const info=()=>{const el=$('xInfo');if(!el)return;const o=read(),z=exportSize(o),mp=z.w*z.h/1e6;$('xCalNow').textContent=`width ${pct(o.fx)}, height ${pct(o.fy)}`;el.textContent=`${z.w.toLocaleString()} × ${z.h.toLocaleString()} px (${mp.toFixed(1)} megapixels).${mp>16?' Too large for most phones and tablets; use Half on those.':''}${Math.max(z.w,z.h)>10000?' Roll20 shrinks images wider or taller than 10,000 px.':''}`};
  const p=dialog('Export the star chart',body,[{label:'Cancel',cls:'alt',value:null},{label:'Make image',value:read}]);setTimeout(()=>{info();$('dlgBody').addEventListener('change',info);$('dlgBody').addEventListener('input',info);$('xReset').onclick=()=>{fx=1;fy=1;$('xdx').value=0;$('xdy').value=0;info()}},0);

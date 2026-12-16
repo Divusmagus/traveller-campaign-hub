@@ -9,9 +9,25 @@ const RES=[['food','Food','Survival'],['ore','Ore and raw materials','Profession
 const clamp3=v=>Math.max(0,Math.min(3,v));
 /* a system's map label is usually its main world; the star can have a name of its own (Teyara orbits Alpha Hydrae) */
 const STAR_NAMES={'Sol':'Sol','Teyara':'Alpha Hydrae',"Esh'vara":'Iota Horologii'},WORLD_NAMES={'Sol':'Earth','Tau Ceti':'Eirene'};
-const starNameOf=y=>(y.starName||'').trim()||STAR_NAMES[y.name]||y.name;
-const mainNameOf=y=>(y.worldName||'').trim()||WORLD_NAMES[y.name]||y.name;
-function autoName(b,y,st){const star=starNameOf(y);if(b.main)return mainNameOf(y);if(b.type==='belt'){const belts=st.bodies.filter(x=>x.type==='belt');return belts.length>1?`${star} belt ${ROMAN[b.orbit]}`:`${star} belt`}return `${star} ${ROMAN[b.orbit]}`}
+/* Names. A system's map label is y.name. Homeworlds carry their world's name, so their star gets one of its own.
+   Every core world (a capital, or any system in a "… Core Worlds" territory) has a named main world; elsewhere
+   the main world is simply the star plus its orbit number. Generated names come from the hex, so they never change. */
+const isHomeSys=y=>!!y.cap&&!STAR_NAMES[y.name];
+const isCoreSys=y=>!!y.cap||/Core Worlds$/.test((T(y.i)||{}).name||'');
+const nameMode=y=>{const sp=(T(y.i)||{}).sp||'';return sp==='Human'?'world':sp==='Kharak'?'kharak':'alien'};
+let GN={k:'',star:new Map(),world:new Map()};
+function genNames(){const k=DB.systems.length+'|'+DB.systems.reduce((a,y)=>a+(y.cap?y.i:0),0);if(GN.k===k)return GN;
+ const used=new Set(DB.systems.map(y=>y.name.toLowerCase()));Object.values(STAR_NAMES).concat(Object.values(WORLD_NAMES)).forEach(n=>used.add(n.toLowerCase()));
+ const star=new Map(),world=new Map();
+ for(const y of [...DB.systems].sort((a,b)=>a.i-b.i)){const m=nameMode(y);
+  if(isHomeSys(y))star.set(y.i,genName(mulberry(y.i*7919+17),m==='world'?'world':m,used));
+  else if(isCoreSys(y)&&!WORLD_NAMES[y.name])world.set(y.i,genName(mulberry(y.i*104729+3),m,used))}
+ return GN={k,star,world}}
+const starNameOf=y=>(y.starName||'').trim()||STAR_NAMES[y.name]||genNames().star.get(y.i)||y.name;
+const orbitNo=b=>b.orbit+1;
+function mainNameOf(y,st){const w=(y.worldName||'').trim()||WORLD_NAMES[y.name];if(w)return w;if(isHomeSys(y))return y.name;const g=genNames().world.get(y.i);if(g)return g;
+ const m=(st||svState(y.i,false)||{bodies:[]}).bodies.find(b=>b.main);return m?`${starNameOf(y)} ${orbitNo(m)}`:starNameOf(y)}
+function autoName(b,y,st){const star=starNameOf(y);if(b.main)return mainNameOf(y,st);if(b.type==='belt'){const belts=st.bodies.filter(x=>x.type==='belt');return belts.length>1?`${star} belt ${orbitNo(b)}`:`${star} belt`}return `${star} ${orbitNo(b)}`}
 function nameBodies(st,y){for(const b of st.bodies)if(!b.custom)b.name=autoName(b,y,st)}
 /* Sol is charted in full */
 function solBodies(y){const u=y.uwp&&y.uwp.length>=9?parts(y.uwp):{size:8,atmo:6,hydro:7};const B=(name,type,o)=>({name,type,custom:true,found:true,scanned:true,notes:'',att:{},atmo:0,hydro:0,food:0,ore:0,water:0,...o});
