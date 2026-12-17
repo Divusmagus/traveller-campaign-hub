@@ -106,9 +106,15 @@ const PAGES={},ACTS={};let current='overview';
 function page(id,label,renderFn,opts={}){PAGES[id]={id,label,render:renderFn,gm:!!opts.gm};ACTS[id]=opts.acts||{}}
 const groupOf=id=>GROUPS.find(g=>g.pages.includes(id));
 function go(id){if(location.hash.slice(1)===id)show(id);else location.hash=id}
-function show(id){if(!PAGES[id]||(PAGES[id].gm&&!gm()))id='overview';current=id;
+/* #chart/3504 opens the star chart on that hex; links use the hex number so they survive renaming */
+let linkHex=null;
+const hexLink=i=>location.origin+location.pathname+'#chart/'+hexCode(i);
+function show(id){const m=/^chart\/(\d{4})$/.exec(id||'');if(m){const h=hexFromCode(m[1]);linkHex=h>=0?h:null;id='chart';history.replaceState(null,'','#chart')}
+ if(!PAGES[id]||(PAGES[id].gm&&!gm()))id='overview';current=id;
  document.querySelectorAll('#views>.view').forEach(v=>v.hidden=v.id!=='v-'+id);render();const v=$('v-'+id);if(v&&id!=='chart')v.scrollTop=0}
 addEventListener('hashchange',()=>show(location.hash.slice(1)));
+/* wait until the campaign has loaded before flying to a linked hex */
+setInterval(()=>{if(linkHex==null||current!=='chart'||typeof chartFocus!=='function')return;if(typeof online==='function'&&online()&&!(NET.lastSync>0))return;const i=linkHex;linkHex=null;chartFocus(i)},300);
 function renderNav(){const g=groupOf(current);
  const gh=GROUPS.map(x=>`<button data-go="${x.pages.find(p=>!PAGES[p].gm||gm())}" aria-current="${x===g}">${icon(GROUP_ICON[x.id])}<span>${x.label}</span></button>`).join('');if($('groups').innerHTML!==gh)$('groups').innerHTML=gh;
  $('subs').innerHTML=g.pages.filter(p=>!PAGES[p].gm||gm()).map(p=>`<button data-go="${p}" aria-current="${p===current}">${icon(PAGE_ICON[p])}<span>${PAGES[p].label}${PAGES[p].gm?' <em>GM</em>':''}</span></button>`).join('')}

@@ -292,3 +292,4 @@ details.wrow .wc{color:var(--mute);text-align:right;font-size:15px}
 .ovev b{font:600 15px Barlow,sans-serif;color:#e3eef4}.ovev span{font:13px Barlow,sans-serif;color:#8ea4b0}
 .sidefoot .lockbtn{order:1;cursor:pointer}.sidefoot .lockbtn.locked{border-color:#e3c25a;color:#f3dd8c}
 @media(max-width:640px){.wk{min-height:48px}.cdl i{font-size:0;height:4px;padding:0;border-left:0;background:var(--c)}.cdl em{display:none}.cbar{font-size:0;height:6px}}
+.copyurl{width:100%;box-sizing:border-box;padding:8px;background:#0b151d;color:#e3eef4;border:1px solid #2b3f4c;font:14px Barlow,sans-serif}
