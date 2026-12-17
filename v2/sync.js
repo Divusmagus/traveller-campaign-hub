@@ -18,7 +18,7 @@ const DOC_KEYS={ship:['calendar','locked','players','fuel','hull','credits','ite
  lore:['lore'],
  front:['front']};
 /* lists stored one row per entry; gm says which entries players must not receive */
-const KINDS={lore:{arr:'lore',key:'id',gm:x=>!x.rev},world:{arr:'systems',key:'i',gm:y=>!y.rev},mission:{arr:'missions',key:'id',gm:m=>m.status==='hidden'},intel:{arr:'intel',key:'id',gm:x=>!!x.hidden},contact:{arr:'contacts',key:'id',gm:x=>!!x.hidden}};
+const KINDS={lore:{arr:'lorePages',key:'id',gm:x=>!x.rev},world:{arr:'systems',key:'i',gm:y=>!y.rev},mission:{arr:'missions',key:'id',gm:m=>m.status==='hidden'},intel:{arr:'intel',key:'id',gm:x=>!!x.hidden},contact:{arr:'contacts',key:'id',gm:x=>!!x.hidden}};
 const PLAYER_DOCS=new Set(['ship','live','notes']);
 
 const NET={mode:'local',client:null,gm:false,email:'',status:'local',err:'',since:0,base:new Map(),logs:[],empty:false,
@@ -151,7 +151,7 @@ function loadCache(){try{const c=JSON.parse(localStorage.getItem(CACHE_KEY));if(
 
 /* an empty campaign of the right shape, filled in by the server */
 let shellCache=null;
-function freshShell(){if(!shellCache){shellCache=freshDB();shellCache.systems=[];shellCache.lore=[];shellCache.missions=[];shellCache.intel=[];shellCache.contacts=[];shellCache.notes=[];shellCache.audit=[];shellCache.unplaced=[];shellCache.lockers=[];shellCache.items=[]}return clone(shellCache)}
+function freshShell(){if(!shellCache){shellCache=freshDB();shellCache.systems=[];shellCache.lorePages=[];shellCache.missions=[];shellCache.intel=[];shellCache.contacts=[];shellCache.notes=[];shellCache.audit=[];shellCache.unplaced=[];shellCache.lockers=[];shellCache.items=[]}return clone(shellCache)}
 function skeleton(){const role=DB.role,meI=DB.me;DB={...freshShell(),role,me:meI};reg=TRACED.slice();NET.base=new Map();NET.since=0;terrChanged();indexSystems()}
 
 /* ---------- GM sign-in ---------- */
