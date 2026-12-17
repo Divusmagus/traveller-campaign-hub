@@ -115,7 +115,11 @@ function renderNav(){const g=groupOf(current);
 document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b){e.preventDefault();go(b.dataset.go)}});
 function renderHeader(){document.body.classList.toggle('is-gm',gm());$('campDate').textContent=longDate(DB.calendar.day);$('lockPill').hidden=!DB.locked;
  const sel=$('charSel'),h=DB.players.map((p,i)=>`<option value="${i}">${esc(plabel(p))}</option>`).join('')+'<option value="gm">GM</option>';if(sel.innerHTML!==h)sel.innerHTML=h;sel.value=gm()?'gm':String(DB.me)}
-function render(){renderHeader();renderNav();const P=PAGES[current];if(P)P.render()}
+function render(){renderHeader();renderNav();renderLock();const P=PAGES[current];if(P)P.render()}
+/* the GM's lock, in the sidebar corner by the version; players never see it */
+function renderLock(){const b=$('lockBtn');if(!b)return;b.hidden=!gm();b.textContent=DB.locked?'Unlock hub':'Lock hub';b.classList.toggle('locked',!!DB.locked);b.title=DB.locked?'The hub is locked. Click to unlock it.':'Stop editing and journeys for everyone'}
+async function toggleLock(){if(!gm())return;if(!DB.locked&&!await confirmDlg('Lock the hub','Editing and journeys stop for everyone until you unlock it.','Lock hub',true))return;DB.locked=!DB.locked;commit(DB.locked?'Locked the hub':'Unlocked the hub')}
+document.addEventListener('click',e=>{if(e.target.closest('#lockBtn'))toggleLock()});
 function view(id,html){const lock=DB.locked?'<div class="locked-banner">The hub is locked. Editing and journeys are paused until the GM unlocks it from the Overview page.</div>':'';$('v-'+id).innerHTML=lock+'<div class="in">'+html+'</div>'}
 const head=(title,text,extra='')=>`<div class="vh"><div><h2>${title}</h2>${text?`<p>${text}</p>`:''}</div>${extra}</div>`;
 /* one delegated handler for every page's buttons and fields */

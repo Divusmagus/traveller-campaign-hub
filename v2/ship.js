@@ -21,16 +21,29 @@ page('overview','Overview',()=>{indexSystems();const S=DB.set,fp=S.fuelCap?100*D
   <div class="card stat"><small>Location</small><strong style="font-size:24px">${esc(placeName(DB.ship))}</strong><span>Hex ${hexCode(DB.ship)} · ${esc(T(DB.ship).name)}${here?' · '+zoneOf(here)+' zone':''}</span><div class="acts"><button data-act="chart">Open on chart</button></div></div>
  </div>
  <h3 style="margin-top:22px">Active missions</h3><div class="list">${act.length?act.map(missionCard).join(''):'<p class="empty">No active missions.</p>'}</div>
- <div class="card" style="margin-top:22px"><h3>Campaign calendar</h3>
-  <p class="muted">Advancing the calendar adds weekly military pay. Journeys advance it automatically.</p>
-  <div class="row"><label class="f">Calendar start date<input type="date" id="calStart" value="${esc(DB.calendar.start)}" ${gmOK()?'':'disabled'}></label><button class="btn alt" data-act="setStart" ${gmOK()?'':'disabled'}>Set start date</button></div>
-  <div class="row"><label class="f">Days<input type="number" id="calDays" min="0" step="1" value="0" ${gmOK()?'':'disabled'}></label><label class="f">Weeks<input type="number" id="calWeeks" min="0" step="1" value="1" ${gmOK()?'':'disabled'}></label><button class="btn" data-act="advance" ${gmOK()?'':'disabled'}>Advance calendar</button><button class="btn ${DB.locked?'':'danger'} gm" data-act="lock">${DB.locked?'Unlock hub':'Lock hub'}</button></div>
-  ${gm()?'':'<p class="note">Only the GM can change the calendar.</p>'}
- </div>`)},{acts:{
+ ${ovCalendarHTML()}`)},{acts:{
  chart(){go('chart');chartFocus(DB.ship)},
- async setStart(){if(!gmOK())return;const d=$('calStart').value;if(!/^\d{4}-\d{2}-\d{2}$/.test(d))return toast('Enter a full date.');if(!await confirmDlg('Set start date','Day 0 becomes '+d+'. The current day count is kept.','Set date'))return;DB.calendar.start=d;commit('Set the calendar start date to '+d)},
- advance(){if(!gmOK())return;const d=num('calDays'),w=num('calWeeks'),t=d+w*7;if(!Number.isSafeInteger(t)||d<0||w<0||t<1||t>36500)return toast('Enter whole days and weeks, at least one day in total.');DB.calendar.day+=t;commit(`Advanced the calendar ${t} day${t>1?'s':''} to ${today()}`)},
- async lock(){if(!gm())return;if(!DB.locked&&!await confirmDlg('Lock the hub','Editing and journeys stop for everyone until you unlock it.','Lock hub',true))return;DB.locked=!DB.locked;commit(DB.locked?'Locked the hub':'Unlocked the hub')}}});
+ ovMon(el){ovMonth+=+el.dataset.d;if(el.dataset.d==='0')ovMonth=0;ovDay=null;render()},
+ ovDay(el){const d=+el.dataset.day;ovDay=ovDay===d?null:d;render()},
+ ovOpen(el){tlView='camp';tlSel=el.dataset.id;go('timeline')}}});
+
+/* overview calendar: the campaign month with everything from the campaign timeline on it */
+let ovMonth=0,ovDay=null;
+function campItems(){const v=tlView;tlView='camp';try{return tlItems().items}finally{tlView=v}}
+const itemKey=x=>x.src==='trip'&&x.b!=null?x.b-1:x.a;
+function ovCalendarHTML(){const today=DB.calendar.day,items=campItems().filter(x=>isFinite(x.a)),cur=new Date(dateOf(today)+'T12:00:00Z');if(!isFinite(cur))return '';
+ const m0=new Date(Date.UTC(cur.getUTCFullYear(),cur.getUTCMonth()+ovMonth,1)),y=m0.getUTCFullYear(),mo=m0.getUTCMonth(),days=new Date(Date.UTC(y,mo+1,0)).getUTCDate(),lead=m0.getUTCDay();
+ const dayN=k=>dayOfDate(new Date(Date.UTC(y,mo,k)).toISOString().slice(0,10));
+ const on=d=>items.filter(x=>x.src==='trip'?(d>=x.a&&d<x.b):x.src==='mission'?Math.floor(x.a)===d:(x.b!=null&&x.src!=='mission'?(d>=x.a&&d<x.b):Math.floor(x.a)===d));
+ let cells='';for(let k=0;k<lead;k++)cells+='<div class="cd pad"></div>';
+ for(let k=1;k<=days;k++){const d=dayN(k),list=on(d),cls=['cd',d===today?'today':'',d>today?'future':'',d===ovDay?'pick':''].join(' ');
+  cells+=`<button type="button" class="${cls}" data-act="ovDay" data-day="${d}" aria-label="${esc(longDate(d))}${list.length?', '+list.length+' entries':''}"><span class="n">${k}</span>${list.slice(0,3).map(x=>`<i style="--c:${x.c}" title="${esc(x.title)}">${esc(x.title)}</i>`).join('')}${list.length>3?`<em>+${list.length-3} more</em>`:''}</button>`}
+ const pick=ovDay!=null,list=pick?on(ovDay):items.filter(x=>itemKey(x)<=today).sort((a,b)=>itemKey(b)-itemKey(a)).slice(0,8);
+ const trackName=t=>(TRACKS.find(r=>r.id===t)||{name:''}).name;
+ const rows=list.length?list.map(x=>`<button type="button" class="ovev" data-act="ovOpen" data-id="${esc(x.id)}" style="--c:${x.c}"><b>${esc(x.title)}</b><span>${esc(trackName(x.track))} · ${esc(x.when||shortDate(x.a))}</span></button>`).join(''):`<p class="empty">${pick?'Nothing on this day.':'Nothing on the campaign timeline yet.'}</p>`;
+ return `<div class="card ovcal" style="margin-top:22px"><div class="ovhead"><h3>${m0.toLocaleDateString('en-US',{timeZone:'UTC',month:'long',year:'numeric'})}</h3><span class="acts"><button class="btn small alt" data-act="ovMon" data-d="-1" aria-label="Previous month">‹</button><button class="btn small alt" data-act="ovMon" data-d="0" ${ovMonth?'':'disabled'}>Today</button><button class="btn small alt" data-act="ovMon" data-d="1" aria-label="Next month">›</button></span></div>
+  <div class="calgrid">${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(w=>`<div class="wd">${w}</div>`).join('')}${cells}</div>
+  <h4>${pick?esc(longDate(ovDay)):'Most recent'}</h4><div class="ovlist">${rows}</div></div>`}
 
 /* cargo deck */
 let cargoSel=null;

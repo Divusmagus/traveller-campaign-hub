@@ -15,7 +15,7 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;background:va
 @media(min-width:1000px){
  #app{grid-template-columns:224px minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr)}
  #app>nav.groups{grid-column:1;grid-row:2/5}#app>.setupbar{grid-column:2;grid-row:2}#app>nav.subs{grid-column:2;grid-row:3}#app>#views{grid-column:2;grid-row:4}
- .sidefoot{display:flex;position:fixed;left:0;bottom:0;width:224px;padding:12px 16px;z-index:6;justify-content:flex-end}
+ .sidefoot{display:flex;position:fixed;left:0;bottom:0;width:224px;padding:12px 16px;z-index:6;justify-content:space-between;gap:8px}
 }
 
 /* ---------- header ---------- */
