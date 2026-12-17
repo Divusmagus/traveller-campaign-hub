@@ -43,26 +43,27 @@ function loreListHTML(cat){const q=LORE_UI.all||'',G=gm();
 function loreReadHTML(x){const G=gm(),secs=loreSecs(x);
  return `<article class="lorepage"><div class="lorehead"><div><h2>${esc(x.title||'Untitled')}</h2>${G?`<p class="sub">${x.rev?'Players can see this page':'<span class="warn">Hidden from players</span>'}${x.owner&&x.owner!=='gm'?' · written by a player':''}</p>`:''}</div>
   <div class="acts">${G?`<button class="btn small ${x.rev?'alt':''}" data-act="loreRev">${x.rev?'Hide page':'Reveal page'}</button>`:''}${canEditLore(x)?'<button class="btn small alt" data-act="loreEdit">Edit</button>':''}<button class="btn small alt" data-act="loreCopy">Copy link</button></div></div>
-  ${x.img?`<img class="loreimg" src="${esc(x.img)}" alt="" loading="lazy">`:''}
-  ${secs.map(s=>`<section class="loresec${s.hid?' hid':''}">${s.hid?`<div class="hidbar"><span>Hidden from players</span><button class="btn small" data-act="loreSecRev" data-s="${esc(s.id)}">Reveal</button></div>`:G&&x.rev?`<button class="btn small alt hidbtn" data-act="loreSecHide" data-s="${esc(s.id)}" title="Hide this section from players">Hide</button>`:''}${s.h?`<h4>${esc(s.h)}</h4>`:''}${loreText(s.t)}</section>`).join('')||'<p class="empty">This page is empty.</p>'}
+  ${okPic(x.img)?`<img class="loreimg" src="${esc(x.img)}" alt="" loading="lazy" data-act="lorePic">`:''}
+  ${secs.map(s=>`<section class="loresec${s.hid?' hid':''}">${s.hid?`<div class="hidbar"><span>Hidden from players</span><button class="btn small" data-act="loreSecRev" data-s="${esc(s.id)}">Reveal</button></div>`:G&&x.rev?`<button class="btn small alt hidbtn" data-act="loreSecHide" data-s="${esc(s.id)}" title="Hide this section from players">Hide</button>`:''}${s.h?`<h4>${esc(s.h)}</h4>`:''}${picsHTML(s.imgs)}${loreText(s.t)}</section>`).join('')||'<p class="empty">This page is empty.</p>'}
   ${G&&x.gm&&(x.gm.notes||'').trim()?`<section class="loresec gmnotes"><div class="hidbar"><span>GM notes · never shown to players</span></div>${loreText(x.gm.notes)}</section>`:''}</article>`}
 
 function loreEditHTML(d){const G=gm(),cat=loreCat(d.cat);
  return `<article class="lorepage loreedit"><div class="lorehead"><h2>${d.isNew?'New '+esc(cat.one):'Edit page'}</h2></div>
   <div class="row"><label class="f grow">Title<input id="leT" value="${esc(d.title)}" maxlength="120"></label><label class="f">Tab<select id="leC">${LORE_CATS.map(c=>`<option value="${c.id}"${c.id===d.cat?' selected':''}>${esc(c.label)}</option>`).join('')}</select></label></div>
-  <label class="f">Picture link (optional)<input id="leI" value="${esc(d.img||'')}" placeholder="https://…" maxlength="500"></label>
+  <div class="row lepic"><label class="f grow">Top picture (optional)<input id="leI" value="${esc(d.img||'')}" placeholder="Paste a picture link, or upload one" maxlength="2000"></label><button class="btn small alt" data-act="leUpTop">Upload picture</button></div>
   <p class="muted small">Write in plain text. A blank line starts a new paragraph; start lines with "- " for a list and "## " for a subheading; **bold** and *italic* work. Link a system with [[3504]] or [[3504|its name]], and another lore page with [[Page title]].</p>
   ${d.secs.map((s,k)=>`<fieldset class="lesec${s.hid?' hid':''}" data-k="${k}"><div class="row"><label class="f grow">Section heading (optional)<input data-f="h" value="${esc(s.h||'')}" maxlength="120"></label>${G?`<label class="f">Players<select data-f="hid"><option value="0"${s.hid?'':' selected'}>Revealed</option><option value="1"${s.hid?' selected':''}>Hidden</option></select></label>`:''}</div>
+   ${(s.imgs||[]).length?`<div class="lepics">${s.imgs.map((m,i)=>`<div class="lepic1"><img src="${esc(m.u)}" alt=""><input data-f="cap" data-i="${i}" value="${esc(m.c||'')}" placeholder="Caption (optional)" maxlength="200"><button class="btn small danger" data-act="leRmPic" data-k="${k}" data-i="${i}">Remove</button></div>`).join('')}</div>`:''}
    <textarea data-f="t" rows="${Math.min(18,Math.max(4,Math.ceil((s.t||'').length/90)+(s.t||'').split('\n').length))}">${esc(s.t||'')}</textarea>
-   <div class="acts"><button class="btn small alt" data-act="leMove" data-k="${k}" data-d="-1" ${k?'':'disabled'}>Move up</button><button class="btn small alt" data-act="leMove" data-k="${k}" data-d="1" ${k<d.secs.length-1?'':'disabled'}>Move down</button><button class="btn small danger" data-act="leDelSec" data-k="${k}">Remove section</button></div></fieldset>`).join('')}
+   <div class="acts"><button class="btn small alt" data-act="leUpPic" data-k="${k}">Add picture</button><button class="btn small alt" data-act="leLinkPic" data-k="${k}">Add picture link</button><button class="btn small alt" data-act="leMove" data-k="${k}" data-d="-1" ${k?'':'disabled'}>Move up</button><button class="btn small alt" data-act="leMove" data-k="${k}" data-d="1" ${k<d.secs.length-1?'':'disabled'}>Move down</button><button class="btn small danger" data-act="leDelSec" data-k="${k}">Remove section</button></div></fieldset>`).join('')}
   <div class="acts"><button class="btn small alt" data-act="leAddSec">Add section</button>${G?'<button class="btn small alt" data-act="leAddSec" data-hid="1">Add hidden section</button>':''}</div>
   ${G?`<label class="f gmn">GM notes · never shown to players<textarea id="leN" rows="4">${esc(d.notes||'')}</textarea></label>`:''}
   <div class="acts end">${d.isNew?'':'<button class="btn danger" data-act="leDel">Delete page</button>'}<span class="sp"></span><button class="btn alt" data-act="leCancel">Cancel</button><button class="btn" data-act="leSave">${d.isNew&&G?'Save (hidden)':'Save'}</button></div></article>`}
 
-function loreDraft(x,cat){return x?{id:x.id,isNew:false,cat:x.cat,title:x.title||'',img:x.img||'',notes:x.gm&&x.gm.notes||'',secs:loreSecs(x).map(s=>({id:s.id,h:s.h||'',t:s.t||'',hid:!!s.hid}))}
+function loreDraft(x,cat){return x?{id:x.id,isNew:false,cat:x.cat,title:x.title||'',img:x.img||'',notes:x.gm&&x.gm.notes||'',secs:loreSecs(x).map(s=>({id:s.id,h:s.h||'',t:s.t||'',hid:!!s.hid,imgs:(s.imgs||[]).map(m=>({...m}))}))}
  :{id:'lp'+uid(),isNew:true,cat,title:'',img:'',notes:'',secs:[{id:'s'+uid(),h:'',t:'',hid:false}]}}
 function readLoreDraft(){const d=LORE_UI.edit;if(!d||!$('leT'))return d;d.title=$('leT').value;d.cat=$('leC').value;d.img=$('leI').value.trim();if($('leN'))d.notes=$('leN').value;
- document.querySelectorAll('.lesec').forEach(f=>{const s=d.secs[+f.dataset.k];if(!s)return;s.h=f.querySelector('[data-f=h]').value;s.t=f.querySelector('[data-f=t]').value;const h=f.querySelector('[data-f=hid]');if(h)s.hid=h.value==='1'});return d}
+ document.querySelectorAll('.lesec').forEach(f=>{const s=d.secs[+f.dataset.k];if(!s)return;s.h=f.querySelector('[data-f=h]').value;s.t=f.querySelector('[data-f=t]').value;const h=f.querySelector('[data-f=hid]');if(h)s.hid=h.value==='1';f.querySelectorAll('[data-f=cap]').forEach(c=>{const m=(s.imgs||[])[+c.dataset.i];if(m)m.c=c.value})});return d}
 
 function lorePageRender(cat){return ()=>{lorePages();const G=gm();
  let sel=LORE_UI.sel[cat.id],x=sel&&loreById(sel);if(x&&(x.cat!==cat.id||!(G||x.rev)))x=null;
@@ -83,12 +84,17 @@ function loreActs(cat){const sel=()=>loreById(LORE_UI.sel[cat.id]);return {
  leAddSec(el){const d=readLoreDraft();d.secs.push({id:'s'+uid(),h:'',t:'',hid:!!el.dataset.hid&&gm()});render()},
  leDelSec(el){const d=readLoreDraft();d.secs.splice(+el.dataset.k,1);render()},
  leMove(el){const d=readLoreDraft(),k=+el.dataset.k,j=k+(+el.dataset.d);if(j<0||j>=d.secs.length)return;[d.secs[k],d.secs[j]]=[d.secs[j],d.secs[k]];render()},
+ async leUpTop(){const d=readLoreDraft();const u=await uploadPicture();if(!u)return;d.img=u;render()},
+ async leUpPic(el){const d=readLoreDraft();const s=d.secs[+el.dataset.k];if(!s)return;const u=await uploadPicture();if(!u)return;const d2=readLoreDraft()||d,s2=d2.secs.find(x=>x.id===s.id)||s;(s2.imgs=s2.imgs||[]).push({u,c:''});render()},
+ async leLinkPic(el){const d=readLoreDraft();const s=d.secs[+el.dataset.k];if(!s)return;const r=await dialog('Add picture link','<label class="f">Picture link<input id="lePicU" placeholder="https://…" maxlength="2000"></label>',[{label:'Cancel',value:null},{label:'Add',value:'ok'}]);const u=r&&($('lePicU')?$('lePicU').value.trim():'');if(!r)return;if(!okPic(u))return toast('The picture link must start with https://');(s.imgs=s.imgs||[]).push({u,c:''});render()},
+ leRmPic(el){const d=readLoreDraft(),s=d.secs[+el.dataset.k];if(s&&s.imgs)s.imgs.splice(+el.dataset.i,1);render()},
+ lorePic(el){showPic(el.getAttribute('src'),el.dataset.cap||'')},
  leCancel(){LORE_UI.edit=null;render()},
  async leDel(){const d=LORE_UI.edit,x=d&&loreById(d.id);if(!x||!canEditLore(x))return;if(!await confirmDlg('Delete page','Delete "'+(x.title||'Untitled')+'" for everyone? This cannot be undone.','Delete',true))return;DB.lorePages=lorePages().filter(y=>y!==x);LORE_UI.edit=null;LORE_UI.sel[cat.id]=null;commit('Deleted lore page '+x.title,!x.rev)},
  leSave(){const d=readLoreDraft(),G=gm();if(!d)return;const title=d.title.trim();if(!title)return toast('Give the page a title.');
   if(lorePages().some(y=>y.id!==d.id&&(y.title||'').trim().toLowerCase()===title.toLowerCase()))return toast('Another page already has that title.');
-  if(d.img&&!/^https?:\/\//i.test(d.img))return toast('The picture link must start with http:// or https://');
-  const secs=d.secs.filter(s=>(s.h||'').trim()||(s.t||'').trim()).map((s,k)=>({id:s.id,h:s.h.trim(),t:s.t.replace(/\s+$/,''),o:(k+1)*10,hid:G&&s.hid}));
+  if(d.img&&!okPic(d.img))return toast('The picture link must start with https://');
+  const secs=d.secs.filter(s=>(s.h||'').trim()||(s.t||'').trim()||(s.imgs||[]).length).map((s,k)=>{const o={id:s.id,h:s.h.trim(),t:s.t.replace(/\s+$/,''),o:(k+1)*10,hid:G&&s.hid};const im=(s.imgs||[]).filter(m=>okPic(m.u)).map(m=>m.c&&m.c.trim()?{u:m.u,c:m.c.trim()}:{u:m.u});if(im.length)o.imgs=im;return o});
   let x=loreById(d.id);const isNew=!x;
   if(isNew){if(!(G||can('loreAdd')))return;x={id:d.id,owner:G?'gm':myUid(),rev:!G};DB.lorePages=lorePages().concat(x)}else if(!canEditLore(x))return;
   x.cat=d.cat;x.title=title;if(d.img)x.img=d.img;else delete x.img;x.at=DB.calendar.day;
@@ -119,7 +125,7 @@ function editDist(a,b,max){if(Math.abs(a.length-b.length)>max)return max+1;let p
 const near=(q,w)=>{if(q.length<4||w.length<4)return false;const m=q.length>=8?2:1;return editDist(q,w,m)<=m};
 
 function loreDocs(){const G=gm(),out=[];
- for(const x of lorePages()){if(!(G||x.rev))continue;const pub=(x.secs||[]).map(s=>(s.h?s.h+': ':'')+plainLore(s.t)).join('\n\n'),hid=G?[...((x.gm&&x.gm.secs)||[]).map(s=>(s.h?s.h+': ':'')+plainLore(s.t)),plainLore(x.gm&&x.gm.notes)].join('\n\n'):'';
+ for(const x of lorePages()){if(!(G||x.rev))continue;const pub=(x.secs||[]).map(s=>(s.h?s.h+': ':'')+plainLore(s.t)+((s.imgs||[]).map(m=>m.c||'').join(' '))).join('\n\n'),hid=G?[...((x.gm&&x.gm.secs)||[]).map(s=>(s.h?s.h+': ':'')+plainLore(s.t)),plainLore(x.gm&&x.gm.notes)].join('\n\n'):'';
   out.push({kind:'page',id:x.id,title:x.title||'Untitled',tab:loreCat(x.cat).label,text:pub,hidden:hid,pageHidden:!x.rev})}
  const L=typeof loreData==='function'?loreData():null;
  if(L&&Array.isArray(L.events)){for(const e of L.events)if(!e.gm||G)out.push({kind:'tl',id:e.id,title:e.title||'',tab:'Timeline · '+(e.label||e.y0),text:plainLore(e.text),hidden:''});
@@ -154,3 +160,21 @@ function loreResultsHTML(q){const phrase=foldL(q).trim().replace(/\s+/g,' '),all
  const label={title:'Title',text:'In the text',similar:'Similar word'};
  return `<div class="lorehits"><div class="lorehitbar"><span>${res.length?res.length+(res.length===30?'+':'')+' found':'Nothing found'}</span><button class="btn small alt" data-act="loreClear">Clear</button></div>
   ${res.map(r=>`<button type="button" class="lorehit" data-act="loreHit" data-kind="${r.kind}" data-id="${esc(r.id)}"><b>${esc(r.title)}</b><span class="lhmeta">${esc(r.tab)} · ${label[r.where]||''}${r.inHidden?' · <em>hidden part</em>':''}${r.pageHidden?' · <em>hidden page</em>':''}</span>${r.where!=='title'||r.hit?`<span class="lhsnip">${snippetL(r)}</span>`:''}</button>`).join('')}</div>`}
+
+/* ---- pictures ----
+   Online, a picture is shrunk in the browser and uploaded to the campaign's public "hub-images"
+   storage, so the page keeps an ordinary web link that Roll20 handouts can show too.
+   Offline it is kept inside the page instead. */
+const okPic=u=>/^https:\/\/[^\s"'<>]+$/.test(u||'')||/^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(u||'');
+function picsHTML(imgs){imgs=(imgs||[]).filter(m=>okPic(m.u));if(!imgs.length)return '';return `<div class="lorepics${imgs.length===1?' one':''}">${imgs.map(m=>`<figure><img src="${esc(m.u)}" alt="${esc(m.c||'')}" loading="lazy" data-act="lorePic" data-cap="${esc(m.c||'')}">${m.c?`<figcaption>${esc(m.c)}</figcaption>`:''}</figure>`).join('')}</div>`}
+function showPic(u,cap){if(!okPic(u))return;dialog(cap||'Picture',`<img class="lorebig" src="${esc(u)}" alt="${esc(cap||'')}"><p class="muted small"><a href="${esc(u)}" target="_blank" rel="noopener">Open full size</a></p>`,[{label:'Close',value:null}])}
+function pickPictureBlob(){return new Promise(res=>{const f=document.createElement('input');f.type='file';f.accept='image/*';f.onchange=()=>{const file=f.files&&f.files[0];if(!file)return res(null);
+ const img=new Image(),url=URL.createObjectURL(file);img.onload=()=>{const m=1600,k=Math.min(1,m/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,c.width,c.height);g.drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);
+  let q=.86;const step=()=>c.toBlob(b=>{if(b&&b.size>650000&&q>.45){q-=.1;step()}else res(b?{blob:b,canvas:c,q}:null)},'image/jpeg',q);step()};
+ img.onerror=()=>{URL.revokeObjectURL(url);toast('That file could not be read as a picture.');res(null)};img.src=url};f.click()})}
+async function uploadPicture(){const p=await pickPictureBlob();if(!p)return null;
+ if(!(typeof online==='function'&&online()&&NET.client&&NET.client.storage)){const d=p.canvas.toDataURL('image/jpeg',Math.min(p.q,.8));return d}
+ const path=`${CAMPAIGN_ID}/${uid()}${uid()}.jpg`;toast('Uploading picture…');
+ try{const {error}=await NET.client.storage.from('hub-images').upload(path,p.blob,{contentType:'image/jpeg',cacheControl:'31536000',upsert:false});if(error)throw error}
+ catch(e){const m=String(e&&e.message||e);toast(/bucket|not found/i.test(m)?'Picture storage is not set up yet: run v2/supabase/hub2_images.sql in Supabase once.':/row-level|policy|unauthor/i.test(m)?'You do not have permission to upload pictures.':'The picture could not be uploaded: '+m);return null}
+ toast('Picture uploaded.');return NET.client.storage.from('hub-images').getPublicUrl(path).data.publicUrl}

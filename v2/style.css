@@ -329,3 +329,15 @@ a.lorelink{color:#5fe0f2;text-decoration:underline;text-underline-offset:2px}a.l
 .lorehit b{font:600 15px Barlow,sans-serif;color:#e3eef4}.lhmeta{font:12px Barlow,sans-serif;color:#7f98a5}.lhmeta em{color:#e3c25a;font-style:normal}
 .lhsnip{font:13px/1.4 Barlow,sans-serif;color:#b6c7d0}.lhsnip mark{background:rgba(53,214,236,.25);color:#e9fbff;padding:0 1px}
 @media(max-width:900px){.lorehits{max-height:none}}
+
+.lorepics{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin:4px 0 12px}
+.lorepics.one{grid-template-columns:minmax(0,520px)}
+.lorepics figure{margin:0;background:#081118;border:1px solid #1d2d38}
+.lorepics img,.loreimg{cursor:zoom-in}
+.lorepics img{display:block;width:100%;height:auto;max-height:420px;object-fit:contain;background:#050b10}
+.lorepics figcaption{font:13px/1.35 Barlow,sans-serif;color:#9fb6c3;padding:5px 8px}
+.lorebig{display:block;max-width:100%;max-height:72vh;margin:0 auto}
+.lepics{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:0 0 8px}
+.lepic1{display:flex;flex-direction:column;gap:4px;background:#081118;border:1px solid #1d2d38;padding:5px}
+.lepic1 img{width:100%;height:96px;object-fit:cover;background:#050b10}
+.lepic{align-items:flex-end}
