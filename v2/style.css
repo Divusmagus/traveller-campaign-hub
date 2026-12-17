@@ -269,3 +269,5 @@ details.wrow .wc{color:var(--mute);text-align:right;font-size:15px}
 .qhit{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:1px;padding:7px 10px;border-radius:7px}
 .qhit b{font:600 16px 'Barlow Condensed',sans-serif;color:#e3eef4}.qhit span{font:13px Barlow,sans-serif;color:#8ea4b0}
 .qhit.on,.qhit:hover{background:#16303d}.qnone{padding:8px 10px;color:#8ea4b0;font-size:14px}
+
+.bname{align-items:flex-end;margin:4px 0 10px}.bname .f{flex:1;min-width:180px}
