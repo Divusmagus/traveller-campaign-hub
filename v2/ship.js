@@ -34,15 +34,25 @@ const itemKey=x=>x.src==='trip'&&x.b!=null?x.b-1:x.a;
 function ovCalendarHTML(){const today=DB.calendar.day,items=campItems().filter(x=>isFinite(x.a)),cur=new Date(dateOf(today)+'T12:00:00Z');if(!isFinite(cur))return '';
  const m0=new Date(Date.UTC(cur.getUTCFullYear(),cur.getUTCMonth()+ovMonth,1)),y=m0.getUTCFullYear(),mo=m0.getUTCMonth(),days=new Date(Date.UTC(y,mo+1,0)).getUTCDate(),lead=m0.getUTCDay();
  const dayN=k=>dayOfDate(new Date(Date.UTC(y,mo,k)).toISOString().slice(0,10));
- const on=d=>items.filter(x=>x.src==='trip'?(d>=x.a&&d<x.b):x.src==='mission'?Math.floor(x.a)===d:(x.b!=null&&x.src!=='mission'?(d>=x.a&&d<x.b):Math.floor(x.a)===d));
- let cells='';for(let k=0;k<lead;k++)cells+='<div class="cd pad"></div>';
- for(let k=1;k<=days;k++){const d=dayN(k),list=on(d),cls=['cd',d===today?'today':'',d>today?'future':'',d===ovDay?'pick':''].join(' ');
-  cells+=`<button type="button" class="${cls}" data-act="ovDay" data-day="${d}" aria-label="${esc(longDate(d))}${list.length?', '+list.length+' entries':''}"><span class="n">${k}</span>${list.slice(0,3).map(x=>`<i style="--c:${x.c}" title="${esc(x.title)}">${esc(x.title)}</i>`).join('')}${list.length>3?`<em>+${list.length-3} more</em>`:''}</button>`}
+ /* journeys and multi-day events are drawn as one bar across the days they cover; everything else sits on its day */
+ const lastOf=x=>x.src==='trip'?x.b:x.b-1,span=x=>x.src!=='mission'&&x.b!=null&&lastOf(x)>x.a,spans=items.filter(span),singles=items.filter(x=>!span(x));
+ const on=d=>items.filter(x=>span(x)?(d>=x.a&&d<=lastOf(x)):Math.floor(x.a)===d),one=d=>singles.filter(x=>Math.floor(x.a)===d);
+ const weeks=[];let wk=[];for(let k=0;k<lead;k++)wk.push(null);for(let k=1;k<=days;k++){wk.push(k);if(wk.length===7){weeks.push(wk);wk=[]}}if(wk.length){while(wk.length<7)wk.push(null);weeks.push(wk)}
+ const html=weeks.map(w=>{const ds=w.map(k=>k?dayN(k):null),real=ds.filter(d=>d!=null),w0=Math.min(...real),w1=Math.max(...real);
+  const bars=spans.filter(x=>x.a<=w1&&lastOf(x)>=w0).sort((a,b)=>a.a-b.a||b.b-a.b),lanes=[];
+  for(const x of bars){const c0=ds.indexOf(Math.max(w0,Math.ceil(x.a))),c1=ds.indexOf(Math.min(w1,lastOf(x)));let l=0;while(lanes[l]&&lanes[l]>=c0)l++;lanes[l]=c1;x._c=[c0,c1,l]}
+  const n=lanes.length,last=n+2;
+  let h=`<div class="wk" style="grid-template-rows:20px ${n?`repeat(${n},17px) `:''}minmax(30px,1fr)">`;
+  w.forEach((k,c)=>{if(!k){h+=`<div class="cd pad" style="grid-column:${c+1};grid-row:1/${last+1}"></div>`;return}const d=ds[c],cnt=on(d).length,cls=['cd',d===today?'today':'',d>today?'future':'',d===ovDay?'pick':''].join(' ');
+   h+=`<button type="button" class="${cls}" style="grid-column:${c+1};grid-row:1/${last+1}" data-act="ovDay" data-day="${d}" aria-label="${esc(longDate(d))}${cnt?', '+cnt+' entries':''}"><span class="n">${k}</span></button>`;
+   const s1=one(d);if(s1.length)h+=`<div class="cdl" style="grid-column:${c+1};grid-row:${last}">${s1.slice(0,3).map(x=>`<i style="--c:${x.c}" title="${esc(x.title)}">${esc(x.title)}</i>`).join('')}${s1.length>3?`<em>+${s1.length-3} more</em>`:''}</div>`});
+  for(const x of bars){const [c0,c1,l]=x._c,st=x.a>=w0,en=lastOf(x)<=w1;h+=`<button type="button" class="cbar${st?' st':''}${en?' en':''}" style="grid-column:${c0+1}/${c1+2};grid-row:${l+2};--c:${x.c}" data-act="ovOpen" data-id="${esc(x.id)}" title="${esc(x.title+' · '+(x.when||''))}">${st?'':'… '}${esc(x.title)}</button>`}
+  return h+'</div>'}).join('');
  const pick=ovDay!=null,list=pick?on(ovDay):items.filter(x=>itemKey(x)<=today).sort((a,b)=>itemKey(b)-itemKey(a)).slice(0,8);
  const trackName=t=>(TRACKS.find(r=>r.id===t)||{name:''}).name;
  const rows=list.length?list.map(x=>`<button type="button" class="ovev" data-act="ovOpen" data-id="${esc(x.id)}" style="--c:${x.c}"><b>${esc(x.title)}</b><span>${esc(trackName(x.track))} · ${esc(x.when||shortDate(x.a))}</span></button>`).join(''):`<p class="empty">${pick?'Nothing on this day.':'Nothing on the campaign timeline yet.'}</p>`;
  return `<div class="card ovcal" style="margin-top:22px"><div class="ovhead"><h3>${m0.toLocaleDateString('en-US',{timeZone:'UTC',month:'long',year:'numeric'})}</h3><span class="acts"><button class="btn small alt" data-act="ovMon" data-d="-1" aria-label="Previous month">‹</button><button class="btn small alt" data-act="ovMon" data-d="0" ${ovMonth?'':'disabled'}>Today</button><button class="btn small alt" data-act="ovMon" data-d="1" aria-label="Next month">›</button></span></div>
-  <div class="calgrid">${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(w=>`<div class="wd">${w}</div>`).join('')}${cells}</div>
+  <div class="calhead">${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(w=>`<div class="wd">${w}</div>`).join('')}</div><div class="calweeks">${html}</div>
   <h4>${pick?esc(longDate(ovDay)):'Most recent'}</h4><div class="ovlist">${rows}</div></div>`}
 
 /* cargo deck */
