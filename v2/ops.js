@@ -33,7 +33,7 @@ page('missions','Mission Board',()=>{indexSystems();if(MISEDIT){const e=MISEDIT;
 const profileOf=s=>({min:.5,max:2.5,dice:2,goods:[],custom:[],...(s.salvage||{})});
 function rollRange(min,max,dice){const a=Math.max(.1,+min||.1),b=Math.max(a,+max||a);let n=0;for(let i=0;i<dice;i++)n+=((Math.random()*6)|0);return Math.max(.1,Math.round((a+(b-a)*n/(5*dice))*10)/10)}
 const cargoFree=()=>Math.max(0,roundT(DB.set.capacity-usedTons()));
-function appendCargo(entries){for(const x of entries.filter(y=>y.kind!=='custom')){const cat=x.kind==='repair'?'repair':x.kind==='food'?'food':'loot',ex=DB.items.find(y=>y.category===cat&&y.name===x.name);if(ex)ex.tons=roundT(ex.tons+x.tons);else DB.items.push({id:uid(),name:x.name,category:cat,tons:x.tons,description:x.kind==='repair'?'Recovered ship spare parts':x.kind==='food'?'Taken from '+(x.source||'an encounter'):'Salvaged trade goods'})}}
+function appendCargo(entries){for(const x0 of entries.filter(y=>y.kind!=='custom')){const x=x0.kind==='food'?{...x0,name:'Food'}:x0,cat=x.kind==='repair'?'repair':x.kind==='food'?'food':'loot',ex=DB.items.find(y=>y.category===cat&&y.name===x.name);if(ex)ex.tons=roundT(ex.tons+x.tons);else DB.items.push({id:uid(),name:x.name,category:cat,tons:x.tons,description:x.kind==='repair'?'Recovered ship spare parts':x.kind==='food'?'Taken from '+(x.source||'an encounter'):'Salvaged trade goods'})}}
 /* encounters (GM) */
 function weighted(items){const t=items.reduce((a,x)=>a+Math.max(0,x.weight),0);if(t<=0)return null;let r=Math.random()*t;return items.find(x=>(r-=Math.max(0,x.weight))<0)||items[items.length-1]}
 function normal(){const u=Math.max(1e-10,Math.random()),v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}
