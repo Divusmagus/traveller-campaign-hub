@@ -1,7 +1,7 @@
 /* Online play: Supabase storage, GM sign-in, live updates between devices,
    who is online, and the site version. Without a connection (or inside a preview frame)
    the hub runs as a local prototype that saves in this browser only. */
-const APP_VERSION='2.9.11';
+const APP_VERSION='2.9.12';
 const CAMPAIGN_ID='21840000-0000-4000-8000-000000000001';
 const SUPABASE_URL='https://zutsfliszfgdzlbfgttt.supabase.co';
 const SUPABASE_KEY='sb_publishable_1YMhQREfZlITx9ewH2z33w_QDDEu5yY';
@@ -18,7 +18,7 @@ const DOC_KEYS={ship:['calendar','locked','players','fuel','hull','credits','ite
  lore:['lore'],
  front:['front']};
 /* lists stored one row per entry; gm says which entries players must not receive */
-const KINDS={world:{arr:'systems',key:'i',gm:y=>!y.rev},mission:{arr:'missions',key:'id',gm:m=>m.status==='hidden'},intel:{arr:'intel',key:'id',gm:x=>!!x.hidden},contact:{arr:'contacts',key:'id',gm:x=>!!x.hidden}};
+const KINDS={lore:{arr:'lore',key:'id',gm:x=>!x.rev},world:{arr:'systems',key:'i',gm:y=>!y.rev},mission:{arr:'missions',key:'id',gm:m=>m.status==='hidden'},intel:{arr:'intel',key:'id',gm:x=>!!x.hidden},contact:{arr:'contacts',key:'id',gm:x=>!!x.hidden}};
 const PLAYER_DOCS=new Set(['ship','live','notes']);
 
 const NET={mode:'local',client:null,gm:false,email:'',status:'local',err:'',since:0,base:new Map(),logs:[],empty:false,
@@ -38,7 +38,7 @@ function liveRows(){const m=new Map();
  for(const [id,keys] of Object.entries(DOC_KEYS)){const d={};for(const k of keys)if(DB[k]!==undefined)d[k]=DB[k];m.set('doc:'+id,{k:'doc',id,d,gm:id==='gm'})}
  for(const [k,K] of Object.entries(KINDS))for(const x of DB[K.arr]||[])m.set(k+':'+x[K.key],{k,id:String(x[K.key]),d:x,gm:K.gm(x)});
  return m}
-const mayPush=r=>NET.gm||(r.k==='doc'&&PLAYER_DOCS.has(r.id))||(r.k==='world'&&!r.gm);
+const mayPush=r=>!(r.k==='lore'&&NET.noLore)&&(NET.gm||(r.k==='doc'&&PLAYER_DOCS.has(r.id))||(r.k==='world'&&!r.gm)||(r.k==='lore'&&!r.gm&&typeof ownLore==='function'&&ownLore(r.id)));
 function getLocal(k,id){if(k==='doc'){const keys=DOC_KEYS[id];if(!keys)return undefined;const d={};for(const x of keys)if(DB[x]!==undefined)d[x]=DB[x];return d}
  const K=KINDS[k];if(!K)return undefined;return (DB[K.arr]||[]).find(y=>String(y[K.key])===id)}
 function setLocal(k,id,v){if(k==='doc'){const keys=DOC_KEYS[id];if(!keys||!v)return;for(const x of keys)if(x in v)DB[x]=v[x];return}
@@ -86,7 +86,7 @@ async function pushNow(tries=0){
  if(!NET.gm&&NET.empty)return;
  setStatus('saving');let res;
  try{res=await rpc('hub2_push',{p_campaign:CAMPAIGN_ID,p_rows:rows.map(r=>{const o={k:r.k,id:r.id,base:r.base,gm:r.gm};if(r.del)o.del=true;else o.d=r.d;return o}),p_log:logs,p_who:whoAmI(),p_force:false})}
- catch(e){setStatus(e.server?'error':'offline',e);if(!e.server)retryLater();return}
+ catch(e){if(e.server&&/hub2_rows_kind_check/.test(e.message||'')&&!NET.noLore&&rows.some(r=>r.k==='lore')){NET.noLore=true;if(DB.set.loreSeeded&&![...NET.base.keys()].some(k=>k.startsWith('lore:')))DB.set.loreSeeded=false;toast('Lore pages are not saved yet: run v2/supabase/hub2_lore.sql in Supabase once.');return pushNow(tries)}setStatus(e.server?'error':'offline',e);if(!e.server)retryLater();return}
  if(res.gm!==NET.gm)await gmLost(res.gm);
  if(!res.ok){if(tries<4&&await pullNow())return pushNow(tries+1);setStatus('error','Could not save after several tries. Reload the page.');return}
  NET.logs.splice(0,logs.length);NET.seeding=false;NET.empty=false;
@@ -151,7 +151,7 @@ function loadCache(){try{const c=JSON.parse(localStorage.getItem(CACHE_KEY));if(
 
 /* an empty campaign of the right shape, filled in by the server */
 let shellCache=null;
-function freshShell(){if(!shellCache){shellCache=freshDB();shellCache.systems=[];shellCache.missions=[];shellCache.intel=[];shellCache.contacts=[];shellCache.notes=[];shellCache.audit=[];shellCache.unplaced=[];shellCache.lockers=[];shellCache.items=[]}return clone(shellCache)}
+function freshShell(){if(!shellCache){shellCache=freshDB();shellCache.systems=[];shellCache.lore=[];shellCache.missions=[];shellCache.intel=[];shellCache.contacts=[];shellCache.notes=[];shellCache.audit=[];shellCache.unplaced=[];shellCache.lockers=[];shellCache.items=[]}return clone(shellCache)}
 function skeleton(){const role=DB.role,meI=DB.me;DB={...freshShell(),role,me:meI};reg=TRACED.slice();NET.base=new Map();NET.since=0;terrChanged();indexSystems()}
 
 /* ---------- GM sign-in ---------- */
@@ -295,7 +295,7 @@ async function bootOnline(){NET.mode='online';NET.status='connecting';
  NET.client=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true},realtime:{worker:true,heartbeatIntervalMs:20000}});
  const p=loadPrefs();DB={...freshShell(),role:'player',me:+p.me||0};if(p.music)MUSIC.pref={...MUSIC.pref,...p.music};
  let session=null;try{session=(await NET.client.auth.getSession()).data.session}catch(e){}
- if(session){NET.email=session.user&&session.user.email||'';NET.gm=await checkGM()}
+ if(session){NET.email=session.user&&session.user.email||'';NET.uid=session.user&&session.user.id||'';NET.gm=await checkGM()}
  if(NET.gm&&p.role==='gm')DB.role='gm';
  if(!loadCache())skeleton();
  NET.client.auth.onAuthStateChange((ev,s)=>{if(ev==='SIGNED_OUT'&&NET.gm){NET.gm=false;gmLost(false).then(()=>serial(pullNow))}});
@@ -364,7 +364,7 @@ async function syncPlaylist(){if(!gm())return;let pl;try{const r=await fetch(mus
  for(const m of cur)if(!used.has(m)&&!out.some(o=>songKey(o.path)===songKey(m.path)))out.push(m);
  if(JSON.stringify(out)===JSON.stringify(cur))return;const added=out.filter(o=>!cur.some(m=>songKey(m.path)===songKey(o.path))).length;
  DB.music=out;commit(added?`Added ${added} song${added>1?'s':''} from the playlist and put the soundtrack in order`:'Put the soundtrack in playlist order');if(typeof renderMusic==='function')renderMusic()}
-let playlistDone=false;setInterval(()=>{if(playlistDone||!gm())return;if(online()&&!(NET.since>0))return;playlistDone=true;syncPlaylist();mergeFood()},2000);
+let playlistDone=false;setInterval(()=>{if(playlistDone||!gm())return;if(online()&&!(NET.since>0))return;playlistDone=true;syncPlaylist();mergeFood();if(typeof seedLore==='function')seedLore()},2000);
 /* gathered and looted food used to keep its own name (Fish, Fresh meat, Foraged food); it is all just Food now */
 const OLD_FOOD=['Foraged food','Fish','Fresh meat'];
 function mergeFood(){if(!gm()||DB.locked)return;const old=DB.items.filter(x=>x.category==='food'&&OLD_FOOD.includes(x.name));if(!old.length)return;

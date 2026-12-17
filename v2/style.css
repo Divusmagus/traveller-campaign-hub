@@ -293,3 +293,32 @@ details.wrow .wc{color:var(--mute);text-align:right;font-size:15px}
 .sidefoot .lockbtn{order:1;cursor:pointer}.sidefoot .lockbtn.locked{border-color:#e3c25a;color:#f3dd8c}
 @media(max-width:640px){.wk{min-height:48px}.cdl i{font-size:0;height:4px;padding:0;border-left:0;background:var(--c)}.cdl em{display:none}.cbar{font-size:0;height:6px}}
 .copyurl{width:100%;box-sizing:border-box;padding:8px;background:#0b151d;color:#e3eef4;border:1px solid #2b3f4c;font:14px Barlow,sans-serif}
+
+/* lore pages */
+.lorewrap{display:grid;grid-template-columns:260px minmax(0,1fr);gap:18px;align-items:start}
+.lorelist{display:flex;flex-direction:column;gap:8px;position:sticky;top:8px}
+.loreq{width:100%;box-sizing:border-box}
+.lorenav{display:flex;flex-direction:column;gap:3px;max-height:70vh;overflow:auto}
+.loreitem{all:unset;box-sizing:border-box;cursor:pointer;padding:8px 10px;background:#0b151d;border-left:3px solid #1d2d38;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
+.loreitem b{font:600 15px Barlow,sans-serif;color:#dbe6ec;flex:1 1 100%}.loreitem:hover{background:#13242e}.loreitem.on{border-left-color:#35d6ec;background:#14303c}
+.tagh,.tagp{font:600 11px 'Barlow Condensed',sans-serif;letter-spacing:.06em;text-transform:uppercase;padding:1px 6px;border:1px solid #e3c25a;color:#f3dd8c}
+.tagh.part{border-color:#7f6a2a;color:#cdb56a}.tagp{border-color:#3f6f80;color:#8fc7d6}
+.lorepage{background:#0b151d;border:1px solid #1d2d38;padding:18px 22px;min-width:0}
+.lorehead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:8px}.lorehead h2{margin:0}
+.lorehead .warn{color:#f3dd8c}
+.loreimg{max-width:100%;max-height:420px;display:block;margin:6px 0 14px;border:1px solid #1d2d38}
+.loresec{position:relative;margin:0 0 16px;line-height:1.55;font-size:16px;color:#d5e1e8}
+.loresec h4{margin:0 0 6px;font:600 18px 'Barlow Condensed',sans-serif;letter-spacing:.04em;text-transform:uppercase;color:#9fd8e6}
+.loresec h5{margin:10px 0 4px;font:600 15px Barlow,sans-serif;color:#e3eef4}
+.loresec p{margin:0 0 9px}.loresec ul{margin:0 0 9px;padding-left:20px}
+.loresec.hid{border:1px dashed #7f6a2a;background:rgba(227,194,90,.05);padding:10px 12px}
+.loresec.gmnotes{border:1px solid #7f6a2a;background:rgba(227,194,90,.08);padding:10px 12px}
+.hidbar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:-2px 0 6px}.hidbar span{font:600 12px 'Barlow Condensed',sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#e3c25a}
+.hidbtn{position:absolute;right:0;top:0;opacity:0;transition:opacity .15s}.loresec:hover .hidbtn,.hidbtn:focus{opacity:1}
+a.lorelink{color:#5fe0f2;text-decoration:underline;text-underline-offset:2px}a.lorelink.sys{color:#8fe3a8}
+.loreedit .f{display:flex;flex-direction:column;gap:4px;margin-bottom:10px}.loreedit .grow{flex:1}
+.loreedit textarea{width:100%;box-sizing:border-box;font:15px/1.45 Barlow,sans-serif}
+.lesec{border:1px solid #1d2d38;padding:10px 12px;margin:0 0 10px}.lesec.hid{border-style:dashed;border-color:#7f6a2a}
+.loreedit .acts.end{display:flex;gap:8px;align-items:center;margin-top:12px}.loreedit .acts .sp{flex:1}
+.loreedit .gmn textarea{border-color:#7f6a2a}
+@media(max-width:900px){.lorewrap{grid-template-columns:1fr}.lorelist{position:static}.lorenav{max-height:none}.hidbtn{opacity:1;position:static;float:right;margin:0 0 4px 8px}.lorepage{padding:14px}}

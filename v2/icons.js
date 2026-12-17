@@ -3,6 +3,10 @@
    gets from its name (DB.iconRules). An item can also pick its own icon. */
 const IC={
  /* navigation */
+ book:'<path d="M4 5.5C4 4.7 4.7 4 5.5 4H11v16H5.5c-.8 0-1.5-.7-1.5-1.5z"/><path d="M20 5.5c0-.8-.7-1.5-1.5-1.5H13v16h5.5c.8 0 1.5-.7 1.5-1.5z"/><path d="M6.5 8h2.5M15 8h2.5"/>',
+ species:'<ellipse cx="12" cy="10" rx="6" ry="7"/><path d="M8.8 9.5l2 1.2M15.2 9.5l-2 1.2M10 14.5h4"/><path d="M7.5 4.5L5 2M16.5 4.5L19 2M8 18.5l-1 3M16 18.5l1 3"/>',
+ banner:'<path d="M6 21V3"/><path d="M6 4h12l-2.5 4L18 12H6"/>',
+ scroll:'<path d="M7 4h11a2 2 0 0 1 0 4h-1v10a2 2 0 0 1-2 2H6a2 2 0 0 1 0-4h1z"/><path d="M7 8V4.5M10 9h4M10 12.5h4"/>',
  ship:'<path d="M2.5 12l5.5-3.2h6.5L21.5 12l-7 3.2H8z"/><path d="M8 8.8L6.5 5.5h3l3 3.3M8 15.2l-1.5 3.3h3l3-3.3"/><path d="M5 10.6v2.8"/>',
  galaxy:'<circle cx="12" cy="12" r="2.6"/><ellipse cx="12" cy="12" rx="10" ry="4.2" transform="rotate(-28 12 12)"/><circle cx="19.2" cy="7.8" r="1" fill="currentColor"/>',
  ops:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>',
@@ -89,8 +93,8 @@ const IC={
  bunk:'<path d="M3 20V5M21 20V5M3 9.5h18M3 16h18"/><rect x="5" y="6.5" width="4" height="3" rx="1"/><rect x="5" y="13" width="4" height="3" rx="1"/>'};
 /* names shown in the icon picker; navigation-only icons are left out */
 const ICON_NAMES={box:'Box',crate:'Crate',barrel:'Barrel',canister:'Gas canister',fuelcan:'Fuel can',food:'Food tin',ration:'Ration pack',water:'Water',plant:'Plants and crops',bottle:'Bottle',ore:'Ore',ingot:'Metal ingot',gem:'Gem',chip:'Chip',computer:'Computer',disk:'Data disk',robot:'Robot',battery:'Battery',medical:'Medical',pill:'Pills',flask:'Chemicals',hazard:'Hazard',gun:'Gun',ammo:'Ammunition',missile:'Missile',target:'Weapon mount',armor:'Armour',helmet:'Vacc suit',vehicle:'Vehicle',drone:'Drone',textile:'Textiles',relic:'Relic',star:'Valuable',wrench:'Spare parts',gear:'Machinery',unknown:'Unknown',drive:'Drive',power:'Power plant',cryo:'Cryopods',dock:'Docking bay',sensor:'Sensors',bunk:'Quarters',treasury:'Credits',fuel:'Fuel',salvage:'Salvage'};
-const PAGE_ICON={sysview:'sensor',loadout:'corvette',timeline:'hourglass',intel:'intel',contacts:'contact',overview:'overview',cargo:'box',lockers:'lockers',fuel:'fuel',treasury:'treasury',hull:'hull',chart:'chart',systems:'systems',travel:'travel',trade:'trade',missions:'missions',salvage:'salvage',encounters:'encounters',studies:'studies',pay:'pay',notes:'notes',history:'history',permissions:'permissions','gm-settings':'settings'};
-const GROUP_ICON={ship:'ship',galaxy:'galaxy',ops:'ops',crew:'crew',chron:'hourglass',records:'records'};
+const PAGE_ICON={'lore-races':'species','lore-events':'banner','lore-tech':'chip','lore-handouts':'scroll',sysview:'sensor',loadout:'corvette',timeline:'hourglass',intel:'intel',contacts:'contact',overview:'overview',cargo:'box',lockers:'lockers',fuel:'fuel',treasury:'treasury',hull:'hull',chart:'chart',systems:'systems',travel:'travel',trade:'trade',missions:'missions',salvage:'salvage',encounters:'encounters',studies:'studies',pay:'pay',notes:'notes',history:'history',permissions:'permissions','gm-settings':'settings'};
+const GROUP_ICON={ship:'ship',galaxy:'galaxy',ops:'ops',crew:'crew',chron:'book',records:'records'};
 const LINE_ATTR='fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"';
 const customIcon=n=>typeof DB!=='undefined'&&DB&&Array.isArray(DB.icons)?DB.icons.find(x=>x.id===n):null;
 function icon(n,cls=''){const c=customIcon(n);

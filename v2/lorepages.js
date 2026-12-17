@@ -1,0 +1,106 @@
+/* Lore pages: Races, Events, Technology and Handouts.
+   A page is one 'lore' row. Its revealed sections are in x.secs; the GM-only part is x.gm
+   ({notes, secs}), which the server strips before players receive the page. A hidden page
+   (x.rev false) never reaches players at all. Players may add pages of their own with the
+   "Add lore pages" permission; those have no hidden parts. */
+const LORE_CATS=[
+ {id:'races',page:'lore-races',label:'Races',one:'race',blurb:'The peoples of known space.'},
+ {id:'events',page:'lore-events',label:'Events',one:'event',blurb:'Wars, rescues and turning points, told in depth.'},
+ {id:'tech',page:'lore-tech',label:'Technology',one:'technology page',blurb:'Drives, weapons, psionics and the science behind them.'},
+ {id:'handouts',page:'lore-handouts',label:'Handouts',one:'handout',blurb:'Documents, studies and briefings to read in full.'}];
+const loreCat=id=>LORE_CATS.find(c=>c.id===id)||LORE_CATS[3];
+const LORE_UI={sel:{},edit:null,q:{}};
+let linkLore=null;
+
+const lorePages=()=>Array.isArray(DB.lore)?DB.lore:(DB.lore=[]);
+const loreById=id=>lorePages().find(x=>x.id===id);
+const loreByTitle=t=>{t=String(t||'').trim().toLowerCase();return lorePages().find(x=>(x.title||'').trim().toLowerCase()===t)};
+const myUid=()=>NET.uid||'local';
+/* a player may push a lore page that is new or their own */
+function ownLore(id){const x=loreById(id),b=NET.base.get('lore:'+id);const owner=(x&&x.owner)||(b&&b.d&&b.d.owner);return !b||b.del?(!x||x.owner===myUid()):owner===myUid()}
+const loreLink=id=>location.origin+location.pathname+'#lore/'+id;
+const loreSecs=x=>{const a=(x.secs||[]).map(s=>({...s,hid:false})),b=gm()&&x.gm&&Array.isArray(x.gm.secs)?x.gm.secs.map(s=>({...s,hid:true})):[];return a.concat(b).sort((p,q)=>(p.o||0)-(q.o||0))};
+const canEditLore=x=>gm()||(!!x&&x.owner===myUid()&&can('loreAdd'));
+
+/* page text: paragraphs, "- " lists, "## " subheadings, **bold**, *italic*,
+   [[3504]] or [[3504|words]] for a system, [[Page title]] or [[Page title|words]] for a lore page */
+function loreText(t){
+ const inline=s=>{s=esc(s);
+  s=s.replace(/\[\[(\d{4})(?:\|([^\]]+))?\]\]/g,(m,h,w)=>{const i=hexFromCode(h);if(i<0)return w||h;const y=SBH.get(i),seen=y&&(gm()||y.rev),label=w||(seen?y.name:'hex '+h);return `<a class="lorelink sys" href="#chart/${h}">${label}</a>`});
+  s=s.replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g,(m,t,w)=>{const p=loreByTitle(t.replace(/&amp;/g,'&').replace(/&#39;/g,"'").replace(/&quot;/g,'"'));return p&&(gm()||p.rev)?`<a class="lorelink" href="#lore/${esc(p.id)}">${w||t}</a>`:(w||t)});
+  return s.replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>').replace(/\*([^*]+)\*/g,'<i>$1</i>')};
+ return String(t||'').split(/\n{2,}/).map(b=>{b=b.trim();if(!b)return '';const ls=b.split('\n');
+  if(ls.every(l=>/^\s*[-•]\s+/.test(l)))return '<ul>'+ls.map(l=>'<li>'+inline(l.replace(/^\s*[-•]\s+/,''))+'</li>').join('')+'</ul>';
+  if(/^##\s+/.test(b))return '<h5>'+inline(b.replace(/^##\s+/,''))+'</h5>';
+  return '<p>'+ls.map(inline).join('<br>')+'</p>'}).join('')}
+
+function loreListHTML(cat){const q=(LORE_UI.q[cat.id]||'').toLowerCase(),G=gm();
+ const all=lorePages().filter(x=>x.cat===cat.id&&(G||x.rev)),list=all.filter(x=>!q||(x.title||'').toLowerCase().includes(q)||loreSecs(x).some(s=>((s.h||'')+' '+(s.t||'')).toLowerCase().includes(q))).sort((a,b)=>(a.title||'').localeCompare(b.title||''));
+ return `<aside class="lorelist"><input type="search" class="loreq" placeholder="Search ${esc(cat.label.toLowerCase())}" value="${esc(LORE_UI.q[cat.id]||'')}" data-live="loreQ" aria-label="Search ${esc(cat.label)}">
+  ${G||can('loreAdd')?`<button class="btn small" data-act="loreNew">New ${esc(cat.one)}</button>`:''}
+  <div class="lorenav">${list.map(x=>{const hs=G&&x.gm&&x.gm.secs?x.gm.secs.length:0;return `<button type="button" class="loreitem${LORE_UI.sel[cat.id]===x.id?' on':''}" data-act="loreSel" data-id="${esc(x.id)}"><b>${esc(x.title||'Untitled')}</b>${G&&!x.rev?'<span class="tagh">Hidden</span>':hs?`<span class="tagh part">${hs} hidden</span>`:''}${x.owner&&x.owner!=='gm'?'<span class="tagp">Player page</span>':''}</button>`}).join('')||`<p class="empty">${q?'Nothing matches.':'No pages yet.'}</p>`}</div></aside>`}
+
+function loreReadHTML(x){const G=gm(),secs=loreSecs(x);
+ return `<article class="lorepage"><div class="lorehead"><div><h2>${esc(x.title||'Untitled')}</h2>${G?`<p class="sub">${x.rev?'Players can see this page':'<span class="warn">Hidden from players</span>'}${x.owner&&x.owner!=='gm'?' · written by a player':''}</p>`:''}</div>
+  <div class="acts">${G?`<button class="btn small ${x.rev?'alt':''}" data-act="loreRev">${x.rev?'Hide page':'Reveal page'}</button>`:''}${canEditLore(x)?'<button class="btn small alt" data-act="loreEdit">Edit</button>':''}<button class="btn small alt" data-act="loreCopy">Copy link</button></div></div>
+  ${x.img?`<img class="loreimg" src="${esc(x.img)}" alt="" loading="lazy">`:''}
+  ${secs.map(s=>`<section class="loresec${s.hid?' hid':''}">${s.hid?`<div class="hidbar"><span>Hidden from players</span><button class="btn small" data-act="loreSecRev" data-s="${esc(s.id)}">Reveal</button></div>`:G&&x.rev?`<button class="btn small alt hidbtn" data-act="loreSecHide" data-s="${esc(s.id)}" title="Hide this section from players">Hide</button>`:''}${s.h?`<h4>${esc(s.h)}</h4>`:''}${loreText(s.t)}</section>`).join('')||'<p class="empty">This page is empty.</p>'}
+  ${G&&x.gm&&(x.gm.notes||'').trim()?`<section class="loresec gmnotes"><div class="hidbar"><span>GM notes · never shown to players</span></div>${loreText(x.gm.notes)}</section>`:''}</article>`}
+
+function loreEditHTML(d){const G=gm(),cat=loreCat(d.cat);
+ return `<article class="lorepage loreedit"><div class="lorehead"><h2>${d.isNew?'New '+esc(cat.one):'Edit page'}</h2></div>
+  <div class="row"><label class="f grow">Title<input id="leT" value="${esc(d.title)}" maxlength="120"></label><label class="f">Tab<select id="leC">${LORE_CATS.map(c=>`<option value="${c.id}"${c.id===d.cat?' selected':''}>${esc(c.label)}</option>`).join('')}</select></label></div>
+  <label class="f">Picture link (optional)<input id="leI" value="${esc(d.img||'')}" placeholder="https://…" maxlength="500"></label>
+  <p class="muted small">Write in plain text. A blank line starts a new paragraph; start lines with "- " for a list and "## " for a subheading; **bold** and *italic* work. Link a system with [[3504]] or [[3504|its name]], and another lore page with [[Page title]].</p>
+  ${d.secs.map((s,k)=>`<fieldset class="lesec${s.hid?' hid':''}" data-k="${k}"><div class="row"><label class="f grow">Section heading (optional)<input data-f="h" value="${esc(s.h||'')}" maxlength="120"></label>${G?`<label class="f">Players<select data-f="hid"><option value="0"${s.hid?'':' selected'}>Revealed</option><option value="1"${s.hid?' selected':''}>Hidden</option></select></label>`:''}</div>
+   <textarea data-f="t" rows="${Math.min(18,Math.max(4,Math.ceil((s.t||'').length/90)+(s.t||'').split('\n').length))}">${esc(s.t||'')}</textarea>
+   <div class="acts"><button class="btn small alt" data-act="leMove" data-k="${k}" data-d="-1" ${k?'':'disabled'}>Move up</button><button class="btn small alt" data-act="leMove" data-k="${k}" data-d="1" ${k<d.secs.length-1?'':'disabled'}>Move down</button><button class="btn small danger" data-act="leDelSec" data-k="${k}">Remove section</button></div></fieldset>`).join('')}
+  <div class="acts"><button class="btn small alt" data-act="leAddSec">Add section</button>${G?'<button class="btn small alt" data-act="leAddSec" data-hid="1">Add hidden section</button>':''}</div>
+  ${G?`<label class="f gmn">GM notes · never shown to players<textarea id="leN" rows="4">${esc(d.notes||'')}</textarea></label>`:''}
+  <div class="acts end">${d.isNew?'':'<button class="btn danger" data-act="leDel">Delete page</button>'}<span class="sp"></span><button class="btn alt" data-act="leCancel">Cancel</button><button class="btn" data-act="leSave">${d.isNew&&G?'Save (hidden)':'Save'}</button></div></article>`}
+
+function loreDraft(x,cat){return x?{id:x.id,isNew:false,cat:x.cat,title:x.title||'',img:x.img||'',notes:x.gm&&x.gm.notes||'',secs:loreSecs(x).map(s=>({id:s.id,h:s.h||'',t:s.t||'',hid:!!s.hid}))}
+ :{id:'lp'+uid(),isNew:true,cat,title:'',img:'',notes:'',secs:[{id:'s'+uid(),h:'',t:'',hid:false}]}}
+function readLoreDraft(){const d=LORE_UI.edit;if(!d||!$('leT'))return d;d.title=$('leT').value;d.cat=$('leC').value;d.img=$('leI').value.trim();if($('leN'))d.notes=$('leN').value;
+ document.querySelectorAll('.lesec').forEach(f=>{const s=d.secs[+f.dataset.k];if(!s)return;s.h=f.querySelector('[data-f=h]').value;s.t=f.querySelector('[data-f=t]').value;const h=f.querySelector('[data-f=hid]');if(h)s.hid=h.value==='1'});return d}
+
+function lorePageRender(cat){return ()=>{lorePages();const G=gm();
+ let sel=LORE_UI.sel[cat.id],x=sel&&loreById(sel);if(x&&(x.cat!==cat.id||!(G||x.rev)))x=null;
+ const ed=LORE_UI.edit&&LORE_UI.edit.cat===cat.id&&(LORE_UI.edit.isNew||LORE_UI.edit.id===sel)?LORE_UI.edit:null;
+ view(cat.page,head(cat.label,cat.blurb+(G?' Hidden pages and sections never reach players.':''))+`<div class="lorewrap">${loreListHTML(cat)}${ed?loreEditHTML(ed):x?loreReadHTML(x):`<article class="lorepage"><p class="empty">${lorePages().some(y=>y.cat===cat.id&&(G||y.rev))?'Pick a page from the list.':G?'No pages here yet. Use New '+esc(cat.one)+' to write one.':'Nothing here yet.'}</p></article>`}</div>`)}}
+
+function loreActs(cat){const sel=()=>loreById(LORE_UI.sel[cat.id]);return {
+ loreQ(el){LORE_UI.q[cat.id]=el.value;const pos=el.selectionStart;render();const n=document.querySelector('#v-'+cat.page+' .loreq');if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(e){}}},
+ loreSel(el){if(LORE_UI.edit&&!LORE_UI.edit.isNew&&LORE_UI.edit.id!==el.dataset.id)LORE_UI.edit=null;LORE_UI.sel[cat.id]=el.dataset.id;render();const a=document.querySelector('#v-'+cat.page+' .lorepage');if(a&&innerWidth<900)a.scrollIntoView({block:'start'})},
+ loreNew(){if(!(gm()||can('loreAdd')))return;LORE_UI.edit=loreDraft(null,cat.id);render()},
+ loreEdit(){const x=sel();if(!x||!canEditLore(x))return;LORE_UI.edit=loreDraft(x);render()},
+ loreCopy(){const x=sel();if(!x)return;const u=loreLink(x.id);(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>toast('Link to '+(x.title||'this page')+' copied.'),()=>dialog('Link to this page',`<p>Copy this link:</p><input class="copyurl" readonly value="${esc(u)}" onfocus="this.select()">`,[{label:'Close',value:null}]))},
+ loreRev(){if(!gmOK())return;const x=sel();if(!x)return;x.rev=!x.rev;commit((x.rev?'Revealed lore page ':'Hid lore page ')+x.title,true)},
+ loreSecRev(el){if(!gmOK())return;const x=sel();if(!x||!x.gm)return;const k=(x.gm.secs||[]).findIndex(s=>s.id===el.dataset.s);if(k<0)return;const [s]=x.gm.secs.splice(k,1);x.secs=(x.secs||[]).concat(s).sort((a,b)=>(a.o||0)-(b.o||0));commit(`Revealed ${s.h?'"'+s.h+'"':'a section'} of ${x.title}`,!x.rev)},
+ loreSecHide(el){if(!gmOK())return;const x=sel();if(!x)return;const k=(x.secs||[]).findIndex(s=>s.id===el.dataset.s);if(k<0)return;const [s]=x.secs.splice(k,1);x.gm=x.gm||{notes:'',secs:[]};x.gm.secs=(x.gm.secs||[]).concat(s);commit(`Hid ${s.h?'"'+s.h+'"':'a section'} of ${x.title}`,true)},
+ leAddSec(el){const d=readLoreDraft();d.secs.push({id:'s'+uid(),h:'',t:'',hid:!!el.dataset.hid&&gm()});render()},
+ leDelSec(el){const d=readLoreDraft();d.secs.splice(+el.dataset.k,1);render()},
+ leMove(el){const d=readLoreDraft(),k=+el.dataset.k,j=k+(+el.dataset.d);if(j<0||j>=d.secs.length)return;[d.secs[k],d.secs[j]]=[d.secs[j],d.secs[k]];render()},
+ leCancel(){LORE_UI.edit=null;render()},
+ async leDel(){const d=LORE_UI.edit,x=d&&loreById(d.id);if(!x||!canEditLore(x))return;if(!await confirmDlg('Delete page','Delete "'+(x.title||'Untitled')+'" for everyone? This cannot be undone.','Delete',true))return;DB.lore=lorePages().filter(y=>y!==x);LORE_UI.edit=null;LORE_UI.sel[cat.id]=null;commit('Deleted lore page '+x.title,!x.rev)},
+ leSave(){const d=readLoreDraft(),G=gm();if(!d)return;const title=d.title.trim();if(!title)return toast('Give the page a title.');
+  if(lorePages().some(y=>y.id!==d.id&&(y.title||'').trim().toLowerCase()===title.toLowerCase()))return toast('Another page already has that title.');
+  if(d.img&&!/^https?:\/\//i.test(d.img))return toast('The picture link must start with http:// or https://');
+  const secs=d.secs.filter(s=>(s.h||'').trim()||(s.t||'').trim()).map((s,k)=>({id:s.id,h:s.h.trim(),t:s.t.replace(/\s+$/,''),o:(k+1)*10,hid:G&&s.hid}));
+  let x=loreById(d.id);const isNew=!x;
+  if(isNew){if(!(G||can('loreAdd')))return;x={id:d.id,owner:G?'gm':myUid(),rev:!G};DB.lore=lorePages().concat(x)}else if(!canEditLore(x))return;
+  x.cat=d.cat;x.title=title;if(d.img)x.img=d.img;else delete x.img;x.at=DB.calendar.day;
+  x.secs=secs.filter(s=>!s.hid).map(({hid,...s})=>s);
+  if(G){const hs=secs.filter(s=>s.hid).map(({hid,...s})=>s),n=(d.notes||'').trim();if(hs.length||n)x.gm={notes:n,secs:hs};else delete x.gm}
+  LORE_UI.edit=null;LORE_UI.sel[d.cat]=x.id;commit((isNew?'Added lore page ':'Edited lore page ')+title,G&&!x.rev);if(d.cat!==cat.id)go(loreCat(d.cat).page)}}}
+
+for(const c of LORE_CATS)page(c.page,c.label,lorePageRender(c),{acts:loreActs(c)});
+
+/* #lore/<id> opens that page once the campaign has loaded */
+function openLore(id){const x=loreById(id);if(!x||!(gm()||x.rev)){toast('That lore page is not available.');return}const c=loreCat(x.cat);LORE_UI.sel[c.id]=x.id;LORE_UI.edit=null;go(c.page);if(current===c.page)render()}
+setInterval(()=>{if(linkLore==null)return;if(typeof online==='function'&&online()&&!(NET.lastSync>0))return;const id=linkLore;linkLore=null;openLore(id)},300);
+document.addEventListener('click',e=>{const a=e.target.closest('a.lorelink');if(!a)return;const h=a.getAttribute('href')||'';const m=/^#lore\/(.+)$/.exec(h);if(m){e.preventDefault();openLore(decodeURIComponent(m[1]))}});
+
+/* the starting lore from the GM's documents, added once */
+function seedLore(){if(!gm()||DB.locked||NET.noLore||DB.set.loreSeeded||typeof LORE_SEED==='undefined')return;if(lorePages().length){DB.set.loreSeeded=true;persist();return}
+ DB.lore=clone(LORE_SEED);DB.set.loreSeeded=true;commit(`Added ${DB.lore.length} starting lore pages from the campaign documents`,true)}

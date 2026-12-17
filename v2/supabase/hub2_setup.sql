@@ -23,7 +23,7 @@ create index if not exists hub2_rows_rev on public.hub2_rows (campaign, rev);
 -- v2.3: intel handouts and contacts are stored as rows too (safe to run again)
 alter table public.hub2_rows drop constraint if exists hub2_rows_kind_check;
 alter table public.hub2_rows add constraint hub2_rows_kind_check
-  check (kind in ('doc','world','mission','intel','contact'));
+  check (kind in ('doc','world','mission','intel','contact','lore'));
 
 -- Change history.
 create table if not exists public.hub2_audit (
@@ -68,7 +68,7 @@ begin
            'k', kind, 'id', id, 'rev', rev,
            'del', deleted or (gm_only and not g), 'gm', gm_only and g,
            'd', case when deleted or (gm_only and not g) then null
-                     when kind in ('world','contact','intel') and not g then data - 'gm'
+                     when kind in ('world','contact','intel','lore') and not g then data - 'gm'
                      else data end) order by rev), '[]'::jsonb)
     into r
     from hub2_rows where campaign = p_campaign and rev > p_since;
@@ -152,6 +152,24 @@ begin
            set data = cur.data || jsonb_build_object('visits', coalesce(d->'visits', '[]'::jsonb)),
                rev = nr, updated_at = now(), updated_by = left(p_who, 80)
          where campaign = p_campaign and kind = k and id = i;
+      -- lore pages: with the GM's permission, players add pages and edit or delete their own.
+      -- The GM's hidden part ("gm") of a page is kept as it was.
+      elsif k = 'lore' and coalesce((select (data->'perms'->>'loreAdd')::boolean from hub2_rows
+                                        where campaign = p_campaign and kind = 'doc' and id = 'rules'), false)
+            and auth.uid() is not null
+            and (cur.rev is null or (not cur.deleted and not cur.gm_only and cur.data->>'owner' = auth.uid()::text)) then
+        nr := nextval('public.hub2_seq');
+        if coalesce((x->>'del')::boolean, false) then
+          update hub2_rows set data = '{}'::jsonb, deleted = true, rev = nr, updated_at = now(), updated_by = left(p_who, 80)
+            where campaign = p_campaign and kind = k and id = i;
+        else
+          d := (d - 'gm') || jsonb_build_object('owner', auth.uid()::text);
+          if cur.data ? 'gm' then d := d || jsonb_build_object('gm', cur.data->'gm'); end if;
+          insert into hub2_rows as t (campaign, kind, id, data, gm_only, deleted, rev, updated_at, updated_by)
+            values (p_campaign, k, i, d, false, false, nr, now(), left(p_who, 80))
+            on conflict (campaign, kind, id) do update
+              set data = excluded.data, rev = excluded.rev, updated_at = now(), updated_by = excluded.updated_by;
+        end if;
       else
         skipped := skipped || jsonb_build_object('k', k, 'id', i); cur := null; continue;
       end if;

@@ -8,7 +8,7 @@ const RM=matchMedia('(prefers-reduced-motion: reduce)');
 const KEY='traveller-hub-prototype-v1';
 const PLAYER_NAMES=['Jay','Joe','Dan','Matt','Paul'];
 const DIPLO_DEFAULT=[['Human',false,0,'allow'],['Hocek',false,0,'allow'],['Avari',false,0,'allow'],['Dorrak',true,0,'inherit'],['Selyri',true,0,'inherit'],['Veyrin',true,0,'inherit'],['Ilyr',true,0,'inherit'],['Talarin',true,0,'inherit'],['Nimiri',true,0,'inherit'],['Serathi',true,0,'inherit'],['Qesh',true,0,'inherit'],['Othari',true,0,'inherit'],['Velkari',true,0,'inherit'],['Kharak',false,0,'ban']].map(([name,accord,disp,policy])=>({name,accord,disp,policy}));
-const PERMS={cargoEdit:'Add, edit or remove ordinary cargo',upgradesEdit:'Install or remove ship components',arrangeDeck:'Move and turn ship components on the cargo deck',suppliesEdit:'Set fuel tank contents',refuelShip:'Purchase ship fuel',creditAdjust:'Deposit or withdraw ship credits',creditPayout:'Distribute ship credits to crew',sellTrade:'Sell trade goods',scoopFuel:'Scoop fuel',repairShip:'Confirm repairs and use spare parts',applyJourney:'Apply journeys and deduct supplies',advanceTime:'Advance personal studies',studyEdit:'Edit own personal studies',systemsEdit:'Edit the ship systems blueprint',gatherRes:'Sweep, survey and gather resources in a system'};
+const PERMS={cargoEdit:'Add, edit or remove ordinary cargo',upgradesEdit:'Install or remove ship components',arrangeDeck:'Move and turn ship components on the cargo deck',suppliesEdit:'Set fuel tank contents',refuelShip:'Purchase ship fuel',creditAdjust:'Deposit or withdraw ship credits',creditPayout:'Distribute ship credits to crew',sellTrade:'Sell trade goods',scoopFuel:'Scoop fuel',repairShip:'Confirm repairs and use spare parts',applyJourney:'Apply journeys and deduct supplies',advanceTime:'Advance personal studies',studyEdit:'Edit own personal studies',systemsEdit:'Edit the ship systems blueprint',gatherRes:'Sweep, survey and gather resources in a system',loreAdd:'Add lore pages and edit their own'};
 const STATUSES=['hidden','available','active','completed','failed'];
 const STATUS_LABEL={hidden:'Hidden (GM only)',available:'Available',active:'Active',completed:'Completed',failed:'Failed'};
 
@@ -32,8 +32,8 @@ const autoStr=y=>y.cap?'Core':!T(y.i).group?'Frontier':fd[y.i]<=3?'Frontline':'I
 const wStr=y=>y.strategic||T(y.i).strategic||autoStr(y);
 function upgradeAll(db,regArr){const notes=[];if((db.mapV||0)<2){const n=upgradeMap(db,regArr);notes.push(`added Serathi, Othari, Qesh and Velkari space with ${n} worlds`)}if((db.mapV||0)<3)inheritClean(db);for(let i=0;i<N;i++)if(regArr[i]>=db.terr.length)regArr[i]=0;if((db.mapV||0)<4){const n=accordLayout(db,regArr);notes.push(`redrew Accord space as compact cores with shared space and a frontier, ${n} frontier worlds added`)}return notes}
 function inheritClean(db){for(const y of db.systems){const t=db.terr[reg[y.i]]||db.terr[0];if(y.relation===t.relation)y.relation='';if(y.control===t.species)y.control='';if(y.primary===(y.control||t.species))y.primary='';if(y.market===(t.market||'legal'))y.market='';if(['Core','Frontier','Frontline','Interior'].includes(y.strategic))y.strategic=''}db.mapV=3}
-const DEFAULT_PERMS={cargoEdit:true,upgradesEdit:false,arrangeDeck:true,suppliesEdit:false,refuelShip:false,creditAdjust:false,creditPayout:false,sellTrade:false,scoopFuel:false,repairShip:false,applyJourney:false,advanceTime:false,studyEdit:true,systemsEdit:false,gatherRes:true};
-function freshDB(){const w=generateWorlds(),start='2264-06-17';return {v:1,mapV:2,terr:defaultTerr(),role:'player',me:0,
+const DEFAULT_PERMS={cargoEdit:true,upgradesEdit:false,arrangeDeck:true,suppliesEdit:false,refuelShip:false,creditAdjust:false,creditPayout:false,sellTrade:false,scoopFuel:false,repairShip:false,applyJourney:false,advanceTime:false,studyEdit:true,systemsEdit:false,gatherRes:true,loreAdd:false};
+function freshDB(){const w=generateWorlds(),start='2264-06-17';return {v:1,lore:[],mapV:2,terr:defaultTerr(),role:'player',me:0,
  calendar:{start,day:0},locked:false,
  players:PLAYER_NAMES.map((n,i)=>({id:'p'+(i+1),player:n,name:'Traveller '+(i+1),skill:i===0?'Engineering':'',level:0,periods:0,weeks:i===0?6:0,credits:0})),
  set:{encSweep:5,encGather:15,encScoop:10,capacity:50,fuelCap:100,jump:4,hullMax:100,foodRate:.1,minAwake:1,npcCrew:0,jumpFuel:4,jumpBase:2,cryoFuel:1,minFactor:.5,maxFactor:2,travelBonus:10,fuelPrice:500,salary:0,accordLegal:'allow'},
@@ -101,7 +101,7 @@ function copyDlg(title,text,note){return dialog(title,`${note?`<p class="muted">
 function copyText(ta){navigator.clipboard.writeText(ta.value).then(()=>toast('Copied.'),()=>{ta.select();toast('Copy was blocked here. The text is selected, so copy it by hand.')})}
 
 /* pages and routing */
-const GROUPS=[{id:'ship',label:'Ship',pages:['overview','loadout','cargo','lockers','fuel','treasury','hull']},{id:'galaxy',label:'Galaxy',pages:['chart','sysview','systems','travel','trade']},{id:'ops',label:'Operations',pages:['missions','intel','contacts','salvage','encounters']},{id:'crew',label:'Crew',pages:['studies','pay','notes']},{id:'chron',label:'Timeline',pages:['timeline']},{id:'records',label:'Records',pages:['history','permissions','gm-settings']}];
+const GROUPS=[{id:'ship',label:'Ship',pages:['overview','loadout','cargo','lockers','fuel','treasury','hull']},{id:'galaxy',label:'Galaxy',pages:['chart','sysview','systems','travel','trade']},{id:'ops',label:'Operations',pages:['missions','intel','contacts','salvage','encounters']},{id:'crew',label:'Crew',pages:['studies','pay','notes']},{id:'chron',label:'Lore',pages:['timeline','lore-races','lore-events','lore-tech','lore-handouts']},{id:'records',label:'Records',pages:['history','permissions','gm-settings']}];
 const PAGES={},ACTS={};let current='overview';
 function page(id,label,renderFn,opts={}){PAGES[id]={id,label,render:renderFn,gm:!!opts.gm};ACTS[id]=opts.acts||{}}
 const groupOf=id=>GROUPS.find(g=>g.pages.includes(id));
@@ -109,7 +109,8 @@ function go(id){if(location.hash.slice(1)===id)show(id);else location.hash=id}
 /* #chart/3504 opens the star chart on that hex; links use the hex number so they survive renaming */
 let linkHex=null;
 const hexLink=i=>location.origin+location.pathname+'#chart/'+hexCode(i);
-function show(id){const m=/^chart\/(\d{4})$/.exec(id||'');if(m){const h=hexFromCode(m[1]);linkHex=h>=0?h:null;id='chart';history.replaceState(null,'','#chart')}
+function show(id){const ml=/^lore\/([\w-]+)$/.exec(id||'');if(ml&&typeof openLore==='function'){linkLore=ml[1];history.replaceState(null,'','#'+(current||'overview'));id=current||'overview'}
+ const m=/^chart\/(\d{4})$/.exec(id||'');if(m){const h=hexFromCode(m[1]);linkHex=h>=0?h:null;id='chart';history.replaceState(null,'','#chart')}
  if(!PAGES[id]||(PAGES[id].gm&&!gm()))id='overview';current=id;
  document.querySelectorAll('#views>.view').forEach(v=>v.hidden=v.id!=='v-'+id);render();const v=$('v-'+id);if(v&&id!=='chart')v.scrollTop=0}
 addEventListener('hashchange',()=>show(location.hash.slice(1)));
@@ -126,7 +127,7 @@ function render(){renderHeader();renderNav();renderLock();const P=PAGES[current]
 function renderLock(){const b=$('lockBtn');if(!b)return;b.hidden=!gm();b.textContent=DB.locked?'Unlock hub':'Lock hub';b.classList.toggle('locked',!!DB.locked);b.title=DB.locked?'The hub is locked. Click to unlock it.':'Stop editing and journeys for everyone'}
 async function toggleLock(){if(!gm())return;if(!DB.locked&&!await confirmDlg('Lock the hub','Editing and journeys stop for everyone until you unlock it.','Lock hub',true))return;DB.locked=!DB.locked;commit(DB.locked?'Locked the hub':'Unlocked the hub')}
 document.addEventListener('click',e=>{if(e.target.closest('#lockBtn'))toggleLock()});
-function view(id,html){const lock=DB.locked?'<div class="locked-banner">The hub is locked. Editing and journeys are paused until the GM unlocks it from the Overview page.</div>':'';$('v-'+id).innerHTML=lock+'<div class="in">'+html+'</div>'}
+function view(id,html){const lock=DB.locked?'<div class="locked-banner">The hub is locked. Editing and journeys are paused until the GM unlocks it.</div>':'';$('v-'+id).innerHTML=lock+'<div class="in">'+html+'</div>'}
 const head=(title,text,extra='')=>`<div class="vh"><div><h2>${title}</h2>${text?`<p>${text}</p>`:''}</div>${extra}</div>`;
 /* one delegated handler for every page's buttons and fields */
 function dispatch(e,kind){const v=e.target.closest('#views>.view');if(!v)return;const id=v.id.slice(2),el=e.target.closest(kind==='click'?'[data-act]':'[data-on]');if(!el||!v.contains(el))return;
