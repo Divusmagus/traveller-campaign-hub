@@ -341,3 +341,5 @@ a.lorelink{color:#5fe0f2;text-decoration:underline;text-underline-offset:2px}a.l
 .lepic1{display:flex;flex-direction:column;gap:4px;background:#081118;border:1px solid #1d2d38;padding:5px}
 .lepic1 img{width:100%;height:96px;object-fit:cover;background:#050b10}
 .lepic{align-items:flex-end}
+
+.startopts{display:flex;flex-direction:column;gap:6px;margin:8px 0 12px}

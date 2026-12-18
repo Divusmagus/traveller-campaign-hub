@@ -30,6 +30,7 @@ page('gm-settings','GM Settings',()=>{const S=DB.set,n=(id,v,st=1,mn=0,ex='')=>`
  ${sec('calendar','Campaign calendar',`Today is ${longDate(DB.calendar.day)}, day ${DB.calendar.day}`,`<p class="muted small">Advancing the calendar adds weekly military pay. Journeys advance it on their own.</p>
   <div class="row"><label class="f">Start date (day 0)<input type="date" id="calStart" value="${esc(DB.calendar.start)}"></label><button class="btn alt" data-act="setStart">Set start date</button></div>
   <div class="row"><label class="f">Days<input type="number" id="calDays" min="0" step="1" value="0"></label><label class="f">Weeks<input type="number" id="calWeeks" min="0" step="1" value="1"></label><button class="btn" data-act="advance">Advance calendar</button></div>
+  <div class="row"><button class="btn" data-act="startCamp">Start campaign</button><span class="muted small">Clears test play (journeys, campaign events, surveys and so on) and returns to the start date. Your setting, map, lore and rules stay.</span></div>
   <div class="row"><button class="btn ${DB.locked?'':'danger'}" data-act="lock">${DB.locked?'Unlock hub':'Lock hub'}</button><span class="muted small">Locking stops editing and journeys for everyone until you unlock it.</span></div>`)}
  ${sec('players','Players and characters',`${DB.players.length} players`,`${DB.players.map((p,i)=>`<div class="row"><label class="f">Player ${i+1}<input data-pn="${i}" maxlength="40" value="${esc(p.player)}"></label><label class="f grow">Character<input data-cn="${i}" maxlength="80" value="${esc(p.name)}"></label></div>`).join('')}
   <div class="acts"><button class="alt" data-act="addPlayer">Add a player</button>${DB.players.length>1?'<button class="alt danger" data-act="rmPlayer">Remove the last player</button>':''}</div><div class="acts"><button data-act="save">Save settings</button></div>`)}
@@ -96,6 +97,38 @@ page('gm-settings','GM Settings',()=>{const S=DB.set,n=(id,v,st=1,mn=0,ex='')=>`
  async setStart(){if(!gmOK())return;const d=$('calStart').value;if(!/^\d{4}-\d{2}-\d{2}$/.test(d))return toast('Enter a full date.');if(!await confirmDlg('Set start date','Day 0 becomes '+d+'. The current day count is kept.','Set date'))return;DB.calendar.start=d;commit('Set the calendar start date to '+d)},
  advance(){if(!gmOK())return;const d=num('calDays'),w=num('calWeeks'),t=d+w*7;if(!Number.isSafeInteger(t)||d<0||w<0||t<1||t>36500)return toast('Enter whole days and weeks, at least one day in total.');DB.calendar.day+=t;commit(`Advanced the calendar ${t} day${t>1?'s':''} to ${today()}`)},
  lock(){toggleLock()},
+ async startCamp(){if(!gmOK())return;const L=loreData(),camp=(L.camp||[]).length+(DB.gmEvents||[]).length,sv=Object.keys(SURV().hex||{}).length,cnt=(DB.contacts||[]).length;
+  const pl=(n,w,ws)=>n+' '+(n===1?w:(ws||w+'s')),opts=[['trips','Journeys and the ship\'s trail on the star chart',pl((DB.travelLog||[]).length,'journey'),true],
+   ['events','Campaign events on the timeline',pl(camp,'event'),true],
+   ['enc','Encounter log and any open encounter',`${(DB.encLog||[]).length} logged`,true],
+   ['survey','System View sweeps, surveys and gathering, and contacts waiting for you',pl(sv,'system')+' surveyed',true],
+   ['live','Open scooping, salvage and trade sessions, and drawings on the map','',true],
+   ['hist','Change history','',true],
+   ['front','Front updates (territory snapshots)',pl((DB.front||[]).length,'update'),false],
+   ['intel','Intel reports',pl((DB.intel||[]).length,'report'),false],
+   ['contacts','Sensor contacts on the star chart',pl(cnt,'contact'),false],
+   ['missions','Mission progress (missions are kept; their dates and statuses go back to available)',pl((DB.missions||[]).length,'mission'),false]];
+  const here=SBH.get(DB.ship),sys=visSystems().slice().sort((a,b)=>a.name.localeCompare(b.name));
+  const ok=await dialog('Start the campaign',`<p>The calendar goes back to day 0, <b>${esc(longDate(0))}</b>. Your setting is kept: the star chart and its edits, lore pages, the Timeline's history, ship systems, rules and settings. Choose what else to clear:</p>
+   <div class="startopts">${opts.map(([k,l,n,on])=>`<label class="check"><input type="checkbox" id="sc_${k}" ${on?'checked':''}> ${esc(l)}${n?` <span class="muted small">(${n})</span>`:''}</label>`).join('')}</div>
+   <label class="f">The ship starts at<select id="sc_ship">${sys.map(y=>`<option value="${y.i}" ${y.i===DB.ship?'selected':''}>${esc(y.name)}</option>`).join('')}</select></label>
+   <p class="muted small">Fuel, hull, cargo, credits and the crew are not changed, so set them in their pages if testing used them up. Copy a backup first if you might want the test data back.</p>`,[{label:'Cancel',value:null,cls:'alt'},{label:'Start campaign',cls:'danger',value:()=>({pick:Object.fromEntries(opts.map(([k])=>[k,!!($('sc_'+k)&&$('sc_'+k).checked)])),ship:+$('sc_ship').value})}]);
+  if(!ok)return;const on=k=>!!ok.pick[k],F=freshDB(),ship=ok.ship,did=[];
+  DB.calendar.day=0;did.push('calendar back to '+longDate(0));
+  if(SBH.get(ship)&&ship!==DB.ship){DB.ship=ship;did.push('ship at '+SBH.get(ship).name)}
+  if(on('trips')){DB.travelLog=[];DB.travel={...clone(F.travel),crew:DB.travel&&DB.travel.crew||F.travel.crew};if(typeof route!=='undefined')route=null;did.push('journeys')}
+  if(on('events')){L.camp=[];DB.gmEvents=[];did.push('campaign events')}
+  if(on('enc')){DB.encLog=[];DB.combat=null;did.push('encounters')}
+  if(on('survey')){DB.survey={hex:{},pending:[]};did.push('surveys')}
+  if(on('live')){DB.scoop=clone(F.scoop);DB.salvage={...clone(F.salvage),groups:DB.salvage&&DB.salvage.groups||F.salvage.groups};DB.quote=null;DB.drawings={};if(F.repair!==undefined)DB.repair=clone(F.repair);if(F.trade!==undefined)DB.trade=clone(F.trade);did.push('open sessions and drawings')}
+  if(on('front')){DB.front=[];did.push('front updates')}
+  if(on('intel')){DB.intel=[];did.push('intel')}
+  if(on('contacts')){DB.contacts=[];did.push('sensor contacts')}
+  if(on('missions'))for(const m of DB.missions||[]){m.timeline=[];if(m.status!=='hidden')m.status='available';delete m.outcome;}
+  if(on('missions'))did.push('mission progress');
+  if(on('hist'))await clearHistoryNow();
+  if(typeof ovMonth!=='undefined'){ovMonth=0;ovDay=null}
+  indexSystems();commit('Started the campaign: '+did.join(', '));toast('The campaign starts '+longDate(0)+'.')},
  save(){if(!gmOK())return;const v={capacity:num('sCap'),fuelCap:num('sTank'),jump:num('sJump'),hullMax:num('sHull'),fuelPrice:num('sPrice'),foodRate:num('sFood'),minAwake:num('sAwake'),npcCrew:num('sNpc'),jumpFuel:num('sJF'),jumpBase:num('sJB'),cryoFuel:num('sCF'),minFactor:num('sMin'),maxFactor:num('sMax'),travelBonus:num('sBonus'),stopDays:$('sStop').checked,hardBonus:$('sHard').checked};
   const bad=[];if(!(v.capacity>=0))bad.push('cargo capacity');if(!Number.isInteger(v.fuelCap)||v.fuelCap<0)bad.push('fuel tank');if(!Number.isInteger(v.jump)||v.jump<0||v.jump>9)bad.push('Jump rating');if(!Number.isInteger(v.hullMax)||v.hullMax<1)bad.push('maximum hull');if(!Number.isInteger(v.fuelPrice)||v.fuelPrice<0)bad.push('fuel price');if(!(v.foodRate>0))bad.push('food rate');if(!Number.isInteger(v.minAwake)||v.minAwake<1)bad.push('minimum awake');if(!Number.isInteger(v.npcCrew)||v.npcCrew<0)bad.push('NPC crew');if(!(v.jumpFuel>=0)||!(v.cryoFuel>=0)||!(v.jumpBase>=0))bad.push('fuel rates');if(!(v.minFactor>0)||!(v.maxFactor>=v.minFactor))bad.push('trip length factors');if(!Number.isInteger(v.travelBonus)||v.travelBonus<0||v.travelBonus>100)bad.push('parsecs above Jump rating');
   const names=[...document.querySelectorAll('[data-pn],[data-cn],[data-cat]')];if(names.some(el=>!el.value.trim()))bad.push('names (none can be blank)');
