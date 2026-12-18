@@ -361,3 +361,8 @@ a.lorelink{color:#5fe0f2;text-decoration:underline;text-underline-offset:2px}a.l
 .blueprint.arranging .bslot.drag{cursor:grab}.blueprint.arranging .bslot.drag:active{cursor:grabbing}.blueprint.arranging{touch-action:none}
 
 .embhead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:10px}.embhead p{margin:0;flex:1 1 300px}
+
+.crtable td{vertical-align:top;padding:4px}.crtable textarea{width:150px;font:13px/1.35 Barlow,sans-serif}.crtable input{width:120px}
+.crit .crhead{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.crit .crhead .sp{flex:1}.crit p{margin:4px 0}
+.crit .pill.pat{border-color:#e3c25a;color:#f3dd8c}.crit.patched{opacity:.85}
+.crits{margin-top:16px}.crlist{margin:10px 0}

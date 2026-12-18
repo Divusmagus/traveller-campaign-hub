@@ -10,7 +10,7 @@ const PREF_KEY='traveller-hub-v2-me';
 
 /* How the campaign is split into rows on the server. Players may save the first three
    documents; the rest, every world and every mission need the GM. */
-const DOC_KEYS={ship:['calendar','locked','players','fuel','hull','credits','items','lockers','pay','ship','travelLog','loadout'],
+const DOC_KEYS={ship:['calendar','locked','players','fuel','hull','credits','items','lockers','pay','ship','travelLog','loadout','crits'],
  live:['travel','repair','trade','quote','scoop','salvage','survey','drawings','usage'],
  notes:['notes'],
  rules:['mapV','set','perms','cats','species','terr','territory','folders','unplaced','music','icons','iconRules'],

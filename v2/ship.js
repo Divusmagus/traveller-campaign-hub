@@ -263,18 +263,75 @@ page('hull','Hull & Repairs',()=>{const S=DB.set,hp=100*DB.hull/S.hullMax,R=DB.r
  view('hull',head('Hull & Repairs','Hull changes in single points; repairs follow the Core Rulebook spare-parts accounting (p. 149).')+`
  <div class="grid2"><div class="card"><h3>Hull integrity</h3><div class="big">${DB.hull} / ${S.hullMax}</div>${meter(hp,'hull',`--mc:${hullColor(hp)}`)}<p class="muted">${Math.round(hp)}% integrity</p>
  <div class="row"><label class="f">Adjust by<input id="hAmt" type="number" min="1" step="1" value="1" ${gmOK()?'':'disabled'}></label><button class="btn danger" data-act="dmg" ${gmOK()?'':'disabled'}>Damage</button><button class="btn" data-act="heal" ${gmOK()?'':'disabled'}>Repair</button></div>${gm()?'':'<p class="note">Only the GM adjusts hull directly. Repairs below use spare parts.</p>'}</div>
- <div class="card"><h3>Ship repairs</h3><div class="row"><label class="f">Repair type<select id="rType" data-on="rUpd"><option value="hull" ${R.type==='hull'?'selected':''}>Hull damage</option><option value="critical" ${R.type==='critical'?'selected':''}>Critical hit</option></select></label>
- ${R.type==='hull'?`<div class="f"><label for="rH">Hull restored</label><div class="stepper"><button class="btn alt" data-act="hStep" data-d="-10" aria-label="10 less" ${R.h<=10?'disabled':''}>▼</button><input id="rH" type="number" min="10" step="10" value="${R.h}" data-on="rUpd"><button class="btn alt" data-act="hStep" data-d="10" aria-label="10 more">▲</button></div></div>`:`<label class="f">Check Effect<input id="rE" type="number" step="1" value="${R.e}" data-on="rUpd"></label><label class="f">Severity<input id="rS" type="number" min="1" max="6" step="1" value="${R.s}" data-on="rUpd"></label>`}</div>
- ${c.error?`<p class="bad" style="margin-top:10px">${esc(c.error)}</p>`:`<p style="margin-top:10px">${esc(c.desc)}</p><p><b>${fmt(c.tons)} t</b> of spare parts needed · <b>${fmt(spare)} t</b> aboard</p>${c.tons>spare?'<p class="bad">Not enough spare parts.</p>':''}`}
- <button class="btn" data-act="repair" ${!c.error&&c.tons<=spare&&can('repairShip')?'':'disabled'}>Confirm repair and use parts</button>${can('repairShip')?'':'<p class="note">Anyone can prepare a repair; the GM, or a player with permission, confirms it.</p>'}</div></div>`)},{acts:{
+ <div class="card"><h3>Ship repairs</h3><div class="row"><label class="f">Engineer or Mechanic DM<input id="rDM" type="number" step="1" min="-6" max="12" value="${Number.isFinite(+R.dm)?+R.dm:0}" data-on="rUpd" style="width:110px"></label><label class="f">Repair type<select id="rType" data-on="rUpd"><option value="hull" ${R.type==='hull'?'selected':''}>Hull damage</option><option value="critical" ${R.type==='critical'?'selected':''}>Critical hit</option></select></label>
+ ${R.type==='hull'?`<div class="f"><label for="rH">Hull restored</label><div class="stepper"><button class="btn alt" data-act="hStep" data-d="-10" aria-label="10 less" ${R.h<=10?'disabled':''}>▼</button><input id="rH" type="number" min="10" step="10" value="${R.h}" data-on="rUpd"><button class="btn alt" data-act="hStep" data-d="10" aria-label="10 more">▲</button></div></div>`:`<label class="f">Severity<input id="rS" type="number" min="1" max="6" step="1" value="${R.s}" data-on="rUpd"></label>`}</div>
+ ${R.type==='hull'?(c.error?`<p class="bad" style="margin-top:10px">${esc(c.error)}</p>`:`<p style="margin-top:10px">${esc(c.desc)}</p><p><b>${fmt(c.tons)} t</b> of spare parts needed · <b>${fmt(spare)} t</b> aboard</p>${c.tons>spare?'<p class="bad">Not enough spare parts.</p>':''}`)
+  :`<p style="margin-top:10px">The hub rolls 2D + DM against Average (8+). Effect minus Severity sets the spare parts: Effect ${'−'}Severity 1 uses 1 t, each point more saves 0.2 t. For a hit on the list below, use its Full repair button instead.</p><p><b>${fmt(spare)} t</b> of spare parts aboard</p>`}
+ <button class="btn" data-act="repair" ${(R.type==='hull'?!c.error&&c.tons<=spare:true)&&can('repairShip')?'':'disabled'}>Roll the repair</button>${can('repairShip')?'':'<p class="note">Anyone can prepare a repair; the GM, or a player with permission, confirms it.</p>'}</div></div>${critsHTML()}`)},{acts:{
  dmg(){ACTS.hull.adj(-1)},heal(){ACTS.hull.adj(1)},
  adj(sign){if(!gmOK())return;const a=num('hAmt');if(!posInt(a))return toast('Enter a positive whole number.');const before=DB.hull;DB.hull=clamp(DB.hull+sign*a,0,DB.set.hullMax);commit(`Hull ${sign<0?'damaged':'repaired'} from ${before} to ${DB.hull}`)},
  hStep(b){const cur=$('rH')?num('rH'):10,h=Math.max(10,Math.round((cur+Number(b.dataset.d))/10)*10);DB.repair={...(DB.repair||{type:'hull',e:6,s:2}),type:'hull',h};persist();render();const nb=document.querySelector('[data-act="hStep"][data-d="'+b.dataset.d+'"]');if(nb&&!nb.disabled)nb.focus()},
- rUpd(){const t=$('rType').value;DB.repair={type:t,h:$('rH')?num('rH'):(DB.repair||{}).h||10,e:$('rE')?num('rE'):(DB.repair||{}).e??6,s:$('rS')?num('rS'):(DB.repair||{}).s??2};persist();render()},
- async repair(){if(!can('repairShip'))return;const R=DB.repair||{type:'hull',h:10,e:6,s:2},c=repairCost(R.type,R.h,R.e,R.s);if(c.error||c.tons>spareTotal())return;if(!await confirmDlg('Confirm repair',`${c.desc}. Use ${fmt(c.tons)} t of spare parts?`,'Repair'))return;
+ rUpd(){const t=$('rType').value;DB.repair={dm:$('rDM')?Math.round(num('rDM'))||0:(DB.repair||{}).dm||0,type:t,h:$('rH')?num('rH'):(DB.repair||{}).h||10,e:$('rE')?num('rE'):(DB.repair||{}).e??6,s:$('rS')?num('rS'):(DB.repair||{}).s??2};persist();render()},
+ async repair(){if(!can('repairShip'))return;const R0=DB.repair||{type:'hull',h:10,e:6,s:2};if(R0.type!=='hull')return rollCritRepair(null,R0.s);const R=R0,c=repairCost(R.type,R.h,R.e,R.s);if(c.error||c.tons>spareTotal())return;
+  {const dm=+R.dm||0,a=d6(),b=d6(),tot=a+b+dm;if(tot<6){commit(`Hull repair failed: 2D6 ${a+b}${dm?(dm>0?' + ':' − ')+Math.abs(dm):''} = ${tot} against Routine (6+). No parts used.`);return toast(`Repair failed (${tot} against 6+).`)}
+   if(!await confirmDlg('Repair succeeded',`2D6 ${a+b}${dm?(dm>0?' + ':' − ')+Math.abs(dm):''} = ${tot} against Routine (6+), Effect ${tot-6>=0?'+':''}${tot-6}. ${c.desc}. Use ${fmt(c.tons)} t of spare parts?`,'Use parts'))return}
+  
   let left=c.tons;for(const x of DB.items.filter(x=>x.category==='repair')){const n=Math.min(left,x.tons);x.tons=roundT(x.tons-n);left=roundT(left-n)}DB.items=DB.items.filter(x=>x.category!=='repair'||x.tons>=.01);
   if(R.type==='hull')DB.hull=Math.min(DB.set.hullMax,DB.hull+R.h);commit(`${c.desc}; used ${fmt(c.tons)} t of spare parts`)}}});
 
 comboPage('stores','Quartermaster','The crew\'s money and personal gear: the shared treasury, and each locker.',[
  {id:'treasury',title:'Treasury',sub:()=>money(DB.credits)},
  {id:'lockers',title:'Lockers',sub:()=>{const n=(DB.lockers||[]).length;return n+' item'+(n===1?'':'s')}}]);
+
+/* ---- critical hits ----
+   The Core Rulebook's Critical Hit Effects table (spacecraft). The GM can change any effect or add
+   locations in GM Settings; DB.set.crits holds the edited table, otherwise the book's is used. */
+const CRIT_RAW=[
+ {id:'sensors',name:'Sensors',roll:'2',eff:['All checks to use sensors suffer DM-2','Sensors inoperative beyond Medium range','Sensors inoperative beyond Short range','Sensors inoperative beyond Close range','Sensors inoperative beyond Adjacent range','Sensors disabled']},
+ {id:'power',name:'Power Plant',roll:'3',eff:['Thrust -1, Power -10%','Thrust -1, Power -10%','Thrust -1, Power -50%','Thrust 0, Power 0','Thrust 0, Power 0, Hull Severity +1','Thrust 0, Power 0, Hull Severity +1D']},
+ {id:'fuel',name:'Fuel',roll:'4',eff:['Leak: lose 1D tons of fuel per hour','Leak: lose 1D tons of fuel per round','Leak: lose 1D×10% of fuel','Fuel tank destroyed','Fuel tank destroyed, Hull Severity +1','Fuel tank destroyed, Hull Severity +1D']},
+ {id:'weapon',name:'Weapon',roll:'5',eff:['Random weapon suffers Bane when used','Random weapon disabled','Random weapon destroyed','Random weapon explodes, Hull Severity +1','Random weapon explodes, Hull Severity +1','Random weapon explodes, Hull Severity +1']},
+ {id:'armour',name:'Armour',roll:'6',eff:['Armour -1','Armour -D3','Armour -1D','Armour -1D','Armour -2D, Hull Severity +1','Armour -2D, Hull Severity +1']},
+ {id:'hull',name:'Hull',roll:'7',eff:['Spacecraft suffers 1D damage','Spacecraft suffers 2D damage','Spacecraft suffers 3D damage','Spacecraft suffers 4D damage','Spacecraft suffers 5D damage','Spacecraft suffers 6D damage']},
+ {id:'mdrive',name:'M-Drive',roll:'8',eff:['All checks to control spacecraft suffer DM-1','All checks to control spacecraft suffer DM-2, Thrust -1','All checks to control spacecraft suffer DM-3, Thrust -1','All checks to control spacecraft suffer DM-4, Thrust -1','Thrust reduced to 0','Thrust reduced to 0, Hull Severity +1']},
+ {id:'cargo',name:'Cargo',roll:'9',eff:['10% of cargo destroyed','1D×10% of cargo destroyed','2D×10% of cargo destroyed','All cargo destroyed','All cargo destroyed, Hull Severity +1','All cargo destroyed, Hull Severity +1']},
+ {id:'jdrive',name:'J-Drive',roll:'10',eff:['All checks to use jump drive suffer DM-2','Jump drive disabled','Jump drive destroyed','Jump drive destroyed, Hull Severity +1','Jump drive destroyed, Hull Severity +1','Jump drive destroyed, Hull Severity +1']},
+ {id:'crew',name:'Crew',roll:'11',eff:['Random occupant takes 1D damage','Life support fails within 1D hours','1D occupants take 2D damage','Life support fails within 1D rounds','All occupants take 3D damage','Life support fails']},
+ {id:'computer',name:'Computer',roll:'12',eff:['All checks to use the computer suffer DM-2','Computer rating -1','Computer rating -1','Computer rating -1','Computer disabled','Computer destroyed']}];
+const critTable=()=>Array.isArray(DB.set.crits)&&DB.set.crits.length?DB.set.crits:CRIT_RAW;
+const critLoc=id=>critTable().find(c=>c.id===id)||{id,name:id,eff:[]};
+const critEffect=(id,sev)=>(critLoc(id).eff||[])[sev-1]||'See the referee';
+const CRITS=()=>Array.isArray(DB.crits)?DB.crits:(DB.crits=[]);
+const critSev=id=>{const c=CRITS().find(x=>x.loc===id&&!x.patched);return c?c.sev:0};
+function setCritSev(id,v){const list=CRITS(),c=list.find(x=>x.loc===id);if(!v){DB.crits=list.filter(x=>x.loc!==id);return}if(c){c.sev=v;c.patched=false}else list.push({id:uid(),loc:id,sev:v,day:DB.calendar.day})}
+const d6=()=>1+((Math.random()*6)|0);
+function critsHTML(){const E=gmOK(),list=CRITS(),T=critTable(),R=DB.repair||{},dm=Number.isFinite(+R.dm)?+R.dm:0,canR=can('repairShip')||gm();
+ return `<div class="card crits"><h3>Critical hits</h3>
+  ${E?`<div class="row" style="align-items:flex-end"><label class="f grow">Location<select id="crL">${T.map(c=>`<option value="${esc(c.id)}">${c.roll?esc(c.roll)+': ':''}${esc(c.name)}</option>`).join('')}</select></label>
+   <label class="f">Severity<select id="crS">${[1,2,3,4,5,6].map(v=>`<option>${v}</option>`).join('')}</select></label>
+   <button class="btn alt" data-act="crRoll" title="Roll 2D on the location table">Roll location</button><button class="btn danger" data-act="crAdd">Add critical hit</button></div>`:''}
+  ${list.length?`<div class="list crlist">${list.map(c=>{const L=critLoc(c.loc);return `<div class="item crit${c.patched?' patched':''}" style="--lc:${c.patched?'#e3c25a':'#ff4a55'}">
+   <div class="crhead"><b>${esc(L.name)}</b><span class="pill">Severity ${c.sev}</span>${c.patched?'<span class="pill pat">Patched for now</span>':''}
+    ${E?`<span class="sp"></span><button class="btn small alt" data-act="crSev" data-id="${c.id}" data-d="-1" aria-label="Lower severity" ${c.sev<=1?'disabled':''}>−</button><button class="btn small alt" data-act="crSev" data-id="${c.id}" data-d="1" aria-label="Raise severity" ${c.sev>=6?'disabled':''}>+</button>`:''}</div>
+   <p>${esc(critEffect(c.loc,c.sev))}${c.sev>1?` <span class="muted small">(effects of lower Severities also apply)</span>`:''}</p>
+   ${c.last?`<p class="muted small">${esc(c.last)}</p>`:''}
+   <div class="acts">${c.patched?'':`<button class="btn small" data-act="crQuick" data-id="${c.id}" ${canR?'':'disabled'} title="Average (8+) Engineer check, DM −Severity">Quick repair (roll)</button>`}<button class="btn small" data-act="crFull" data-id="${c.id}" ${canR?'':'disabled'} title="Engineer or Mechanic check; uses spare parts">Full repair (roll)</button>${E?`<button class="btn small alt" data-act="crDel" data-id="${c.id}">Clear</button>`:''}</div></div>`}).join('')}</div>`:'<p class="empty">No critical hits.</p>'}
+  <p class="muted small">Quick repair: Average (8+) Engineer check with DM −Severity, 1 round; it patches the system for now. Full repair: Engineer or Mechanic check, 1D hours, using spare parts (1 ton less 0.2 t per point of Effect over Severity). Rolls use the DM in Ship repairs. The effects table can be changed in GM Settings.</p></div>`}
+
+/* rolled repairs for critical hits */
+async function rollCritRepair(c,sevIn){const R=DB.repair||{},dm=+R.dm||0,sev=c?c.sev:Math.max(1,Math.min(6,+sevIn||1)),a=d6(),b=d6(),tot=a+b+dm,eff=tot-8,adj=eff-sev,name=c?critLoc(c.loc).name:'Critical hit',rs=`2D6 ${a+b}${dm?(dm>0?' + ':' − ')+Math.abs(dm):''} = ${tot}, Effect ${eff>=0?'+':''}${eff}`;
+ if(adj<1){if(c)c.last=`Last full repair failed (${rs}, Severity ${sev}).`;commit(`${name} repair failed: ${rs} against Severity ${sev}. No parts used.`);return toast('Repair failed.')}
+ const tons=roundT((6-Math.min(6,adj))*.2),spare=spareTotal();if(tons>spare){if(c)c.last=`Repair would succeed but needs ${fmt(tons)} t of spare parts; ${fmt(spare)} t aboard.`;commit(`${name} repair needs ${fmt(tons)} t of spare parts, only ${fmt(spare)} t aboard (${rs})`);return toast('Not enough spare parts.')}
+ if(!await confirmDlg('Repair succeeded',`${rs} against Severity ${sev}: Effect − Severity = ${adj}. Takes 1D hours and ${fmt(tons)} t of spare parts. Use them?`,'Use parts'))return;
+ let left=tons;for(const x of DB.items.filter(x=>x.category==='repair')){const n=Math.min(left,x.tons);x.tons=roundT(x.tons-n);left=roundT(left-n)}DB.items=DB.items.filter(x=>x.category!=='repair'||x.tons>=.01);
+ if(c)DB.crits=CRITS().filter(x=>x!==c);commit(`${name} critical hit (Severity ${sev}) repaired: ${rs}; used ${fmt(tons)} t of spare parts`)}
+Object.assign(ACTS.hull,{
+ crRoll(){if(!gmOK())return;const r=d6()+d6(),T=critTable(),hit=T.find(c=>String(c.roll).split(/[-–,]/).map(Number).some((n,_,a)=>a.length===2?r>=a[0]&&r<=a[1]:n===r));if(!hit)return toast(`Rolled ${r}: no location has that number.`);$('crL').value=hit.id;toast(`Rolled ${r}: ${hit.name}.`)},
+ crAdd(){if(!gmOK())return;const loc=$('crL').value,sev=+$('crS').value,L=critLoc(loc),list=CRITS(),ex=list.find(x=>x.loc===loc);
+  if(ex){const was=ex.sev;ex.sev=Math.min(6,Math.max(ex.sev,sev));ex.patched=false;commit(`${L.name} critical hit now Severity ${ex.sev} (was ${was}): ${critEffect(loc,ex.sev)}`)}
+  else{list.push({id:uid(),loc,sev,day:DB.calendar.day});commit(`Critical hit: ${L.name}, Severity ${sev}: ${critEffect(loc,sev)}`)}},
+ crSev(b){if(!gmOK())return;const c=CRITS().find(x=>x.id===b.dataset.id);if(!c)return;c.sev=Math.max(1,Math.min(6,c.sev+(+b.dataset.d)));commit(`${critLoc(c.loc).name} critical hit set to Severity ${c.sev}`)},
+ crDel(b){if(!gmOK())return;const c=CRITS().find(x=>x.id===b.dataset.id);if(!c)return;DB.crits=CRITS().filter(x=>x!==c);commit(`Cleared the ${critLoc(c.loc).name} critical hit`)},
+ crQuick(b){if(!(can('repairShip')||gm()))return;const c=CRITS().find(x=>x.id===b.dataset.id);if(!c)return;const dm=+(DB.repair||{}).dm||0,a=d6(),bb=d6(),tot=a+bb+dm-c.sev,ok=tot>=8,rs=`2D6 ${a+bb}${dm?(dm>0?' + ':' − ')+Math.abs(dm):''} − ${c.sev} = ${tot}`;
+  if(ok)c.patched=true;c.last=`Quick repair ${ok?'worked':'failed'}: ${rs} against 8+.`;commit(`${critLoc(c.loc).name} quick repair ${ok?'patched it':'failed'}: ${rs} against Average (8+)`)},
+ crFull(b){if(!(can('repairShip')||gm()))return;const c=CRITS().find(x=>x.id===b.dataset.id);if(c)rollCritRepair(c)}});
