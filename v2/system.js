@@ -133,7 +133,12 @@ page('sysview','System View',()=>{indexSystems();const i=DB.ship,y=SBH.get(i),G=
    if(t>0){const name=k==='food'?'Food':svProduct,r=addCargo(name,k==='food'?'food':'loot',t,k==='food'?'Gathered on '+b.name:'Mined on '+b.name);good=r.put>0;text=`${fmt(r.put)} t of ${name.toLowerCase()} into cargo${r.lost?` (${fmt(r.lost)} t left behind, the hold is full)`:''}.`;
     if(k==='ore'&&b.ore===3&&eff>=4&&Math.random()<.35){const rare=b.type==='belt'&&Math.random()<.5?'Crystals and Gems':'Uncommon Ore',r2=addCargo(rare,'loot',1,'Mined on '+b.name);if(r2.put)text+=` A rich seam: ${fmt(r2.put)} t of ${rare.toLowerCase()}.`}}
    else text=eff<=-6?'Nothing gathered, and someone was hurt (the GM decides how).':'Nothing worth taking.';text+=passDays(days)}
-  if(eff<=-6&&G.who!=null&&gm()&&pSt(G.p)){const d=d6();if(await confirmDlg('Someone was hurt',`The roll failed by 6 or more. Apply 1D (${d}) damage to ${G.p.name}? Choose Cancel to decide another way.`,'Apply damage',true))text+=' '+applyDamage(G.who,d,'gathering mishap')+'.'}
+  if(eff<=-6&&k!=='water'){const r=mishapAdvice(eff),who=G.p?G.p.name:'the roller';text+=` Suggested: ${r.n}D damage to ${who}.`;
+   if(gm()&&DB.players.length){const roll=Array.from({length:r.n},()=>d6()).reduce((a,b)=>a+b,0);
+    const pick=await dialog('Someone was hurt',`<p>Effect ${eff}: the landing party had an accident. ${esc(r.why)}</p><p>Suggested: <b>${r.n}D</b> damage to ${esc(who)} (rolled ${roll}). Change it, or apply none.</p>
+     <div class="row"><label class="f">Who<select id="mhP">${DB.players.map((p,i)=>`<option value="${i}" ${i===G.who?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label><label class="f">Damage<input id="mhD" type="number" min="1" step="1" value="${roll}"></label></div>`,
+     [{label:'No injury',cls:'alt',value:null},{label:'Apply damage',cls:'danger',value:()=>({i:+$('mhP').value,d:Math.round(+$('mhD').value)})}]);
+    if(pick&&pick.d>0)text+=' '+applyDamage(pick.i,pick.d,'gathering mishap')+'.';else text+=' The GM ruled no injury.'}}
   text+=` (${G.desc})`;const e=encCheck('ground',`${k==='food'?'Hunting and foraging':k==='ore'?'Mining':'Collecting water'} on ${b.name}`,encPct('encGather'));
   st.events.push({day:DB.calendar.day,what:`${k==='food'?'Hunting and foraging':k==='ore'?'Mining':'Water'} on ${b.name}`,roll,dm,text,good,enc:e?'ground':''});st.events=st.events.slice(-60);commit(`${b.name}: ${text}`)},
  svEdit(el){if(!gm())return;const st=svState(DB.ship,true),b=st.bodies.find(x=>x.id===svSel);if(!b)return;const f=el.dataset.f;if(f==='found'||f==='scanned')b[f]=el.checked;else if(['food','ore','water'].includes(f))b[f]=+el.value;else if(f==='name'){const v=el.value.trim();if(v){b.name=v.slice(0,60);b.custom=true}}else b.notes=el.value.slice(0,1000);if(f==='notes')persist();else commit('Edited '+b.name)},
@@ -146,3 +151,6 @@ page('sysview','System View',()=>{indexSystems();const i=DB.ship,y=SBH.get(i),G=
  async svReset(){if(!gm()||!await confirmDlg('Re-roll the bodies','Throw away this system\'s bodies, surveys and log, and roll new ones?','Re-roll',true))return;delete SURV().hex[String(DB.ship)];svSel=null;commit('Re-rolled the bodies of '+placeName(DB.ship))},
  svRunPend(b){const e=(SURV().pending||[]).find(x=>x.id===b.dataset.id);if(e&&gm())offerEncounter(e)},
  svDropPend(b){if(!gm())return;SURV().pending=SURV().pending.filter(x=>x.id!==b.dataset.id);commit('Dismissed a waiting contact')}}});
+
+/* a gathering trip that fails by 6 or more hurts someone. The GM decides; the hub suggests damage by how badly it went. */
+function mishapAdvice(eff){return eff<=-10?{n:3,why:'A disaster: a fall, a cave-in or an animal attack.'}:eff<=-8?{n:2,why:'A serious accident.'}:{n:1,why:'A minor injury: a cut, a sprain, a bad fall.'}}
