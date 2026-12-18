@@ -274,3 +274,7 @@ page('hull','Hull & Repairs',()=>{const S=DB.set,hp=100*DB.hull/S.hullMax,R=DB.r
  async repair(){if(!can('repairShip'))return;const R=DB.repair||{type:'hull',h:10,e:6,s:2},c=repairCost(R.type,R.h,R.e,R.s);if(c.error||c.tons>spareTotal())return;if(!await confirmDlg('Confirm repair',`${c.desc}. Use ${fmt(c.tons)} t of spare parts?`,'Repair'))return;
   let left=c.tons;for(const x of DB.items.filter(x=>x.category==='repair')){const n=Math.min(left,x.tons);x.tons=roundT(x.tons-n);left=roundT(left-n)}DB.items=DB.items.filter(x=>x.category!=='repair'||x.tons>=.01);
   if(R.type==='hull')DB.hull=Math.min(DB.set.hullMax,DB.hull+R.h);commit(`${c.desc}; used ${fmt(c.tons)} t of spare parts`)}}});
+
+comboPage('stores','Quartermaster','The crew\'s money and personal gear: the shared treasury, and each locker.',[
+ {id:'treasury',title:'Treasury',sub:()=>money(DB.credits)},
+ {id:'lockers',title:'Lockers',sub:()=>{const n=(DB.lockers||[]).length;return n+' item'+(n===1?'':'s')}}]);

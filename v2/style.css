@@ -359,3 +359,5 @@ a.lorelink{color:#5fe0f2;text-decoration:underline;text-underline-offset:2px}a.l
 @media(max-width:640px){.pwtop{grid-template-columns:1fr 1fr}.pwbar{grid-column:1/-1}}
 
 .blueprint.arranging .bslot.drag{cursor:grab}.blueprint.arranging .bslot.drag:active{cursor:grabbing}.blueprint.arranging{touch-action:none}
+
+.embhead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:10px}.embhead p{margin:0;flex:1 1 300px}

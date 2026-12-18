@@ -101,15 +101,25 @@ function copyDlg(title,text,note){return dialog(title,`${note?`<p class="muted">
 function copyText(ta){navigator.clipboard.writeText(ta.value).then(()=>toast('Copied.'),()=>{ta.select();toast('Copy was blocked here. The text is selected, so copy it by hand.')})}
 
 /* pages and routing */
-const GROUPS=[{id:'ship',label:'Ship',pages:['overview','loadout','cargo','lockers','treasury']},{id:'galaxy',label:'Galaxy',pages:['chart','sysview','systems','travel','trade']},{id:'ops',label:'Operations',pages:['missions','intel','contacts','salvage','encounters']},{id:'crew',label:'Crew',pages:['studies','pay','notes']},{id:'chron',label:'Lore',pages:['timeline','lore-races','lore-events','lore-tech','lore-handouts']},{id:'records',label:'Records',pages:['history','permissions','gm-settings']}];
+const GROUPS=[{id:'ship',label:'Ship',pages:['overview','loadout','cargo','stores']},{id:'galaxy',label:'Galaxy',pages:['chart','sysview','systems','travel','trade']},{id:'ops',label:'Operations',pages:['missions','intelligence','salvage','encounters']},{id:'crew',label:'Crew',pages:['studies','pay','notes']},{id:'chron',label:'Lore',pages:['timeline','lore-races','lore-events','lore-tech','lore-handouts']},{id:'records',label:'Records',pages:['history','permissions','gm-settings']}];
 const PAGES={},ACTS={};let current='overview';
 function page(id,label,renderFn,opts={}){PAGES[id]={id,label,render:renderFn,gm:!!opts.gm};ACTS[id]=opts.acts||{}}
+/* a page drawn into another one: its own header shrinks to its intro line */
+function embedPage(id){let out='';const v=view;EMBED=true;view=(pid,html)=>{if(pid===id)out=html};try{PAGES[id].render()}finally{view=v;EMBED=false}return out}
+/* pages that hold several smaller pages as collapsible sections */
+const COMBO_OF={},COMBO_JUMP={v:null};let COMBO_OPEN={};try{COMBO_OPEN=JSON.parse(localStorage.getItem('hub-combo-open')||'{}')}catch(e){}
+function comboPage(id,label,blurb,parts){parts.forEach(p=>COMBO_OF[p.id]=id);let merged=false;
+ page(id,label,()=>{if(!merged){merged=true;for(const p of parts)for(const [n,f] of Object.entries(ACTS[p.id]||{}))if(!ACTS[id][n])ACTS[id][n]=f}
+  view(id,head(label,blurb)+parts.map(p=>{const k=id+':'+p.id,open=COMBO_OPEN[k]!==false;return `<details class="frame losec combosec" data-combo="${k}" id="cs-${p.id}" ${open?'open':''}><summary class="ptitle">${esc(p.title)} <span class="muted small">${p.sub?p.sub():''}</span><i class="chev"></i></summary><div class="losecbody">${open?embedPage(p.id):''}</div></details>`}).join(''))},{acts:{}})}
+document.addEventListener('toggle',e=>{const d=e.target;if(!(d instanceof HTMLDetailsElement)||!d.dataset.combo)return;const k=d.dataset.combo,was=COMBO_OPEN[k]!==false;COMBO_OPEN[k]=d.open;try{localStorage.setItem('hub-combo-open',JSON.stringify(COMBO_OPEN))}catch(x){}if(d.open&&!was)render()},true);
+setInterval(()=>{if(!COMBO_JUMP.v)return;const el=document.getElementById('cs-'+COMBO_JUMP.v);if(!el||el.closest('.view').hidden)return;COMBO_JUMP.v=null;el.open=true;el.scrollIntoView({block:'start'})},250);
 const groupOf=id=>GROUPS.find(g=>g.pages.includes(id));
 function go(id){if(location.hash.slice(1)===id)show(id);else location.hash=id}
 /* #chart/3504 opens the star chart on that hex; links use the hex number so they survive renaming */
 let linkHex=null;
 const hexLink=i=>location.origin+location.pathname+'#chart/'+hexCode(i);
 function show(id){const ml=/^lore\/([\w-]+)$/.exec(id||'');if(ml&&typeof openLore==='function'){linkLore=ml[1];history.replaceState(null,'','#'+(current||'overview'));id=current||'overview'}
+ if(COMBO_OF[id]){const c=COMBO_OF[id];COMBO_OPEN[c+':'+id]=true;COMBO_JUMP.v=id;id=c;history.replaceState(null,'','#'+id)}
  if((id==='fuel'||id==='hull')&&PAGES.loadout&&typeof LO_OPEN!=='undefined'){LO_OPEN[id]=true;loJump=id;id='loadout';history.replaceState(null,'','#loadout')}
  const m=/^chart\/(\d{4})$/.exec(id||'');if(m){const h=hexFromCode(m[1]);linkHex=h>=0?h:null;id='chart';history.replaceState(null,'','#chart')}
  if(!PAGES[id]||(PAGES[id].gm&&!gm()))id='overview';current=id;
@@ -130,12 +140,12 @@ async function toggleLock(){if(!gm())return;if(!DB.locked&&!await confirmDlg('Lo
 document.addEventListener('click',e=>{if(e.target.closest('#lockBtn'))toggleLock()});
 function view(id,html){const lock=DB.locked?'<div class="locked-banner">The hub is locked. Editing and journeys are paused until the GM unlocks it.</div>':'';$('v-'+id).innerHTML=lock+'<div class="in">'+html+'</div>'}
 let EMBED=false;
-const head=(title,text,extra='')=>EMBED?(text?`<p class="muted small">${text}</p>`:''):`<div class="vh"><div><h2>${title}</h2>${text?`<p>${text}</p>`:''}</div>${extra}</div>`;
+const head=(title,text,extra='')=>EMBED?((text||extra)?`<div class="embhead">${text?`<p class="muted small">${text}</p>`:'<span></span>'}${extra}</div>`:''):`<div class="vh"><div><h2>${title}</h2>${text?`<p>${text}</p>`:''}</div>${extra}</div>`;
 /* one delegated handler for every page's buttons and fields */
 function dispatch(e,kind){const v=e.target.closest('#views>.view');if(!v)return;const id=v.id.slice(2),el=e.target.closest(kind==='click'?'[data-act]':'[data-on]');if(!el||!v.contains(el))return;
- const name=kind==='click'?el.dataset.act:el.dataset.on;const f=ACTS[id]&&ACTS[id][name];if(f){if(kind==='click'&&el.disabled)return;f(el,e)}}
+ const name=kind==='click'?el.dataset.act:el.dataset.on,sec=el.closest('[data-combo]'),pid=sec?sec.dataset.combo.split(':')[1]:id;const f=(ACTS[pid]&&ACTS[pid][name])||(ACTS[id]&&ACTS[id][name]);if(f){if(kind==='click'&&el.disabled)return;f(el,e)}}
 document.addEventListener('click',e=>dispatch(e,'click'));
 document.addEventListener('change',e=>dispatch(e,'change'));
-document.addEventListener('input',e=>{const el=e.target.closest('[data-live]');if(!el)return;const v=e.target.closest('#views>.view');if(!v)return;const f=ACTS[v.id.slice(2)][el.dataset.live];if(f)f(el,e)});
+document.addEventListener('input',e=>{const el=e.target.closest('[data-live]');if(!el)return;const v=e.target.closest('#views>.view');if(!v)return;const sec=el.closest('[data-combo]'),pid=sec?sec.dataset.combo.split(':')[1]:v.id.slice(2);const f=(ACTS[pid]&&ACTS[pid][el.dataset.live])||ACTS[v.id.slice(2)][el.dataset.live];if(f)f(el,e)});
 const num=(el,def=0)=>{const v=Number(typeof el==='string'?$(el).value:el.value);return Number.isFinite(v)?v:def};
 const posInt=v=>Number.isSafeInteger(v)&&v>0;

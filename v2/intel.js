@@ -23,7 +23,7 @@ page('intel','Intel',()=>{const list=(DB.intel||[]).filter(x=>gm()||!x.hidden).f
   ${img?`<button class="iimg" data-act="zoomImg" data-id="${esc(x.id)}"><img src="${esc(img)}" alt="${esc(x.title)}" loading="lazy"></button>`:''}${x.body?`<p class="ibody">${esc(x.body).replace(/\n/g,'<br>')}</p>`:''}
   ${m||w?`<p class="ilinks">${m?`<span class="pill">${icon('missions')} ${esc(m.title)}</span>`:''}${w?`<button class="pill linkpill" data-act="world" data-i="${w.i}">${icon('chart')} ${esc(w.name)}</button>`:''}</p>`:''}
   <div class="acts gm"><button class="alt" data-act="edit" data-id="${esc(x.id)}">${icon('edit')} Edit</button>${x.hidden?`<button data-act="publish" data-id="${esc(x.id)}">Show to players</button>`:''}<button class="danger" data-act="del" data-id="${esc(x.id)}">${icon('trash')} Delete</button></div></article>`}).join('')||'<p class="empty">No intel yet.</p>'}</div>`);
- setTimeout(()=>{if(current==='intel')markSeen(list.filter(x=>!x.hidden).map(x=>x.id))},1500)},
+ setTimeout(()=>{if(current==='intel'||(current==='intelligence'&&COMBO_OPEN['intelligence:intel']!==false))markSeen(list.filter(x=>!x.hidden).map(x=>x.id))},1500)},
  {acts:{q(el){intelQ=el.value;const pos=el.selectionStart;render();const n=$('inQ');n.focus();try{n.setSelectionRange(pos,pos)}catch(e){}},
   add(){intelDlg(null)},edit(b){intelDlg(b.dataset.id)},
   publish(b){const x=DB.intel.find(z=>z.id===b.dataset.id);if(!x||!gmOK())return;x.hidden=false;commit('Shared intel with the players: '+x.title)},
@@ -100,5 +100,9 @@ async function arrivalEncounter(dest,day){if(!gm()||dest==null)return;const ch=e
 /* buttons on the chart */
 document.addEventListener('click',e=>{if(e.target.closest('#frontBtn')){if(frontLive)frontExit();else frontReplay()}if(e.target.closest('#tFront'))recordFront();if(e.target.closest('#paintBtn,#editBtn')&&frontLive)frontExit()},true);
 const _renderNav=renderNav;
-renderNav=function(){_renderNav();const n=unseenIntel().length;const tag=n?`<b class="nbadge">${n}</b>`:'';const gb=document.querySelector('#groups [data-go]:nth-child(3)'),sb=document.querySelector('#subs [data-go="intel"]');if(gb&&n&&!gb.querySelector('.nbadge'))gb.insertAdjacentHTML('beforeend',tag);if(sb&&n&&!sb.querySelector('.nbadge'))sb.insertAdjacentHTML('beforeend',tag);
+renderNav=function(){_renderNav();const n=unseenIntel().length;const tag=n?`<b class="nbadge">${n}</b>`:'';const gb=document.querySelector('#groups [data-go]:nth-child(3)'),sb=document.querySelector('#subs [data-go="intelligence"]');if(gb&&n&&!gb.querySelector('.nbadge'))gb.insertAdjacentHTML('beforeend',tag);if(sb&&n&&!sb.querySelector('.nbadge'))sb.insertAdjacentHTML('beforeend',tag);
  const fb=$('frontBtn');if(fb)fb.hidden=!(DB.front||[]).length;const tf=$('tFront');if(tf)tf.disabled=!!frontLive};
+
+comboPage('intelligence','Intelligence','Intel reports and the people and groups the crew has met.',[
+ {id:'intel',title:'Intel reports',sub:()=>{const l=(DB.intel||[]).filter(x=>gm()||!x.hidden),n=unseenIntel().length;return l.length+' report'+(l.length===1?'':'s')+(n?` · ${n} new`:'')}},
+ {id:'contacts',title:'Contacts',sub:()=>{const l=(DB.contacts||[]).filter(c=>gm()||!c.hidden);return l.length+' contact'+(l.length===1?'':'s')}}]);

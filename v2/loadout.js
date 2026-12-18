@@ -73,9 +73,9 @@ page('loadout','Ship Systems',()=>{const L=LO(),E=loEdit(),st=loStats(L),S=DB.se
   <div class="card stat"><small>Sensors</small><strong>${st.sens.length?st.sens.map(v=>v===''||v==null?'—':(+v>=0?'DM+':'DM')+v).join(', '):'None'}</strong><span>${st.comp.length?esc(st.comp.join(', ')):'No computer'}</span></div>
   <div class="card stat"><small>Systems</small><strong>${fmt(st.tons)} t</strong><span>${st.cost?`About MCr${fmt(Math.round(st.cost*10)/10)}`:'Cost not set'}</span></div></div></div>
  ${loSectionsHTML(L,st)}
- <div class="frame"><div class="ptitle">Ship details<i class="chev"></i></div><div class="row">${inp('name','Ship name',L.name,'maxlength="60"')}${inp('cls','Class',L.cls,'maxlength="60"')}${inp('tons','Hull size (t)',L.tons||'','type="number" min="0" style="width:110px"')}${inp('tl','TL',L.tl,'type="number" min="0" max="30" style="width:70px"')}${inp('crew','Crew',L.crew||'','type="number" min="0" style="width:80px"')}</div>
+ <details class="frame losec" data-sec="details" id="lo-details" ${LO_OPEN.details?'open':''}><summary class="ptitle">Ship details <span class="muted small">${esc([L.name,L.cls].filter(Boolean).join(' · '))}</span><i class="chev"></i></summary><div class="losecbody"><div class="row">${inp('name','Ship name',L.name,'maxlength="60"')}${inp('cls','Class',L.cls,'maxlength="60"')}${inp('tons','Hull size (t)',L.tons||'','type="number" min="0" style="width:110px"')}${inp('tl','TL',L.tl,'type="number" min="0" max="30" style="width:70px"')}${inp('crew','Crew',L.crew||'','type="number" min="0" style="width:80px"')}</div>
   <p class="small muted">Cargo ${fmt(S.capacity)} t · fuel tanks ${fmt(S.fuelCap)} t (set in GM Settings).</p>
-  <label class="f">Notes<textarea data-on="loHull" data-f="notes" maxlength="2000" ${E?'':'disabled'} placeholder="History, quirks, the crew's name for her…">${esc(L.notes||'')}</textarea></label></div>
+  <label class="f">Notes<textarea data-on="loHull" data-f="notes" maxlength="2000" ${E?'':'disabled'} placeholder="History, quirks, the crew's name for her…">${esc(L.notes||'')}</textarea></label></div></details>
  ${SYS_ORDER.filter(k=>L.slots.some(s=>s.type===k)).map(k=>{const list=L.slots.filter(s=>s.type===k),fit=list.filter(s=>s.part);return `<div class="frame lolist"><div class="ptitle">${esc(SYS_TYPES[k].plural)} <span class="muted small">${fit.length} of ${list.length} slot${list.length>1?'s':''} fitted</span><i class="chev"></i></div>${fit.length?`<div class="scroll"><table><thead><tr><th>Part</th><th>${esc(SYS_TYPES[k].rating)}</th><th class="n">Power</th><th class="n">Tons</th><th>Other</th><th>Status</th></tr></thead><tbody>${fit.map(partRow).join('')}</tbody></table></div>`:'<p class="empty">Nothing fitted.</p>'}</div>`}).join('')}`)},{acts:{
  loPic(b){loPic=b.dataset.k;render()},
  loSec(el,e){const d=el.closest('details');if(!d)return;setTimeout(()=>{LO_OPEN[d.dataset.sec]=d.open;try{localStorage.setItem('hub-lo-open',JSON.stringify(LO_OPEN))}catch(x){}},0)},
@@ -111,8 +111,7 @@ page('loadout','Ship Systems',()=>{const L=LO(),E=loEdit(),st=loStats(L),S=DB.se
    Power plant critical hits follow the Core Rulebook table; effects add up as Severity rises. */
 const PSEV=[{f:1,t:'no damage'},{f:.9,t:'Power −10%'},{f:.8,t:'Power −10% again (80%)'},{f:.3,t:'Power −50% more (30%)'},{f:0,t:'Power 0'},{f:0,t:'Power 0, Hull Severity +1'},{f:0,t:'Power 0, Hull Severity +1D'}];
 function powerFactor(L){const v=L.psev;let f=v==='c'?(Number.isFinite(+L.pcustom)?+L.pcustom/100:1):(PSEV[+v||0]||PSEV[0]).f;if(L.pover&&f>0)f+=.1;return Math.max(0,f)}
-let LO_OPEN={power:true,fuel:false,hull:false},loJump=null;try{Object.assign(LO_OPEN,JSON.parse(localStorage.getItem('hub-lo-open')||'{}'))}catch(e){}
-function embedPage(id){let out='';const v=view;EMBED=true;view=(pid,html)=>{if(pid===id)out=html};try{PAGES[id].render()}finally{view=v;EMBED=false}return out}
+let LO_OPEN={power:true,fuel:false,hull:false,details:true},loJump=null;try{Object.assign(LO_OPEN,JSON.parse(localStorage.getItem('hub-lo-open')||'{}'))}catch(e){}
 function powerHTML(L,st){const ed=gm()||loEdit(),sw=ed||can('powerSwitch'),sev=L.psev??0,pct=Math.round(100*powerFactor(L)),short=st.draw-st.out;
  const users=L.slots.filter(s=>s.type!=='power'&&s.part&&(+s.part.power>0||s.part.status==='offline'));
  const plants=L.slots.filter(s=>s.type==='power'&&s.part);
@@ -138,7 +137,7 @@ function loSectionsHTML(L,st){const sec=(k,title,sub,body)=>`<details class="fra
   +sec('hull','Hull & Repairs',`${fmt(DB.hull)} / ${fmt(S.hullMax)}`,LO_OPEN.hull?embedPage('hull'):'')}
 /* the fuel and hull pages' buttons work from here too */
 for(const k of ['fuel','hull'])for(const [n,f] of Object.entries(ACTS[k]||{}))if(!ACTS.loadout[n])ACTS.loadout[n]=f;
-document.addEventListener('toggle',e=>{const d=e.target;if(!(d instanceof HTMLDetailsElement)||!d.classList.contains('losec'))return;const k=d.dataset.sec,was=!!LO_OPEN[k];LO_OPEN[k]=d.open;try{localStorage.setItem('hub-lo-open',JSON.stringify(LO_OPEN))}catch(x){}if(d.open&&!was&&(k==='fuel'||k==='hull'))render()},true);
+document.addEventListener('toggle',e=>{const d=e.target;if(!(d instanceof HTMLDetailsElement)||!d.classList.contains('losec')||!d.closest('#v-loadout')||!d.dataset.sec)return;const k=d.dataset.sec,was=!!LO_OPEN[k];LO_OPEN[k]=d.open;try{localStorage.setItem('hub-lo-open',JSON.stringify(LO_OPEN))}catch(x){}if(d.open&&!was&&(k==='fuel'||k==='hull'))render()},true);
 setInterval(()=>{if(!loJump||current!=='loadout')return;const el=document.getElementById('lo-'+loJump);loJump=null;if(el){el.open=true;el.scrollIntoView({block:'start'})}},250);
 
 /* dragging slots on the blueprint while arranging */
