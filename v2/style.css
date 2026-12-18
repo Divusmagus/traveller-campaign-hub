@@ -357,3 +357,5 @@ a.lorelink{color:#5fe0f2;text-decoration:underline;text-underline-offset:2px}a.l
 .pwtable td{padding:6px;border-bottom:1px solid #14232d;vertical-align:middle}.pwtable td small{display:block;color:#7f98a5;font-size:12px}.pwtable .n{text-align:right}
 .pwtable tr.off td{opacity:.6}.pwtable tr.off td:last-child{opacity:1}.pwtable tr.dead td{opacity:.4;text-decoration:line-through}
 @media(max-width:640px){.pwtop{grid-template-columns:1fr 1fr}.pwbar{grid-column:1/-1}}
+
+.blueprint.arranging .bslot.drag{cursor:grab}.blueprint.arranging .bslot.drag:active{cursor:grabbing}.blueprint.arranging{touch-action:none}

@@ -25,15 +25,16 @@ function defaultLoadout(){const P=(name,rating,power,tons,extra={})=>({name,rati
 const LO=()=>DB.loadout||(DB.loadout=defaultLoadout());
 const loEdit=()=>can('systemsEdit');
 function slotXY(L){const seen={},extra=[];const out=new Map();
- for(const s of L.slots){const t=SYS_TYPES[s.type]||SYS_TYPES.utility,k=seen[s.type]=(seen[s.type]||0)+1;const p=t.pos[k-1];if(p)out.set(s.id,{x:p[0],y:p[1],w:150,h:56});else extra.push(s)}
+ for(const s of L.slots){const t=SYS_TYPES[s.type]||SYS_TYPES.utility,k=seen[s.type]=(seen[s.type]||0)+1;const p=t.pos[k-1],w=+s.w||150,h=+s.h||56;
+  if(Number.isFinite(+s.x)&&s.x!==null&&s.x!==''&&Number.isFinite(+s.y)&&s.y!==null&&s.y!=='')out.set(s.id,{x:+s.x,y:+s.y,w,h});else if(p)out.set(s.id,{x:p[0],y:p[1],w,h});else extra.push(s)}
  extra.forEach((s,i)=>out.set(s.id,{x:20+(i%9)*175,y:478+Math.floor(i/9)*66,w:160,h:56}));return {out,rows:Math.ceil(extra.length/8)}}
 const clip=(t,n)=>t.length>n?t.slice(0,n-1)+'…':t;
-let loPic='blueprint';
-function blueprintSVG(L){const {out,rows}=slotXY(L),H=435+(rows?rows*66+48:0);
+let loPic='blueprint',loArr=false;
+function blueprintSVG(L){const {out,rows}=slotXY(L),H=Math.max(435+(rows?rows*66+48:0),...[...out.values()].map(r=>r.y+r.h+12));
  const slots=L.slots.map(s=>{const r=out.get(s.id),t=SYS_TYPES[s.type]||SYS_TYPES.utility,p=s.part,st=p?(p.status||'ok'):'empty',sel=s.id===loSel;
-  return `<g class="bslot ${st}${sel?' sel':''}" data-act="loSel" data-id="${esc(s.id)}" tabindex="0" role="button" aria-label="${esc(t.label)}: ${p?esc(p.name):'empty'}"><rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}"/>
+  return `<g class="bslot ${st}${sel?' sel':''}${loArr?' drag':''}" data-act="loSel" data-id="${esc(s.id)}" tabindex="0" role="button" aria-label="${esc(t.label)}: ${p?esc(p.name):'empty'}"><rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}"/>
    <text x="${r.x+10}" y="${r.y+20}" class="bt">${esc((t.short||t.label).toUpperCase())}</text><text x="${r.x+10}" y="${r.y+45}" class="bn">${p?esc(clip(p.name,Math.floor((r.w-16)/11))):'+ empty'}</text>${p&&st!=='ok'?`<circle cx="${r.x+r.w-12}" cy="${r.y+12}" r="6" class="bdot"/>`:''}</g>`}).join('');
- return `<div class="bpscroll"><svg class="blueprint ${loPic}" viewBox="0 0 1600 ${H}" role="group" aria-label="Ship blueprint">
+ return `<div class="bpscroll"><svg class="blueprint ${loPic}${loArr?' arranging':''}" id="bpSvg" viewBox="0 0 1600 ${H}" role="group" aria-label="Ship blueprint">
  <defs><pattern id="bpgrid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="rgba(124,240,255,.07)"/></pattern></defs>
  <rect width="1600" height="${H}" fill="url(#bpgrid)"/>
  <image href="img/frigate-${loPic==='photo'?'top':'blueprint'}.webp" x="0" y="0" width="1600" height="435"/>
@@ -61,7 +62,8 @@ page('loadout','Ship Systems',()=>{const L=LO(),E=loEdit(),st=loStats(L),S=DB.se
  <div class="frame bpframe"><div class="ptitle">${esc(L.name||'Your ship')}${L.cls?` · ${esc(L.cls)}`:''}<i class="chev"></i></div>
   <div class="seg bpview" role="group" aria-label="View">${[['blueprint','Blueprint'],['photo','Photo']].map(([k,l])=>`<button data-act="loPic" data-k="${k}" aria-pressed="${loPic===k}">${l}</button>`).join('')}</div>${blueprintSVG(L)}
   <div class="bplegend"><span class="ok">Working</span><span class="damaged">Damaged</span><span class="offline">Offline</span><span class="destroyed">Destroyed</span><span class="empty">Empty slot</span></div>
-  ${E?`<div class="row" style="align-items:flex-end"><label class="f">Add a slot<select id="loAddType">${SYS_ORDER.map(k=>`<option value="${k}" ${k===loAddType?'selected':''}>${SYS_TYPES[k].label}</option>`).join('')}</select></label><button class="btn alt" data-act="loAddSlot">Add slot</button></div>`:''}</div>
+  ${E?`<div class="row" style="align-items:flex-end"><label class="f">Add a slot<select id="loAddType">${SYS_ORDER.map(k=>`<option value="${k}" ${k===loAddType?'selected':''}>${SYS_TYPES[k].label}</option>`).join('')}</select></label><button class="btn alt" data-act="loAddSlot">Add slot</button><button class="btn ${loArr?'':'alt'}" data-act="loArrange" aria-pressed="${loArr}">${loArr?'Done arranging':'Arrange slots'}</button>${loArr?'<button class="btn alt" data-act="loResetPos">Reset layout</button>':''}</div>
+  ${loArr?`<p class="note">Drag slots anywhere on the blueprint; they snap to a 10-pixel grid. Select a slot to change its box size.${sel?'':''}</p>${sel?(()=>{const r=slotXY(L).out.get(sel.id)||{w:150,h:56};return `<div class="row" style="align-items:flex-end"><span class="muted small" style="align-self:center">${esc((SYS_TYPES[sel.type]||SYS_TYPES.utility).label)} box:</span><label class="f">Width<input type="number" min="60" max="600" step="10" value="${r.w}" data-on="loSize" data-f="w" style="width:90px"></label><label class="f">Height<input type="number" min="36" max="300" step="2" value="${r.h}" data-on="loSize" data-f="h" style="width:90px"></label></div>`})():''}`:''}`:''}</div>
  <div class="bpwrap">${sel?partEditor(sel):`<div class="frame bpdet"><div class="ptitle">Select a slot<i class="chev"></i></div><p class="muted">Pick any slot on the blueprint to see what is fitted there.</p></div>`}
  <div class="grid lostats">
   <div class="card stat"><small>Thrust</small><strong>${st.rT?fmt(st.thrust)+'G':'—'}</strong><span>${st.rT?'Working manoeuvre drives':'Give the M-drives a thrust rating'}</span></div>
@@ -98,7 +100,11 @@ page('loadout','Ship Systems',()=>{const L=LO(),E=loEdit(),st=loStats(L),S=DB.se
  loFit(){const s=LO().slots.find(x=>x.id===loSel),n=$('loNew').value.trim();if(!s||!loEdit())return;if(!n)return toast('Name the part.');s.part={name:n.slice(0,80),rating:'',power:0,tons:0,tl:LO().tl||12,cost:0,status:'ok',notes:'',stats:[],...(s.type==='weapon'?{range:''}:{})};commit(`Ship systems: fitted ${n} (${SYS_TYPES[s.type].label.toLowerCase()})`)},
  async loUnfit(){const s=LO().slots.find(x=>x.id===loSel);if(!s||!s.part||!loEdit())return;if(!await confirmDlg('Remove part',`Take out ${s.part.name}? The slot stays, empty.`,'Remove',true))return;const n=s.part.name;s.part=null;commit(`Ship systems: removed ${n}`)},
  async loRmSlot(){const L=LO(),s=L.slots.find(x=>x.id===loSel);if(!s||!loEdit())return;if(!await confirmDlg('Remove slot',`Remove this ${SYS_TYPES[s.type].label.toLowerCase()} slot${s.part?` and ${s.part.name}`:''} from the blueprint?`,'Remove',true))return;L.slots=L.slots.filter(x=>x!==s);loSel=null;commit('Ship systems: removed a '+SYS_TYPES[s.type].label.toLowerCase()+' slot')},
- loAddSlot(){if(!loEdit())return;loAddType=$('loAddType').value;const s={id:uid(),type:loAddType,part:null};LO().slots.push(s);loSel=s.id;commit('Ship systems: added a '+SYS_TYPES[loAddType].label.toLowerCase()+' slot')},
+ loArrange(){if(!loEdit())return;loArr=!loArr;render()},
+ async loResetPos(){if(!loEdit())return;if(!await confirmDlg('Reset layout','Put every slot back in its default place and size?','Reset'))return;for(const s of LO().slots){delete s.x;delete s.y;delete s.w;delete s.h}commit('Ship systems: reset the blueprint layout')},
+ loSize(el){if(!loEdit())return;const s=LO().slots.find(x=>x.id===loSel);if(!s)return;const f=el.dataset.f,lo=f==='w'?60:36,hi=f==='w'?600:300,v=Math.round(+el.value);if(!(v>=lo&&v<=hi))return toast(`Enter ${f==='w'?'a width':'a height'} from ${lo} to ${hi}.`);
+  const r=slotXY(LO()).out.get(s.id);if(r&&!Number.isFinite(+s.x)){s.x=r.x;s.y=r.y}s[f]=v;commit('Ship systems: resized a slot')},
+ loAddSlot(){if(!loEdit())return;loAddType=$('loAddType').value;const s={id:uid(),type:loAddType,part:null};if(loArr){s.x=730;s.y=190}LO().slots.push(s);loSel=s.id;commit('Ship systems: added a '+SYS_TYPES[loAddType].label.toLowerCase()+' slot')},
  loHull(el){const L=LO();if(!loEdit())return;const f=el.dataset.f;if(['tons','tl','crew'].includes(f))L[f]=Math.max(0,Number(el.value)||0);else L[f]=el.value.slice(0,f==='notes'?2000:60);if(f==='notes')persist();else commit('Ship systems: updated ship details')}}});
 
 /* ---- power, fuel and hull sections between the blueprint and the ship details ----
@@ -134,3 +140,17 @@ function loSectionsHTML(L,st){const sec=(k,title,sub,body)=>`<details class="fra
 for(const k of ['fuel','hull'])for(const [n,f] of Object.entries(ACTS[k]||{}))if(!ACTS.loadout[n])ACTS.loadout[n]=f;
 document.addEventListener('toggle',e=>{const d=e.target;if(!(d instanceof HTMLDetailsElement)||!d.classList.contains('losec'))return;const k=d.dataset.sec,was=!!LO_OPEN[k];LO_OPEN[k]=d.open;try{localStorage.setItem('hub-lo-open',JSON.stringify(LO_OPEN))}catch(x){}if(d.open&&!was&&(k==='fuel'||k==='hull'))render()},true);
 setInterval(()=>{if(!loJump||current!=='loadout')return;const el=document.getElementById('lo-'+loJump);loJump=null;if(el){el.open=true;el.scrollIntoView({block:'start'})}},250);
+
+/* dragging slots on the blueprint while arranging */
+let loDrag=null;
+document.addEventListener('pointerdown',e=>{if(!loArr||!loEdit())return;const g=e.target.closest('#bpSvg .bslot');if(!g)return;const svg=g.ownerSVGElement,m=svg.getScreenCTM();if(!m)return;
+ const r=g.querySelector('rect'),pt=new DOMPoint(e.clientX,e.clientY).matrixTransform(m.inverse());loDrag={g,id:g.dataset.id,svg,x0:+r.getAttribute('x'),y0:+r.getAttribute('y'),w:+r.getAttribute('width'),h:+r.getAttribute('height'),px:pt.x,py:pt.y,moved:false,dx:0,dy:0};
+ g.setPointerCapture&&g.setPointerCapture(e.pointerId);e.preventDefault()},true);
+document.addEventListener('pointermove',e=>{if(!loDrag)return;const m=loDrag.svg.getScreenCTM();if(!m)return;const pt=new DOMPoint(e.clientX,e.clientY).matrixTransform(m.inverse());
+ let dx=pt.x-loDrag.px,dy=pt.y-loDrag.py;if(!loDrag.moved&&Math.hypot(dx,dy)<4)return;loDrag.moved=true;
+ const vb=loDrag.svg.viewBox.baseVal,nx=Math.round(Math.min(1600-loDrag.w,Math.max(0,loDrag.x0+dx))/10)*10,ny=Math.round(Math.min(vb.height+200,Math.max(0,loDrag.y0+dy))/10)*10;
+ loDrag.dx=nx-loDrag.x0;loDrag.dy=ny-loDrag.y0;loDrag.g.setAttribute('transform',`translate(${loDrag.dx} ${loDrag.dy})`)});
+document.addEventListener('pointerup',e=>{if(!loDrag)return;const d=loDrag;loDrag=null;if(!d.moved)return;
+ const s=LO().slots.find(x=>x.id===d.id);if(!s)return;s.x=d.x0+d.dx;s.y=d.y0+d.dy;loSel=s.id;loDragJustEnded=Date.now();commit('Ship systems: moved '+(s.part?s.part.name:'an empty '+(SYS_TYPES[s.type]||SYS_TYPES.utility).label.toLowerCase()+' slot')+' on the blueprint')});
+let loDragJustEnded=0;
+document.addEventListener('click',e=>{if(Date.now()-loDragJustEnded<300&&e.target.closest('#bpSvg .bslot')){e.stopPropagation();e.preventDefault()}},true);
