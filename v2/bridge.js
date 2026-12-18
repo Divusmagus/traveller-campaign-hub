@@ -99,7 +99,7 @@ function r20Say(ty,title,text,opt={}){const a=opt.secret?'gm':r20Aud(ty);if(a===
 /* a command for a character sheet's hidden From hub button */
 function r20Cmd(target,data){if(!r20On())return;const ship=target==='ship',p=ship?null:DB.players[+target],name=ship?(DB.set.r20ship||''):(p&&(p.r20||p.name))||'';if(!name)return;
  r20Queue({k:'cmd',ty:ship?'ship':'sheet',to:name,title:ship?'Ship sheet':p.name,text:r20Desc(data),data:{id:uid(),...data},gm:true})}
-function r20Desc(d){return d.a==='credits'?`Credits ${d.change>=0?'+':'−'}${Math.abs(d.change)} (was ${d.was})${d.reason?': '+d.reason:''}`:d.a==='additem'?`Add ${d.item.qty>1?d.item.qty+' × ':''}${d.item.name}`:d.a==='stored'?`Confirm ${d.name} stored`:d.a==='unstore'?`Return ${d.name}`:d.a==='study'?`Study ${d.skill||'none'}: ${d.periods} periods, ${d.weeks} weeks${d.raise?`, ${d.raise} to ${d.level}`:''}`:d.a==='injury'?`${d.char} −${d.amount}`:d.a==='heal'?'Heal characteristic damage':d.a==='hull'?`Hull ${d.now}`:d.a==='crit'?`${d.loc} Severity ${d.sev}`:d.a}
+function r20Desc(d){return d.a==='credits'?`Credits ${d.change>=0?'+':'−'}${Math.abs(d.change)} (was ${d.was})${d.reason?': '+d.reason:''}`:d.a==='additem'?`Add ${d.item.qty>1?d.item.qty+' × ':''}${d.item.name}`:d.a==='stored'?`Confirm ${d.name} stored`:d.a==='unstore'?`Return ${d.name}`:d.a==='study'?`Study ${d.skill||'none'}: ${d.periods} periods, ${d.weeks} weeks${d.raise?`, ${d.raise} to ${d.level}`:''}`:d.a==='injury'?`${d.char} −${d.amount}`:d.a==='heal'?'Heal characteristic damage':d.a==='hull'?`Hull ${d.now}`:d.a==='shield'?`Shields ${d.now}`:d.a==='crit'?`${d.loc} Severity ${d.sev}`:d.a}
 /* ...the chat command the userscript sends: the sheet decodes the data in its fromhub worker */
 const kdata=o=>'KDATA'+btoa(unescape(encodeURIComponent(JSON.stringify(o))));
 const r20CmdText=it=>`%{${it.to}|fromhub||${kdata({v:1,...it.data})}}`;
@@ -113,9 +113,9 @@ function r20Diff(){const r=R20LIVE();
  DB.players.forEach((p,i)=>{const k=p.id||String(i),was=r.cr[k];if(was===undefined){r.cr[k]=p.credits;return}if(was!==p.credits){r20Cmd(i,{a:'credits',was,change:p.credits-was,reason:'Campaign hub'});r.cr[k]=p.credits}});
  r.sd=r.sd||{};DB.players.forEach((p,i)=>{const k=p.id||String(i),cur={skill:p.skill,level:p.level,periods:p.periods,weeks:p.weeks},was=r.sd[k];r.sd[k]=cur;if(!was||JSON.stringify(was)===JSON.stringify(cur))return;
   const m=/^(.+?)(?:\s*\((.+)\))?$/.exec((p.skill||'').trim())||[];r20Cmd(i,{a:'study',skill:p.skill,weeks:p.weeks,periods:p.periods,...(cur.level>was.level&&cur.skill===was.skill&&m[1]?{raise:m[1].trim(),sp:(m[2]||'').trim(),level:p.level}:{})})});
- const now={hull:DB.hull,c:{}};CRITS().forEach(c=>{now.c[critLoc(c.loc).name]=c.sev});
+ const now={hull:DB.hull,sh:+DB.shield||0,c:{}};CRITS().forEach(c=>{now.c[critLoc(c.loc).name]=c.sev});
  if(!r.cs){r.cs=now;return}
- if(DB.set.r20ship){if(r.cs.hull!==now.hull)r20Cmd('ship',{a:'hull',now:now.hull});
+ if(DB.set.r20ship){if(r.cs.hull!==now.hull)r20Cmd('ship',{a:'hull',now:now.hull});if(r.cs.sh!==undefined&&r.cs.sh!==now.sh)r20Cmd('ship',{a:'shield',now:now.sh});
   new Set([...Object.keys(r.cs.c||{}),...Object.keys(now.c)]).forEach(n=>{const a=(r.cs.c||{})[n]||0,b=now.c[n]||0;if(a!==b)r20Cmd('ship',{a:'crit',loc:n,sev:b})})}
  r.cs=now}
 
@@ -143,10 +143,11 @@ function r20Inbox(m){if(!gm()||!m||!m.d||typeof m.d!=='object')return;const key=
 async function r20Apply(it){const d=it.d,done=(st,note)=>{it.st=st;it.note=note;saveIn();if(current==='roll20'||current==='crewstats')render()};
  if(d.t==='ack'){if(d.ok)return done('ok','Sheet confirmed');return done('warn','The sheet refused: '+(d.a==='credits'?`it has Cr ${d.have} on hand. Use Credits on the Roll20 bridge page to settle it.`:'see Roll20 chat'))}
  if(d.t==='note')return done('ok','Message only');
- const shipMsg=['crit','crit6','critclear','hull'].includes(d.t);
+ const shipMsg=['crit','crit6','critclear','hull','shield'].includes(d.t);
  if(shipMsg){if(!DB.set.r20ship||normSk(it.who)!==normSk(DB.set.r20ship))return done('skip','Not your ship sheet ('+(DB.set.r20ship?'set to '+DB.set.r20ship:'set the ship sheet name in GM Settings')+')');
   const r=R20LIVE();r20Mute++;try{
    if(d.t==='hull'){const v=Math.max(0,Math.min(DB.set.hullMax,Math.round(+d.now)));DB.hull=v;r.cs=null;commit(`Roll20: Hull now ${v} / ${DB.set.hullMax}${d.crits?`, ${d.crits} Severity 1 critical hit${d.crits>1?'s':''} to roll on the sheet`:''}`);return done('ok','Hull set to '+v)}
+   if(d.t==='shield'){const v=Math.max(0,Math.min(shieldMax(),Math.round(+d.now)));DB.shield=v;r.cs=null;commit(`Roll20: shields now ${v} / ${shieldMax()}`);return done('ok','Shields set to '+v)}
    if(d.t==='critclear'){DB.crits=[];r.cs=null;commit('Roll20: all critical hits cleared');return done('ok','Critical hits cleared')}
    const L=critTable().find(c=>normSk(c.name)===normSk(d.loc)||normSk(c.id)===normSk(d.loc));if(!L)return done('warn','Unknown location '+d.loc);
    if(d.t==='crit6'){commit(`Roll20: ${L.name} hit again at Severity 6: 6D extra damage rolled in Roll20`);return done('ok','Logged')}
