@@ -1,0 +1,224 @@
+/* Roll20 bridge (hub side).
+   - Crew stats: each character's characteristics and skills, sent from the Roll20 sheet or typed in GM Settings.
+   - Roll menus: every hub roll picks a crew member and the skill and characteristic they use.
+   - Outbox: messages and sheet commands for the GM's Roll20 tab. Inbox: what the sheets report back.
+   The Roll20 side is a userscript in the GM's browser. It talks to this page with postMessage. */
+
+/* ---------- characteristics and skills ---------- */
+const CHS=['STR','DEX','END','INT','EDU','SOC','PSI'];
+const CH_NAME={STR:'Strength',DEX:'Dexterity',END:'Endurance',INT:'Intellect',EDU:'Education',SOC:'Social Standing',PSI:'Psionic Strength'};
+const chDM=v=>v<=0?-3:Math.min(3,Math.floor(v/3)-2);
+const sgn=n=>(n>=0?'+':'−')+Math.abs(n);
+const pSt=p=>p&&p.st&&p.st.c?p.st:null;
+function pChar(p,c){const s=pSt(p),x=s&&s.c[c];if(!x)return null;const b=+x.b||0,i=Math.max(0,+x.i||0),cur=b-i;return {b,i,cur,dm:chDM(cur)+(+x.a||0)}}
+const pInjuries=p=>{const s=pSt(p);return s?CHS.filter(c=>s.c[c]&&+s.c[c].i>0).map(c=>({c,i:+s.c[c].i})):[]};
+const normSk=s=>String(s||'').toLowerCase().replace(/[^a-z]/g,'');
+/* level in a skill, or null if untrained. A speciality the character lacks counts as level 0 when they have the skill. */
+function pSkill(p,skill,spec){const s=pSt(p);if(!s)return null;const k=normSk(skill),rows=(s.sk||[]).filter(x=>normSk(x.s)===k);if(!rows.length)return null;
+ const base=rows.find(x=>!x.sp);if(!spec){const sp=rows.filter(x=>x.sp);return Math.max(base?+base.l||0:0,...sp.map(x=>+x.l||0))}
+ const want=normSk(spec),hit=rows.find(x=>x.sp&&(normSk(x.sp).includes(want)||want.includes(normSk(x.sp))));return hit?+hit.l||0:0}
+const pJoat=p=>Math.max(0,pSkill(p,'Jack-of-all-Trades')||0);
+
+/* which skill and characteristic each hub roll uses. GM Settings can change these. */
+const ROLL_DEFAULTS={
+ astro:['Astrogation','Astrogation + EDU|INT'],
+ scoop:['Fuel scooping','Pilot (spacecraft) + DEX'],
+ sweep:['Sensor sweep','Electronics (sensors) + INT|EDU'],
+ scan:['Survey from orbit','Electronics (sensors) + INT|EDU'],
+ food:['Hunting and foraging','Survival + END|INT'],
+ ore:['Mining','Profession (belter) + EDU|INT; Science (planetology) + EDU|INT'],
+ water:['Collecting water','Mechanic + EDU|INT; Engineer + EDU|INT'],
+ repair:['Repairs','Engineer + INT|EDU; Mechanic + INT|EDU'],
+ study:['Personal study','EDU'],
+ broker:['Trade (legal market)','Broker + INT; SOC'],
+ street:['Trade (underground)','Streetwise + INT; SOC']};
+function rollDef(key){const raw=(DB.set.rollDefs||{})[key]??(ROLL_DEFAULTS[key]||['',''])[1];
+ return String(raw).split(';').map(t=>t.trim()).filter(Boolean).map(t=>{const m=/^(.+?)\s*\+\s*([A-Z|\/ ,]+)$/.exec(t);if(m){const sk=/^(.+?)\s*\((.+)\)\s*$/.exec(m[1]);return {s:(sk?sk[1]:m[1]).trim(),sp:sk?sk[2].trim():'',ch:m[2].split(/[|\/ ,]+/).filter(c=>CHS.includes(c))}}
+  const ch=t.toUpperCase().split(/[|\/ ,]+/).filter(c=>CHS.includes(c));return ch.length?{s:'',sp:'',ch}:null}).filter(Boolean)}
+/* every way character p can make roll key, best first */
+function rollOpts(p,key){const out=[],seen=new Set();
+ for(const o of rollDef(key))for(const c of o.ch){const C=pChar(p,c),cdm=C?C.dm:0,id=o.s+'|'+o.sp+'|'+c;if(seen.has(id))continue;seen.add(id);
+  if(!o.s){out.push({id,dm:cdm,label:`${c} ${sgn(cdm)}`});continue}
+  const lvl=pSkill(p,o.s,o.sp),un=Math.min(0,-3+pJoat(p)),sdm=lvl==null?un:lvl,name=o.s+(o.sp?' ('+o.sp+')':'');
+  out.push({id,dm:sdm+cdm,un:lvl==null,label:`${name} ${lvl==null?`untrained ${sgn(un)}`:lvl} + ${c} ${sgn(cdm)} = ${sgn(sdm+cdm)}`})}
+ return out.sort((a,b)=>b.dm-a.dm||(a.un?1:0)-(b.un?1:0))}
+
+/* roll menus: state is kept per browser */
+let RP={};try{RP=JSON.parse(localStorage.getItem('hub-rollpick'))||{}}catch(e){RP={}}
+const saveRP=()=>{try{localStorage.setItem('hub-rollpick',JSON.stringify(RP))}catch(e){}};
+const rpOf=key=>RP[key]||(RP[key]={who:'',opt:'',x:0});
+function pickGet(key,fixed){const r=rpOf(key),who=fixed!=null?String(fixed):r.who,p=who!==''?DB.players[+who]:null,x=Math.round(+r.x||0);
+ if(!p){const d=rollDef(key),cOnly=d.length&&d.every(o=>!o.s);return {dm:(cOnly?0:-3)+x,x,who:null,p:null,label:cOnly?'no characteristic DM':'untrained −3',desc:(cOnly?'no roller picked':'untrained −3')+(x?', extra '+sgn(x):'')}}
+ const opts=rollOpts(p,key),o=opts.find(z=>z.id===r.opt&&fixed==null)||opts[0];const base=o?o.dm:-3;
+ return {dm:base+x,x,who:+who,p,label:o?o.label:'untrained −3',desc:`${p.name}: ${o?o.label:'untrained −3'}${x?', extra '+sgn(x):''}`}}
+function pickHTML(key,dis,fixed){const r=rpOf(key),G=pickGet(key,fixed),d=dis?'disabled':'',p=G.p;
+ const opts=p?rollOpts(p,key):[],noSt=p&&!pSt(p);
+ return `<div class="rpick" data-rk="${key}">${fixed==null?`<label class="f">Roller<select data-rp="who" ${d}><option value="">No one picked (${rollDef(key).every(o=>!o.s)?'no DM':'untrained −3'})</option>${DB.players.map((q,i)=>`<option value="${i}" ${String(i)===r.who?'selected':''}>${esc(q.name)}${pInjuries(q).length?' (injured)':''}</option>`).join('')}</select></label>`:''}
+  ${p?`<label class="f grow">Using<select data-rp="opt" ${d}>${opts.map(o=>`<option value="${esc(o.id)}" ${o.id===(r.opt&&fixed==null?r.opt:'')?'selected':''}>${esc(o.label)}</option>`).join('')}</select></label>`:''}
+  <label class="f">Extra DM<input type="number" step="1" min="-12" max="12" value="${Math.round(+r.x||0)}" data-rp="x" style="width:70px" ${d}></label>
+  <span class="rptot">DM ${sgn(G.dm)}</span>${noSt?'<span class="muted small">No stats for this character yet: send them from the sheet or type them in GM Settings.</span>':''}${p&&pInjuries(p).length?`<span class="bad small">Injured: ${pInjuries(p).map(z=>z.c+' −'+z.i).join(', ')}</span>`:''}</div>`}
+document.addEventListener('change',e=>{const el=e.target.closest('[data-rp]');if(!el)return;const box=el.closest('[data-rk]');if(!box)return;const r=rpOf(box.dataset.rk),f=el.dataset.rp;
+ if(f==='who'){r.who=el.value;r.opt=''}else if(f==='opt')r.opt=el.value;else r.x=Math.max(-12,Math.min(12,Math.round(+el.value||0)));saveRP();render()});
+/* returns the pick, or null if the user stops to heal an injured roller first */
+async function pickCheck(key,fixed){const G=pickGet(key,fixed);if(G.p){const inj=pInjuries(G.p);if(inj.length&&!await confirmDlg('Injured roller',`${G.p.name} has damaged characteristics (${inj.map(z=>CH_NAME[z.c]+' −'+z.i).join(', ')}). The DM uses the damaged values. If they have healed, heal them on the Crew page first.`,'Roll anyway'))return null}return G}
+const rollLine=(a,b,G)=>`2D6 ${a+b} ${G.dm>=0?'+':'−'} ${Math.abs(G.dm)} = ${a+b+G.dm} (${G.desc})`;
+
+/* damage to characteristics: Endurance first, then the higher of Strength and Dexterity, then the other */
+function applyDamage(i,amount,why){const p=DB.players[i];if(!p||!(amount>0))return '';const s=pSt(p);if(!s)return `${p.name} takes ${amount} damage (no stats on the hub)`;
+ const order=['END',...['STR','DEX'].sort((a,b)=>(pChar(p,b)?.cur||0)-(pChar(p,a)?.cur||0))],took={};let left=amount;
+ for(const c of order){const C=pChar(p,c);if(!C||left<=0)continue;const n=Math.min(left,C.cur);if(n>0){s.c[c].i=(+s.c[c].i||0)+n;took[c]=n;left-=n}}
+ for(const c of Object.keys(took))r20Cmd(i,{a:'injury',char:c,amount:took[c],why});
+ return `${p.name} takes ${amount} damage${why?' ('+why+')':''}: ${Object.keys(took).map(c=>c+' −'+took[c]).join(', ')||'no characteristic left to lose'}${left>0&&Object.keys(took).length?', '+left+' more than they had':''}`}
+function healPlayer(i){const p=DB.players[i],s=pSt(p);if(!s||!pInjuries(p).length)return false;CHS.forEach(c=>{if(s.c[c])s.c[c].i=0});r20Cmd(i,{a:'heal'});return true}
+
+/* ---------- Crew page ---------- */
+page('crewstats','Crew',()=>{const G=gm(),E=gmOK();
+ view('crewstats',head('Crew','Characteristics and skills from each Roll20 character sheet. Damage is temporary and lowers the current value, never the base. Rolls on the hub use these numbers.',G?`<button class="btn" data-act="healAll" ${E&&DB.players.some(p=>pInjuries(p).length)?'':'disabled'}>Heal everyone</button>`:'')+`
+ <div class="list crewlist">${DB.players.map((p,i)=>{const s=pSt(p),inj=pInjuries(p);return `<div class="card crewcard ${inj.length?'hot':''}">
+  <div class="crewtop">${okPic(p.pic)?`<img class="crewpic" src="${esc(p.pic)}" alt="">`:''}<div class="grow"><h3>${esc(p.name)}</h3><p class="muted small">${esc(p.player||'')}${s&&s.sp?' · '+esc(s.sp):''}${s&&s.car?' · '+esc(s.car)+(s.rank?' '+esc(s.rank):''):''}</p>
+   <p class="small">${p.url?`<a href="${esc(p.url)}" target="_blank" rel="noopener">Open Roll20 sheet</a>`:''}${p.r20?` <span class="muted">Roll20 name: ${esc(p.r20)}</span>`:''}${s&&s.at?` <span class="muted">· stats from ${s.src==='sheet'?'the sheet':'GM Settings'}, ${esc(new Date(s.at).toLocaleDateString())}</span>`:''}</p></div>
+   ${G?`<div class="acts"><button class="btn small" data-act="heal" data-i="${i}" ${E&&inj.length?'':'disabled'}>Quick heal</button><button class="btn small alt" data-act="hurt" data-i="${i}" ${E&&s?'':'disabled'}>Apply damage</button></div>`:''}</div>
+  ${s?`<div class="chargrid">${CHS.filter(c=>c!=='PSI'||(s.c.PSI&&+s.c.PSI.b)).map(c=>{const C=pChar(p,c);return C?`<div class="stat ${C.i?'dmg':''}"><small>${c}</small><strong>${C.cur}${C.i?`<span class="bad"> / ${C.b}</span>`:''}</strong><span>DM ${sgn(C.dm)}${C.i?` · −${C.i}`:''}</span></div>`:''}).join('')}</div>
+  <p class="small skills">${(s.sk||[]).length?(s.sk||[]).slice().sort((a,b)=>(a.s+a.sp).localeCompare(b.s+b.sp)).map(x=>`<span class="pill">${esc(x.s)}${x.sp?' ('+esc(x.sp)+')':''} ${x.l}</span>`).join(' '):'<span class="muted">No trained skills</span>'}</p>`
+  :`<p class="empty">No stats yet. Press "Send to hub" on the Roll20 sheet${G?', or type them in GM Settings, Crew stats':''}.</p>`}</div>`}).join('')}</div>`)},{acts:{
+ heal(b){if(!gmOK())return;const i=+b.dataset.i;if(healPlayer(i))commit(`${DB.players[i].name} healed: characteristic damage cleared`)},
+ healAll(){if(!gmOK())return;const n=DB.players.map((p,i)=>healPlayer(i)?p.name:null).filter(Boolean);if(n.length)commit(`Healed ${n.join(', ')}: characteristic damage cleared`)},
+ async hurt(b){if(!gmOK())return;const i=+b.dataset.i,p=DB.players[i];const v=await textDlg('Apply damage to '+p.name,'Damage (Endurance first, then Strength or Dexterity)','1','number');if(v==null)return;const n=Math.round(+v);if(!(n>0))return toast('Enter a positive whole number.');commit(applyDamage(i,n,'GM'))}}});
+
+/* ---------- messages to Roll20 ---------- */
+const R20_TYPES=[['travel','Travel and journeys','all'],['survey','Sweeps, surveys and gathering','all'],['ship','Ship status, repairs and crits','all'],['rolls','Other hub rolls','all'],['money','Credits, pay and lockers','all'],['trade','Trade','all'],['salvage','Salvage','all'],['missions','Missions','all'],['study','Personal study','all'],['intel','Intelligence and contacts','gm'],['encounters','Encounters','gm'],['lore','Lore and pictures you show','all'],['other','Everything else','off']];
+const R20_PAGE={travel:'travel',chart:'travel',sysview:'survey',loadout:'ship',hull:'ship',fuel:'ship',overview:'ship',stores:'money',lockers:'money',treasury:'money',pay:'money',cargo:'money',trade:'trade',salvage:'salvage',missions:'missions',studies:'study',intelligence:'intel',intel:'intel',contacts:'intel',encounters:'encounters',crewstats:'ship'};
+const r20Aud=ty=>((DB.set.r20aud||{})[ty])||(R20_TYPES.find(t=>t[0]===ty)||[0,0,'off'])[2];
+const r20On=()=>!!DB.set.r20on;
+const R20LIVE=()=>{const r=DB.r20&&typeof DB.r20==='object'?DB.r20:(DB.r20={});r.out=Array.isArray(r.out)?r.out:[];r.cr=r.cr||{};r.cs=r.cs||null;return r};
+let R20LOCAL=[];try{R20LOCAL=JSON.parse(localStorage.getItem('hub-r20-local'))||[]}catch(e){}
+const saveLocal=()=>{try{localStorage.setItem('hub-r20-local',JSON.stringify(R20LOCAL.slice(-150)))}catch(e){}};
+/* queue one outbox item. GM-only items from the GM stay in this browser, so players never receive them. */
+function r20Queue(it){if(!r20On())return;it={id:uid(),at:Date.now(),day:DB.calendar.day,...it};if(it.gm&&gm()){R20LOCAL.push(it);saveLocal()}else{const r=R20LIVE();r.out.push(it);if(r.out.length>120)r.out=r.out.slice(-120)}setTimeout(r20Flush,0)}
+function r20Say(ty,title,text,opt={}){const a=opt.secret?'gm':r20Aud(ty);if(a==='off'&&!opt.force)return;r20Queue({k:'chat',ty,title:String(title).slice(0,120),text:String(text).slice(0,1500),gm:a==='gm'||!!opt.gm,img:opt.img||''})}
+/* a command for a character sheet's hidden From hub button */
+function r20Cmd(target,data){if(!r20On())return;const ship=target==='ship',p=ship?null:DB.players[+target],name=ship?(DB.set.r20ship||''):(p&&(p.r20||p.name))||'';if(!name)return;
+ r20Queue({k:'cmd',ty:ship?'ship':'sheet',to:name,title:ship?'Ship sheet':p.name,text:r20Desc(data),data:{id:uid(),...data},gm:true})}
+function r20Desc(d){return d.a==='credits'?`Credits ${d.change>=0?'+':'−'}${Math.abs(d.change)} (was ${d.was})${d.reason?': '+d.reason:''}`:d.a==='additem'?`Add ${d.item.qty>1?d.item.qty+' × ':''}${d.item.name}`:d.a==='stored'?`Confirm ${d.name} stored`:d.a==='unstore'?`Return ${d.name}`:d.a==='study'?`Study ${d.skill||'none'}: ${d.periods} periods, ${d.weeks} weeks${d.raise?`, ${d.raise} to ${d.level}`:''}`:d.a==='injury'?`${d.char} −${d.amount}`:d.a==='heal'?'Heal characteristic damage':d.a==='hull'?`Hull ${d.now}`:d.a==='crit'?`${d.loc} Severity ${d.sev}`:d.a}
+/* ...the chat command the userscript sends: the sheet decodes the data in its fromhub worker */
+const kdata=o=>'KDATA'+btoa(unescape(encodeURIComponent(JSON.stringify(o))));
+const r20CmdText=it=>`%{${it.to}|fromhub||${kdata({v:1,...it.data})}}`;
+
+/* every hub action that writes a history line also goes to Roll20 chat, by the page it came from */
+let r20Mute=0;
+const _commitBase=commit;
+commit=function(text,secret){try{if(r20On()){r20Diff();if(text&&!r20Mute){const ty=R20_PAGE[current]||'other';r20Say(ty,(PAGES[current]||{}).label||'Hub',text,{secret})}}}catch(e){console.error(e)}return _commitBase(text,secret)};
+/* credits, Hull and critical hits changed on the hub are sent to the sheets */
+function r20Diff(){const r=R20LIVE();
+ DB.players.forEach((p,i)=>{const k=p.id||String(i),was=r.cr[k];if(was===undefined){r.cr[k]=p.credits;return}if(was!==p.credits){r20Cmd(i,{a:'credits',was,change:p.credits-was,reason:'Campaign hub'});r.cr[k]=p.credits}});
+ r.sd=r.sd||{};DB.players.forEach((p,i)=>{const k=p.id||String(i),cur={skill:p.skill,level:p.level,periods:p.periods,weeks:p.weeks},was=r.sd[k];r.sd[k]=cur;if(!was||JSON.stringify(was)===JSON.stringify(cur))return;
+  const m=/^(.+?)(?:\s*\((.+)\))?$/.exec((p.skill||'').trim())||[];r20Cmd(i,{a:'study',skill:p.skill,weeks:p.weeks,periods:p.periods,...(cur.level>was.level&&cur.skill===was.skill&&m[1]?{raise:m[1].trim(),sp:(m[2]||'').trim(),level:p.level}:{})})});
+ const now={hull:DB.hull,c:{}};CRITS().forEach(c=>{now.c[critLoc(c.loc).name]=c.sev});
+ if(!r.cs){r.cs=now;return}
+ if(DB.set.r20ship){if(r.cs.hull!==now.hull)r20Cmd('ship',{a:'hull',now:now.hull});
+  new Set([...Object.keys(r.cs.c||{}),...Object.keys(now.c)]).forEach(n=>{const a=(r.cs.c||{})[n]||0,b=now.c[n]||0;if(a!==b)r20Cmd('ship',{a:'crit',loc:n,sev:b})})}
+ r.cs=now}
+
+/* ---------- the link to the GM's Roll20 tab ---------- */
+const R20_ORIGIN=/^https:\/\/app\.roll20\.net$/;
+const R20={win:null,origin:'',seen:0,sent:new Set()};
+try{JSON.parse(localStorage.getItem('hub-r20-sent')||'[]').forEach(x=>R20.sent.add(x))}catch(e){}
+const saveSent=()=>{try{localStorage.setItem('hub-r20-sent',JSON.stringify([...R20.sent].slice(-400)))}catch(e){}};
+function r20Pending(){const r=R20LIVE();return [...r.out,...R20LOCAL].filter(x=>!R20.sent.has(x.id)).sort((a,b)=>a.at-b.at)}
+function r20Flush(){if(!gm()||!R20.win||!r20On())return;const list=r20Pending();if(!list.length)return;
+ try{R20.win.postMessage({hub20:'out',msgs:list.map(x=>({id:x.id,kind:x.k,gm:!!x.gm,title:x.title,text:x.text,img:x.img||'',to:x.to||'',cmd:x.k==='cmd'?r20CmdText(x):''}))},R20.origin)}catch(e){R20.win=null}}
+addEventListener('message',e=>{if(!R20_ORIGIN.test(e.origin))return;const m=e.data;if(!m||typeof m!=='object')return;
+ if(m.hub20==='hello'){R20.win=e.source;R20.origin=e.origin;R20.seen=Date.now();try{e.source.postMessage({hub20:'ready',version:typeof APP_VERSION!=='undefined'?APP_VERSION:''},e.origin)}catch(x){}r20Flush();if(current==='roll20')render()}
+ else if(m.hub20==='sent'&&Array.isArray(m.ids)){m.ids.forEach(id=>R20.sent.add(String(id)));saveSent();R20.seen=Date.now();if(current==='roll20')render()}
+ else if(m.hub20==='in'&&Array.isArray(m.msgs)){R20.seen=Date.now();m.msgs.forEach(r20Inbox)}});
+if(window.opener)try{window.opener.postMessage({hub20:'hub-hello'},'https://app.roll20.net')}catch(e){}
+setInterval(r20Flush,4000);
+
+/* ---------- inbox: what the sheets report ---------- */
+let R20IN=[];try{R20IN=JSON.parse(localStorage.getItem('hub-r20-in'))||[]}catch(e){}
+const saveIn=()=>{try{localStorage.setItem('hub-r20-in',JSON.stringify(R20IN.slice(-150)))}catch(e){}};
+const findPlayer=name=>{const n=normSk(name);return DB.players.findIndex(p=>normSk(p.r20||p.name)===n||normSk(p.name)===n)};
+function r20Inbox(m){if(!gm()||!m||!m.d||typeof m.d!=='object')return;const key=String(m.id||'');if(key&&R20IN.some(x=>x.mid===key))return;
+ const it={id:uid(),mid:key,at:Date.now(),who:String(m.who||'').slice(0,80),d:m.d,st:'new',note:''};R20IN.push(it);saveIn();r20Apply(it)}
+async function r20Apply(it){const d=it.d,done=(st,note)=>{it.st=st;it.note=note;saveIn();if(current==='roll20'||current==='crewstats')render()};
+ if(d.t==='ack'){if(d.ok)return done('ok','Sheet confirmed');return done('warn','The sheet refused: '+(d.a==='credits'?`it has Cr ${d.have} on hand. Use Credits on the Roll20 bridge page to settle it.`:'see Roll20 chat'))}
+ if(d.t==='note')return done('ok','Message only');
+ const shipMsg=['crit','crit6','critclear','hull'].includes(d.t);
+ if(shipMsg){if(!DB.set.r20ship||normSk(it.who)!==normSk(DB.set.r20ship))return done('skip','Not your ship sheet ('+(DB.set.r20ship?'set to '+DB.set.r20ship:'set the ship sheet name in GM Settings')+')');
+  const r=R20LIVE();r20Mute++;try{
+   if(d.t==='hull'){const v=Math.max(0,Math.min(DB.set.hullMax,Math.round(+d.now)));DB.hull=v;r.cs=null;commit(`Roll20: Hull now ${v} / ${DB.set.hullMax}${d.crits?`, ${d.crits} Severity 1 critical hit${d.crits>1?'s':''} to roll on the sheet`:''}`);return done('ok','Hull set to '+v)}
+   if(d.t==='critclear'){DB.crits=[];r.cs=null;commit('Roll20: all critical hits cleared');return done('ok','Critical hits cleared')}
+   const L=critTable().find(c=>normSk(c.name)===normSk(d.loc)||normSk(c.id)===normSk(d.loc));if(!L)return done('warn','Unknown location '+d.loc);
+   if(d.t==='crit6'){commit(`Roll20: ${L.name} hit again at Severity 6: 6D extra damage rolled in Roll20`);return done('ok','Logged')}
+   setCritSev(L.id,Math.max(1,Math.min(6,+d.sev||1)));r.cs=null;commit(`Roll20: critical hit, ${L.name} Severity ${d.sev}: ${critEffect(L.id,+d.sev)}`);return done('ok',L.name+' Severity '+d.sev)}finally{r20Mute--}}
+ const i=findPlayer(it.who),p=DB.players[i];if(!p)return done('ask','No hub character is called '+it.who+'. Set their Roll20 name in GM Settings, Players and characters, then press Apply.');
+ if(d.t==='stats'){const c={};CHS.forEach(k=>{const x=(d.chars||{})[k];if(x)c[k]={b:+x.base||0,i:Math.max(0,+x.inj||0),a:(+x.dm||0)-chDM((+x.cur||0))}});
+  p.st={c,sk:(d.skills||[]).map(x=>({s:String(x.s||'').slice(0,40),sp:String(x.sp||'').slice(0,40),l:+x.lvl||0})).filter(x=>x.s),sp:String(d.species||'').slice(0,40),car:String(d.career||'').slice(0,40),rank:String(d.rank||'').slice(0,20),at:new Date().toISOString(),src:'sheet'};
+  r20Mute++;try{commit(`${p.name}'s stats updated from Roll20`)}finally{r20Mute--}return done('ok','Stats saved')}
+ if(d.t==='credits'){const hub=p.credits,r=R20LIVE(),k=p.id||String(i);
+  if(+d.was!==hub){const pick=await dialog('Credits do not match',`<p>${esc(p.name)}'s sheet went from <b>Cr ${d.was}</b> to <b>Cr ${d.now}</b>${d.reason?' ('+esc(d.reason)+')':''}.</p><p>The hub has <b>Cr ${hub}</b> for them. Which is right?</p>`,[{label:'Decide later',cls:'alt',value:null},{label:`Hub (Cr ${hub}${d.change?(d.change>0?' + ':' − ')+Math.abs(d.change):''})`,cls:'alt',value:'hub'},{label:`Sheet (Cr ${d.now})`,value:'sheet'}]);
+   if(!pick)return done('ask',`Sheet Cr ${d.was} → ${d.now}, hub Cr ${hub}`);
+   r20Mute++;try{if(pick==='sheet'){p.credits=+d.now;r.cr[k]=p.credits;commit(`${p.name}'s credits set to Cr ${p.credits} to match the Roll20 sheet`)}
+   else{const want=Math.max(0,hub+(+d.change||0));p.credits=want;r.cr[k]=want;r20Cmd(i,{a:'credits',was:+d.now,change:want-(+d.now),reason:'Matched to the hub'});commit(`${p.name}'s credits: Cr ${hub} ${d.change>=0?'+':'−'} ${Math.abs(d.change)} = Cr ${want}; the sheet is corrected to match`)}}finally{r20Mute--}
+   return done('ok','Settled: '+pick)}
+  if(hub>0&&Math.abs(+d.change)>=hub*.25||hub===0&&+d.change>0){if(!await confirmDlg('Large credits change',`${p.name}: Cr ${d.was} ${d.change>=0?'+':'−'} ${Math.abs(d.change)} = Cr ${d.now}${d.reason?' ('+d.reason+')':''}. That is ${hub?Math.round(Math.abs(d.change)/hub*100)+'% of their balance':'their first credits'}. Apply it on the hub?`,'Apply'))return done('ask','Waiting for your confirmation')}
+  r20Mute++;try{p.credits=+d.now;r.cr[k]=p.credits;commit(`${p.name}: Cr ${d.was} ${d.change>=0?'+':'−'} ${Math.abs(d.change)} = Cr ${d.now}${d.reason?' ('+d.reason+')':''} (from Roll20)`)}finally{r20Mute--}return done('ok','Credits now Cr '+p.credits)}
+ if(d.t==='store'){const x=d.item||{},name=String(x.name||'').slice(0,160);if(!name)return done('warn','No item name');
+  const owner=d.where==='communal'?'communal':String(i),qty=Math.max(1,Math.round(+x.qty||1)),w=Math.max(0,+x.mass||0);
+  const notes=[x.damage&&'Damage '+x.damage,x.range&&'Range '+x.range,x.magazine&&x.magazine!=='0'&&'Magazine '+x.magazine,x.ammo&&'Ammo: '+x.ammo,x.protection&&'Protection '+x.protection,x.tl&&x.tl!=='0'&&'TL '+x.tl,x.notes].filter(Boolean).join(' · ').slice(0,500);
+  DB.lockers.push({id:uid(),owner,name,qty,weight:w,notes,sheet:{kind:d.kind,item:x},from:p.name});
+  r20Cmd(i,{a:'stored',kind:d.kind,side:d.side||'',row:d.row,name,where:owner==='communal'?'communal':'personal'});
+  r20Mute++;try{commit(`${p.name} stored ${qty>1?qty+' × ':''}${name} in ${owner==='communal'?'the communal locker':'their locker'} (from Roll20)`)}finally{r20Mute--}
+  return done('ok','Stored in '+lockerName(owner))}
+ return done('skip','Nothing to do')}
+
+/* send a locker item to a character sheet */
+async function lockerToSheet(x){if(!r20On())return toast('Turn on the Roll20 bridge in GM Settings first.');let i=x.owner==='communal'?null:+x.owner;
+ if(i==null){const r=await dialog('Send to whose sheet?',`<label class="f">Character<select id="ltsP">${DB.players.map((p,k)=>`<option value="${k}" ${k===DB.me?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label>`,[{label:'Cancel',cls:'alt',value:null},{label:'Send',value:()=>$('ltsP').value}]);if(r==null)return;i=+r}
+ const p=DB.players[i];if(!p)return;let q=x.qty;
+ if(x.qty>1){const v=await textDlg(`How many of ${x.qty}?`,'Quantity',String(x.qty),'number');if(v==null)return;q=Math.round(+v);if(!(q>=1&&q<=x.qty))return toast('Enter 1 to '+x.qty+'.')}
+ const kind=x.sheet&&x.sheet.kind||'gear',item={...(x.sheet&&x.sheet.item||{}),name:x.name};if(kind==='gear'){item.qty=q;item.mass=x.weight;if(!item.notes&&x.notes)item.notes=x.notes}
+ for(let k=0;k<(kind==='gear'?1:q);k++)r20Cmd(i,{a:'additem',kind,item});
+ x.qty-=q;if(!x.qty)DB.lockers=DB.lockers.filter(y=>y!==x);commit(`Sent ${q>1?q+' × ':''}${x.name} from ${lockerName(x.owner)}'s locker to ${p.name}'s Roll20 sheet`)}
+
+/* show a lore page or picture in Roll20 chat */
+function r20Show(title,text,img){if(!r20On())return toast('Turn on the Roll20 bridge in GM Settings first.');r20Say('lore',title,text,{img,force:true});persist();toast('Queued for Roll20 chat.')}
+
+/* ---------- Roll20 bridge page (GM) ---------- */
+page('roll20','Roll20 Bridge',()=>{const live=R20.win&&Date.now()-R20.seen<60000,pend=r20Pending(),all=[...R20LIVE().out,...R20LOCAL].sort((a,b)=>b.at-a.at).slice(0,40);
+ view('roll20',head('Roll20 Bridge','Messages and sheet changes going to Roll20, and what the sheets sent back. The GM\'s Roll20 tab carries them through the bridge userscript.')+`
+ ${r20On()?'':'<p class="warn">The bridge is off. Turn it on in GM Settings, Roll20 bridge.</p>'}
+ <div class="grid2"><div class="card"><h3>Link</h3><p>${live?'<b class="good">Connected</b> to your Roll20 tab.':'<b class="bad">Not connected.</b> Open your Roll20 game with the bridge userscript running; it connects to this tab.'}</p>
+  <p class="small muted">${pend.length} waiting to send.</p>${DB.set.r20game?`<p><a href="${esc(DB.set.r20game)}" target="_blank" rel="noopener">Open the Roll20 game</a></p>`:''}
+  <div class="acts"><button class="alt" data-act="resend" ${pend.length?'':'disabled'}>Send now</button><button class="alt danger" data-act="clearOut" ${pend.length?'':'disabled'}>Drop unsent</button></div></div>
+ <div class="card"><h3>From Roll20</h3>${R20IN.length?`<div class="list r20in">${R20IN.slice().reverse().slice(0,40).map(x=>`<div class="item" style="--lc:${x.st==='ok'?'#5fd6e6':x.st==='ask'?'#ffb84a':x.st==='warn'?'#ff4a55':'#33495a'}"><div class="meta">${esc(new Date(x.at).toLocaleString())} · ${esc(x.who)} · ${esc(x.d.t)}</div>${esc(x.note)}${x.st==='ask'?` <button class="btn small" data-act="inApply" data-id="${x.id}">Apply</button> <button class="btn small alt" data-act="inDrop" data-id="${x.id}">Dismiss</button>`:''}</div>`).join('')}</div>`:'<p class="empty">Nothing yet.</p>'}</div></div>
+ <div class="card"><h3>To Roll20</h3>${all.length?`<div class="list">${all.map(x=>`<div class="item" style="--lc:${R20.sent.has(x.id)?'#33495a':'#ffb84a'}"><div class="meta">${esc(longDate(x.day))} · ${x.k==='cmd'?'Sheet: '+esc(x.to):esc(x.title)} · ${x.gm?'GM only':'everyone'} · ${R20.sent.has(x.id)?'sent':'waiting'}</div>${esc(x.text)}</div>`).join('')}</div>`:'<p class="empty">Nothing sent yet.</p>'}</div>`)},{gm:true,acts:{
+ resend(){r20Flush();toast(R20.win?'Sent.':'Not connected to Roll20.')},
+ async clearOut(){if(!await confirmDlg('Drop unsent messages','They will not be sent to Roll20.','Drop',true))return;r20Pending().forEach(x=>R20.sent.add(x.id));saveSent();render()},
+ inApply(b){const x=R20IN.find(y=>y.id===b.dataset.id);if(x)r20Apply(x)},inDrop(b){const x=R20IN.find(y=>y.id===b.dataset.id);if(x){x.st='skip';x.note='Dismissed';saveIn();render()}}}});
+
+/* ---------- GM Settings sections ---------- */
+function r20SettingsHTML(sec){const S=DB.set,A=S.r20aud||{};
+ return sec('r20','Roll20 bridge',r20On()?'On':'Off',`<label class="check"><input type="checkbox" id="r20on" ${r20On()?'checked':''}> Use the Roll20 bridge</label>
+  <div class="row"><label class="f grow">Ship sheet's character name in Roll20<input id="r20ship" maxlength="80" value="${esc(S.r20ship||'')}" placeholder="The exact name of the ship's character sheet"></label><label class="f grow">Roll20 game link<input id="r20game" maxlength="300" value="${esc(S.r20game||'')}" placeholder="https://app.roll20.net/editor/…"></label></div>
+  <p class="muted small">Ship messages from any other character (enemy ships) are ignored.</p>
+  <h4>Who sees each kind of hub message in Roll20 chat</h4><div class="r20aud">${R20_TYPES.map(([k,l])=>`<label class="f">${esc(l)}<select data-aud="${k}"><option value="all" ${r20Aud(k)==='all'?'selected':''}>Everyone</option><option value="gm" ${r20Aud(k)==='gm'?'selected':''}>GM only</option><option value="off" ${r20Aud(k)==='off'?'selected':''}>Not sent</option></select></label>`).join('')}</div>
+  <h4>Characters</h4>${DB.players.map((p,i)=>`<div class="row"><b style="min-width:140px">${esc(p.name)}</b><label class="f grow">Roll20 character name<input data-r20n="${i}" maxlength="80" value="${esc(p.r20||'')}" placeholder="${esc(p.name)}"></label><label class="f grow">Sheet link<input data-r20u="${i}" maxlength="300" value="${esc(p.url||'')}" placeholder="https://app.roll20.net/…"></label><label class="f grow">Portrait link<input data-r20p="${i}" maxlength="400" value="${esc(p.pic||'')}" placeholder="https://…"></label></div>`).join('')}
+  <div class="acts"><button data-act="r20Save">Save bridge settings</button></div>`)+
+ sec('rolldefs','Roll skills and characteristics','What each hub roll uses',`<p class="muted small">Separate choices with a semicolon. Write a skill with its characteristics, like <code>Profession (belter) + EDU|INT</code>, or a characteristic alone, like <code>EDU</code>. The roll menus list every choice for the roller, best first. Untrained is −3 (less with Jack-of-all-Trades).</p>
+  ${Object.keys(ROLL_DEFAULTS).map(k=>`<div class="row"><label class="f grow">${esc(ROLL_DEFAULTS[k][0])}<input data-rdef="${k}" maxlength="300" value="${esc((S.rollDefs||{})[k]??ROLL_DEFAULTS[k][1])}"></label></div>`).join('')}
+  <div class="acts"><button data-act="rdSave">Save roll choices</button><button class="alt" data-act="rdReset">Use the defaults</button></div>`)+
+ sec('crewst','Crew stats','Characteristics and skills by hand',`<p class="muted small">The Roll20 sheet's Send to hub button fills these in. Damage is the current loss from the base value. Skills: one per line, like <code>Pilot (spacecraft) 1</code> or <code>Astrogation 2</code>.</p>
+  ${DB.players.map((p,i)=>{const s=pSt(p)||{c:{},sk:[]};return `<details class="more"><summary>${esc(p.name)}${pSt(p)?'':' (no stats yet)'}</summary><div class="row">${CHS.map(c=>`<label class="f">${c}<input type="number" min="0" max="30" step="1" style="width:64px" data-stb="${i}" data-c="${c}" value="${s.c[c]?+s.c[c].b:''}"></label><label class="f">Damage<input type="number" min="0" max="30" step="1" style="width:64px" data-sti="${i}" data-c="${c}" value="${s.c[c]?+s.c[c].i||0:0}"></label>`).join('')}</div>
+   <label class="f">Skills<textarea data-stsk="${i}" rows="5">${esc((s.sk||[]).map(x=>x.s+(x.sp?' ('+x.sp+')':'')+' '+x.l).join('\n'))}</textarea></label><div class="acts"><button data-act="stSave" data-i="${i}">Save ${esc(p.name)}</button></div></details>`}).join('')}`)}
+Object.assign(ACTS['gm-settings'],{
+ r20Save(){if(!gmOK())return;const S=DB.set;S.r20on=$('r20on').checked;S.r20ship=$('r20ship').value.trim();const g=$('r20game').value.trim();S.r20game=/^https:\/\//.test(g)?g:'';
+  const A=S.r20aud={};document.querySelectorAll('[data-aud]').forEach(el=>A[el.dataset.aud]=el.value);
+  DB.players.forEach((p,i)=>{const n=document.querySelector(`[data-r20n="${i}"]`),u=document.querySelector(`[data-r20u="${i}"]`),pc=document.querySelector(`[data-r20p="${i}"]`);if(n)p.r20=n.value.trim();if(u)p.url=/^https:\/\//.test(u.value.trim())?u.value.trim():'';if(pc)p.pic=okPic(pc.value.trim())?pc.value.trim():''});
+  r20Mute++;try{commit('Saved Roll20 bridge settings')}finally{r20Mute--}},
+ rdSave(){if(!gmOK())return;const D=DB.set.rollDefs={};document.querySelectorAll('[data-rdef]').forEach(el=>{const v=el.value.trim();if(v!==ROLL_DEFAULTS[el.dataset.rdef][1])D[el.dataset.rdef]=v});r20Mute++;try{commit('Saved the roll skill choices')}finally{r20Mute--}},
+ rdReset(){if(!gmOK())return;delete DB.set.rollDefs;r20Mute++;try{commit('Roll skill choices back to the defaults')}finally{r20Mute--}},
+ stSave(b){if(!gmOK())return;const i=+b.dataset.i,p=DB.players[i];if(!p)return;const old=pSt(p),c={};
+  CHS.forEach(k=>{const bv=document.querySelector(`[data-stb="${i}"][data-c="${k}"]`).value,iv=document.querySelector(`[data-sti="${i}"][data-c="${k}"]`).value;if(bv!=='')c[k]={b:Math.max(0,Math.round(+bv)),i:Math.max(0,Math.round(+iv||0)),a:old&&old.c[k]?+old.c[k].a||0:0}});
+  const sk=document.querySelector(`[data-stsk="${i}"]`).value.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const m=/^(.+?)(?:\s*\((.+)\))?\s+(-?\d+)$/.exec(l);return m?{s:m[1].trim(),sp:(m[2]||'').trim(),l:+m[3]}:null}).filter(Boolean);
+  p.st={...(old||{}),c,sk,at:new Date().toISOString(),src:'gm'};r20Mute++;try{commit(`Edited ${p.name}'s stats`)}finally{r20Mute--}}});

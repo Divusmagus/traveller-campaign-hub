@@ -6,15 +6,16 @@ page('studies','Studies',()=>{
  <div class="list">${DB.players.map((p,i)=>{const ok=studyCan(i),ready=studyReady(p),need=p.level+1;return `<div class="card ${ready?'hot':''}"><h3>${esc(plabel(p))}${ready?' · Education roll due':''}</h3>
   <div class="row"><label class="f grow">Studying<input value="${esc(p.skill)}" data-on="field" data-i="${i}" data-f="skill" maxlength="60" ${ok?'':'disabled'}></label><label class="f">Current level<input type="number" min="0" step="1" value="${p.level}" data-on="field" data-i="${i}" data-f="level" ${ok?'':'disabled'}></label><label class="f">Periods passed<input type="number" min="0" max="${need-1}" step="1" value="${p.periods}" data-on="field" data-i="${i}" data-f="periods" ${ok?'':'disabled'}></label><label class="f">Study weeks<input type="number" min="0" step="1" value="${p.weeks}" data-on="field" data-i="${i}" data-f="weeks" ${ok?'':'disabled'}></label></div>
   ${meter(Math.min(100,p.weeks/8*100))}<p class="small muted">${p.periods} of ${need} periods · ${p.weeks} of 8 weeks toward the next roll</p>
-  ${ready?`<div class="acts"><button data-act="pass" data-i="${i}" ${ok?'':'disabled'}>Education roll passed</button><button class="alt" data-act="fail" data-i="${i}" ${ok?'':'disabled'}>Education roll failed</button></div>`:''}</div>`}).join('')}</div>
+  ${ready?`${pickHTML('study',!ok,i)}<div class="acts"><button data-act="eduRoll" data-i="${i}" ${ok?'':'disabled'}>Roll Education (8+)</button>${gm()?`<button class="alt" data-act="pass" data-i="${i}" ${ok?'':'disabled'}>Mark passed</button><button class="alt" data-act="fail" data-i="${i}" ${ok?'':'disabled'}>Mark failed</button>`:''}</div>`:''}</div>`}).join('')}</div>
  <div class="card"><h3>Advance active studies</h3><div class="row"><label class="f">Weeks<input id="advW" type="number" min="1" step="1" value="1" ${can('advanceTime')?'':'disabled'}></label><button class="btn" data-act="advance" ${can('advanceTime')?'':'disabled'}>Apply weeks</button></div><p class="note">This adds weeks without moving the calendar. Journeys do both. GM, or players with permission.</p></div>`)},{acts:{
  async field(el){const i=+el.dataset.i,p=DB.players[i],f=el.dataset.f;if(!studyCan(i))return;let v=f==='skill'?el.value.trim():Math.max(0,Math.floor(Number(el.value)||0));
   if(f==='skill'&&v!==p.skill&&(p.weeks||p.periods)){if(!await confirmDlg('Change study subject','Changing the subject resets its periods and study weeks.','Change subject'))return render();p.periods=0;p.weeks=0}
   p[f]=v;p.periods=Math.min(p.periods,p.level);commit(`${p.name}: ${f==='skill'?'study subject':f} set to ${v||'none'}`)},
+ async eduRoll(b){const i=+b.dataset.i,p=DB.players[i];if(!studyCan(i)||!studyReady(p))return;const G=await pickCheck('study',i);if(!G)return;const a=d6(),c=d6(),ok=a+c+G.dm>=8;ACTS.studies.roll(i,ok,`${rollLine(a,c,G)} against 8+`)},
  pass(b){ACTS.studies.roll(+b.dataset.i,true)},fail(b){ACTS.studies.roll(+b.dataset.i,false)},
- roll(i,ok){const p=DB.players[i];if(!studyCan(i)||!studyReady(p))return;p.weeks-=8;
-  if(ok){p.periods++;if(p.periods>=p.level+1){p.level++;p.periods=0;commit(`${p.name} completed training in ${p.skill} and reached level ${p.level}`);toast(`${p.name} reached ${p.skill} ${p.level}. Spare weeks carry over.`)}else commit(`${p.name} passed an Education roll in ${p.skill}: period ${p.periods} of ${p.level+1}`)}
-  else commit(`${p.name} failed an Education roll in ${p.skill}; the period was not earned`)},
+ roll(i,ok,how){const p=DB.players[i];if(!studyCan(i)||!studyReady(p))return;p.weeks-=8;const r=how?` (${how})`:'';
+  if(ok){p.periods++;if(p.periods>=p.level+1){p.level++;p.periods=0;studyRaise(p);commit(`${p.name} completed training in ${p.skill} and reached level ${p.level}${r}`);toast(`${p.name} reached ${p.skill} ${p.level}. Spare weeks carry over.`)}else commit(`${p.name} passed an Education roll in ${p.skill}: period ${p.periods} of ${p.level+1}${r}`)}
+  else commit(`${p.name} failed an Education roll in ${p.skill}; the period was not earned${r}`)},
  advance(){if(!can('advanceTime'))return;const n=num('advW');if(!Number.isSafeInteger(n)||n<1||n>10000)return toast('Enter whole weeks from 1 to 10,000.');DB.players.forEach(p=>{if(p.skill.trim())p.weeks+=n});commit(`Advanced active studies by ${n} week${n>1?'s':''}`)}}});
 
 /* military pay */
@@ -51,3 +52,7 @@ page('notes','Notes',()=>{const mine=gm()?'gm':me().id,q=noteQ.toLowerCase();if(
  save(){if(DB.locked)return;const t=$('nT').value.trim();if(!t)return toast('Give the note a title.');const old=DB.notes.find(x=>x.id===noteEdit.id);if(old&&!gm()&&old.owner!==me().id)return;
   const n={id:old?old.id:uid(),owner:old?old.owner:gm()?'gm':me().id,title:t,category:$('nC').value.trim(),body:$('nB').value,shared:$('nS').checked,updated:new Date().toISOString()};if(old)Object.assign(old,n);else DB.notes.push(n);noteEdit=null;commit(`${old?'Edited':'Wrote'} note "${t}"`)},
  async del(b){const n=DB.notes.find(x=>x.id===b.dataset.id);if(!n||(!gm()&&n.owner!==me().id))return;if(!await confirmDlg('Delete note',`Delete "${n.title}"?`,'Delete',true))return;DB.notes=DB.notes.filter(x=>x!==n);commit(`Deleted note "${n.title}"`)}}});
+
+/* a finished study raises the skill in the crew stats too */
+function studyRaise(p){const m=/^(.+?)(?:\s*\((.+)\))?$/.exec(p.skill.trim());if(!m)return;const s=pSt(p);if(!s)return;const name=m[1].trim(),sp=(m[2]||'').trim(),k=normSk(name),row=(s.sk||(s.sk=[])).find(x=>normSk(x.s)===k&&normSk(x.sp)===normSk(sp));
+ if(row)row.l=Math.max(row.l,p.level);else{if(sp&&!s.sk.some(x=>normSk(x.s)===k&&!x.sp))s.sk.push({s:name,sp:'',l:0});s.sk.push({s:name,sp,l:p.level})}}

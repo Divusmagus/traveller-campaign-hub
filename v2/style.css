@@ -366,3 +366,23 @@ a.lorelink{color:#5fe0f2;text-decoration:underline;text-underline-offset:2px}a.l
 .crit .crhead{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.crit .crhead .sp{flex:1}.crit p{margin:4px 0}
 .crit .pill.pat{border-color:#e3c25a;color:#f3dd8c}.crit.patched{opacity:.85}
 .crits{margin-top:16px}.crlist{margin:10px 0}
+
+/* roll menus */
+.rpick{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 10px;margin:8px 0;padding:8px 10px;border:1px solid rgba(95,214,230,.25);border-radius:8px;background:rgba(95,214,230,.04)}
+.rpick select{max-width:100%}
+.rpick .grow{flex:1 1 220px}
+.rpick .rptot{font-weight:700;padding-bottom:7px;white-space:nowrap}
+.rpick .small{flex-basis:100%}
+.gather .rpick{flex:1 1 100%;margin:4px 0}
+/* crew page */
+.crewlist{display:grid;gap:14px}
+.crewtop{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}
+.crewtop .grow{flex:1 1 220px}
+.crewtop h3{margin:0}
+.crewpic{width:72px;height:72px;object-fit:cover;border-radius:8px;border:1px solid rgba(255,255,255,.15)}
+.chargrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:8px;margin:10px 0}
+.chargrid .stat.dmg{border-color:#ff4a55}
+.crewcard .skills .pill{margin:2px 2px 2px 0;display:inline-block}
+.r20aud{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}
+.r20in .btn{margin-left:4px}
+.rpick label.grow select{width:100%}
