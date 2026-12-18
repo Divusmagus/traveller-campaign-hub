@@ -273,7 +273,7 @@ page('hull','Hull & Repairs',()=>{const S=DB.set,hp=100*DB.hull/S.hullMax,R=DB.r
  hStep(b){const cur=$('rH')?num('rH'):10,h=Math.max(10,Math.round((cur+Number(b.dataset.d))/10)*10);DB.repair={...(DB.repair||{type:'hull',e:6,s:2}),type:'hull',h};persist();render();const nb=document.querySelector('[data-act="hStep"][data-d="'+b.dataset.d+'"]');if(nb&&!nb.disabled)nb.focus()},
  rUpd(){const t=$('rType').value;DB.repair={dm:$('rDM')?Math.round(num('rDM'))||0:(DB.repair||{}).dm||0,type:t,h:$('rH')?num('rH'):(DB.repair||{}).h||10,e:$('rE')?num('rE'):(DB.repair||{}).e??6,s:$('rS')?num('rS'):(DB.repair||{}).s??2};persist();render()},
  async repair(){if(!can('repairShip'))return;const R0=DB.repair||{type:'hull',h:10,e:6,s:2};if(R0.type!=='hull')return rollCritRepair(null,R0.s);const R=R0,c=repairCost(R.type,R.h,R.e,R.s);if(c.error||c.tons>spareTotal())return;
-  {const dm=+R.dm||0,a=d6(),b=d6(),tot=a+b+dm;if(tot<6){commit(`Hull repair failed: 2D6 ${a+b}${dm?(dm>0?' + ':' − ')+Math.abs(dm):''} = ${tot} against Routine (6+). No parts used.`);return toast(`Repair failed (${tot} against 6+).`)}
+  {const dm=+R.dm||0,a=critD6(),b=critD6(),tot=a+b+dm;if(tot<6){commit(`Hull repair failed: 2D6 ${a+b}${dm?(dm>0?' + ':' − ')+Math.abs(dm):''} = ${tot} against Routine (6+). No parts used.`);return toast(`Repair failed (${tot} against 6+).`)}
    if(!await confirmDlg('Repair succeeded',`2D6 ${a+b}${dm?(dm>0?' + ':' − ')+Math.abs(dm):''} = ${tot} against Routine (6+), Effect ${tot-6>=0?'+':''}${tot-6}. ${c.desc}. Use ${fmt(c.tons)} t of spare parts?`,'Use parts'))return}
   
   let left=c.tons;for(const x of DB.items.filter(x=>x.category==='repair')){const n=Math.min(left,x.tons);x.tons=roundT(x.tons-n);left=roundT(left-n)}DB.items=DB.items.filter(x=>x.category!=='repair'||x.tons>=.01);
@@ -304,7 +304,7 @@ const critEffect=(id,sev)=>(critLoc(id).eff||[])[sev-1]||'See the referee';
 const CRITS=()=>Array.isArray(DB.crits)?DB.crits:(DB.crits=[]);
 const critSev=id=>{const c=CRITS().find(x=>x.loc===id&&!x.patched);return c?c.sev:0};
 function setCritSev(id,v){const list=CRITS(),c=list.find(x=>x.loc===id);if(!v){DB.crits=list.filter(x=>x.loc!==id);return}if(c){c.sev=v;c.patched=false}else list.push({id:uid(),loc:id,sev:v,day:DB.calendar.day})}
-const d6=()=>1+((Math.random()*6)|0);
+const critD6=()=>1+((Math.random()*6)|0);
 function critsHTML(){const E=gmOK(),list=CRITS(),T=critTable(),R=DB.repair||{},dm=Number.isFinite(+R.dm)?+R.dm:0,canR=can('repairShip')||gm();
  return `<div class="card crits"><h3>Critical hits</h3>
   ${E?`<div class="row" style="align-items:flex-end"><label class="f grow">Location<select id="crL">${T.map(c=>`<option value="${esc(c.id)}">${c.roll?esc(c.roll)+': ':''}${esc(c.name)}</option>`).join('')}</select></label>
@@ -319,19 +319,19 @@ function critsHTML(){const E=gmOK(),list=CRITS(),T=critTable(),R=DB.repair||{},d
   <p class="muted small">Quick repair: Average (8+) Engineer check with DM −Severity, 1 round; it patches the system for now. Full repair: Engineer or Mechanic check, 1D hours, using spare parts (1 ton less 0.2 t per point of Effect over Severity). Rolls use the DM in Ship repairs. The effects table can be changed in GM Settings.</p></div>`}
 
 /* rolled repairs for critical hits */
-async function rollCritRepair(c,sevIn){const R=DB.repair||{},dm=+R.dm||0,sev=c?c.sev:Math.max(1,Math.min(6,+sevIn||1)),a=d6(),b=d6(),tot=a+b+dm,eff=tot-8,adj=eff-sev,name=c?critLoc(c.loc).name:'Critical hit',rs=`2D6 ${a+b}${dm?(dm>0?' + ':' − ')+Math.abs(dm):''} = ${tot}, Effect ${eff>=0?'+':''}${eff}`;
+async function rollCritRepair(c,sevIn){const R=DB.repair||{},dm=+R.dm||0,sev=c?c.sev:Math.max(1,Math.min(6,+sevIn||1)),a=critD6(),b=critD6(),tot=a+b+dm,eff=tot-8,adj=eff-sev,name=c?critLoc(c.loc).name:'Critical hit',rs=`2D6 ${a+b}${dm?(dm>0?' + ':' − ')+Math.abs(dm):''} = ${tot}, Effect ${eff>=0?'+':''}${eff}`;
  if(adj<1){if(c)c.last=`Last full repair failed (${rs}, Severity ${sev}).`;commit(`${name} repair failed: ${rs} against Severity ${sev}. No parts used.`);return toast('Repair failed.')}
  const tons=roundT((6-Math.min(6,adj))*.2),spare=spareTotal();if(tons>spare){if(c)c.last=`Repair would succeed but needs ${fmt(tons)} t of spare parts; ${fmt(spare)} t aboard.`;commit(`${name} repair needs ${fmt(tons)} t of spare parts, only ${fmt(spare)} t aboard (${rs})`);return toast('Not enough spare parts.')}
  if(!await confirmDlg('Repair succeeded',`${rs} against Severity ${sev}: Effect − Severity = ${adj}. Takes 1D hours and ${fmt(tons)} t of spare parts. Use them?`,'Use parts'))return;
  let left=tons;for(const x of DB.items.filter(x=>x.category==='repair')){const n=Math.min(left,x.tons);x.tons=roundT(x.tons-n);left=roundT(left-n)}DB.items=DB.items.filter(x=>x.category!=='repair'||x.tons>=.01);
  if(c)DB.crits=CRITS().filter(x=>x!==c);commit(`${name} critical hit (Severity ${sev}) repaired: ${rs}; used ${fmt(tons)} t of spare parts`)}
 Object.assign(ACTS.hull,{
- crRoll(){if(!gmOK())return;const r=d6()+d6(),T=critTable(),hit=T.find(c=>String(c.roll).split(/[-–,]/).map(Number).some((n,_,a)=>a.length===2?r>=a[0]&&r<=a[1]:n===r));if(!hit)return toast(`Rolled ${r}: no location has that number.`);$('crL').value=hit.id;toast(`Rolled ${r}: ${hit.name}.`)},
+ crRoll(){if(!gmOK())return;const r=critD6()+critD6(),T=critTable(),hit=T.find(c=>String(c.roll).split(/[-–,]/).map(Number).some((n,_,a)=>a.length===2?r>=a[0]&&r<=a[1]:n===r));if(!hit)return toast(`Rolled ${r}: no location has that number.`);$('crL').value=hit.id;toast(`Rolled ${r}: ${hit.name}.`)},
  crAdd(){if(!gmOK())return;const loc=$('crL').value,sev=+$('crS').value,L=critLoc(loc),list=CRITS(),ex=list.find(x=>x.loc===loc);
   if(ex){const was=ex.sev;ex.sev=Math.min(6,Math.max(ex.sev,sev));ex.patched=false;commit(`${L.name} critical hit now Severity ${ex.sev} (was ${was}): ${critEffect(loc,ex.sev)}`)}
   else{list.push({id:uid(),loc,sev,day:DB.calendar.day});commit(`Critical hit: ${L.name}, Severity ${sev}: ${critEffect(loc,sev)}`)}},
  crSev(b){if(!gmOK())return;const c=CRITS().find(x=>x.id===b.dataset.id);if(!c)return;c.sev=Math.max(1,Math.min(6,c.sev+(+b.dataset.d)));commit(`${critLoc(c.loc).name} critical hit set to Severity ${c.sev}`)},
  crDel(b){if(!gmOK())return;const c=CRITS().find(x=>x.id===b.dataset.id);if(!c)return;DB.crits=CRITS().filter(x=>x!==c);commit(`Cleared the ${critLoc(c.loc).name} critical hit`)},
- crQuick(b){if(!(can('repairShip')||gm()))return;const c=CRITS().find(x=>x.id===b.dataset.id);if(!c)return;const dm=+(DB.repair||{}).dm||0,a=d6(),bb=d6(),tot=a+bb+dm-c.sev,ok=tot>=8,rs=`2D6 ${a+bb}${dm?(dm>0?' + ':' − ')+Math.abs(dm):''} − ${c.sev} = ${tot}`;
+ crQuick(b){if(!(can('repairShip')||gm()))return;const c=CRITS().find(x=>x.id===b.dataset.id);if(!c)return;const dm=+(DB.repair||{}).dm||0,a=critD6(),bb=critD6(),tot=a+bb+dm-c.sev,ok=tot>=8,rs=`2D6 ${a+bb}${dm?(dm>0?' + ':' − ')+Math.abs(dm):''} − ${c.sev} = ${tot}`;
   if(ok)c.patched=true;c.last=`Quick repair ${ok?'worked':'failed'}: ${rs} against 8+.`;commit(`${critLoc(c.loc).name} quick repair ${ok?'patched it':'failed'}: ${rs} against Average (8+)`)},
  crFull(b){if(!(can('repairShip')||gm()))return;const c=CRITS().find(x=>x.id===b.dataset.id);if(c)rollCritRepair(c)}});
