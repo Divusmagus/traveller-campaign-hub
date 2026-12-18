@@ -196,7 +196,14 @@ function setPlacing(m){placing=m;if(m){closePanel();toast('Tap a world or hex to
 function setPlacingWorld(w){placingWorld=w;if(w){closePanel();toast('Tap an empty hex to place '+w.name+'.',true,()=>{placingWorld=null;showUnplaced()})}else hideToast()}
 function chartChanged(text,secret){indexSystems();commit(text,secret);updUnplaced();refreshNames();req()}
 function moveSys(y,t){if(t<0||t===y.i){showSys(y);return}if(SBH.has(t)){toast('That hex already has a world.');return}
- const old=y.i;y.i=t;DB.missions.forEach(m=>{if(m.hex===old)m.hex=t});if(DB.ship===old){DB.ship=t;rangeKey=''}route=null;chartChanged(`Moved ${y.name} from hex ${hexCode(old)} to ${hexCode(t)}`);rebuildRange();showSys(y)}
+ /* generated star and world names come from the hex, so keep the current ones before moving */
+ if(typeof starNameOf==='function'){const sn=starNameOf(y),wn=mainNameOf(y);if(!(y.starName||'').trim()&&sn!==y.name)y.starName=sn;if(!(y.worldName||'').trim()&&wn!==y.name&&!/ \d+$/.test(wn))y.worldName=wn}
+ const old=y.i;y.i=t;DB.missions.forEach(m=>{if(m.hex===old)m.hex=t});
+ /* everything else that points at the old hex follows the world: intel, contacts, System View surveys and lore links */
+ for(const x of (DB.intel||[]).concat(DB.contacts||[]))if(x.hex!==''&&x.hex!=null&&+x.hex===old)x.hex=t;
+ if(DB.survey&&DB.survey.hex&&DB.survey.hex[old]&&!DB.survey.hex[t]){DB.survey.hex[t]=DB.survey.hex[old];delete DB.survey.hex[old]}
+ {const oc=hexCode(old),nc=hexCode(t),re=new RegExp('\\[\\['+oc+'(\\||\\]\\])','g'),fix=s=>typeof s==='string'?s.replace(re,'[['+nc+'$1'):s;
+  for(const x of (Array.isArray(DB.lorePages)?DB.lorePages:[])){(x.secs||[]).forEach(z=>z.t=fix(z.t));if(x.gm){(x.gm.secs||[]).forEach(z=>z.t=fix(z.t));x.gm.notes=fix(x.gm.notes)}}}if(DB.ship===old){DB.ship=t;rangeKey=''}route=null;chartChanged(`Moved ${y.name} from hex ${hexCode(old)} to ${hexCode(t)}`);rebuildRange();showSys(y)}
 const curTarget=()=>sel.type==='sys'?sel.y:sel.type==='hex'?(SBH.get(sel.i)||{i:sel.i,name:'Hex '+hexCode(sel.i)}):sel.type==='mis'&&sel.m.hex!=null?(SBH.get(sel.m.hex)||{i:sel.m.hex,name:'Hex '+hexCode(sel.m.hex)}):null;
 const PACT={
  link(){const i=sel&&(sel.y?sel.y.i:sel.i);if(i==null)return;const u=hexLink(i);(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>toast('Link to hex '+hexCode(i)+' copied.'),()=>dialog('Link to this system',`<p>Copy this link:</p><input class="copyurl" readonly value="${esc(u)}" onfocus="this.select()">`,[{label:'Close',value:null}]))},
