@@ -40,10 +40,10 @@ function blueprintSVG(L){const {out,rows}=slotXY(L),H=435+(rows?rows*66+48:0);
  <text x="14" y="26" class="bbow">◂ BOW</text><text x="1586" y="26" class="bbow" text-anchor="end">STERN ▸</text>
  ${slots}${rows?`<text x="20" y="466" class="bt">OTHER SYSTEMS</text>`:''}</svg></div>`}
 function loStats(L){const work=t=>L.slots.filter(s=>s.type===t&&sysWorks(s.part)).map(s=>s.part),num=v=>Number.isFinite(+v)&&v!==''&&v!=null?+v:0;
- const thrust=work('mdrive').reduce((a,p)=>a+num(p.rating),0),jump=Math.max(0,...work('jdrive').map(p=>num(p.rating))),out=work('power').reduce((a,p)=>a+num(p.rating),0),
+ const thrust=work('mdrive').reduce((a,p)=>a+num(p.rating),0),jump=Math.max(0,...work('jdrive').map(p=>num(p.rating))),outMax=work('power').reduce((a,p)=>a+num(p.rating),0),out=Math.floor(outMax*powerFactor(L)),
   draw=L.slots.filter(s=>s.type!=='power'&&sysWorks(s.part)).reduce((a,s)=>a+num(s.part.power),0),armour=work('armour').reduce((a,p)=>a+num(p.rating),0),
   sens=work('sensors').map(p=>p.rating),comp=work('computer').map(p=>p.name),parts=L.slots.filter(s=>s.part),tons=parts.reduce((a,s)=>a+num(s.part.tons),0),cost=parts.reduce((a,s)=>a+num(s.part.cost),0);
- const rated=t=>work(t).some(p=>p.rating!==''&&p.rating!=null);return {thrust,jump,out,draw,armour,sens,comp,tons,cost,rT:rated('mdrive'),rJ:rated('jdrive'),rP:rated('power'),rA:rated('armour')}}
+ const rated=t=>work(t).some(p=>p.rating!==''&&p.rating!=null);return {thrust,jump,out,outMax,draw,armour,sens,comp,tons,cost,rT:rated('mdrive'),rJ:rated('jdrive'),rP:rated('power'),rA:rated('armour')}}
 function partRow(s){const t=SYS_TYPES[s.type],p=s.part;if(!p)return '';const st=p.status||'ok';
  return `<tr class="${st}"><td><b>${esc(p.name)}</b>${p.notes?`<small>${esc(p.notes)}</small>`:''}</td><td>${p.rating!==''&&p.rating!=null?`${esc(t.rating)} ${esc(String(p.rating))}`:'—'}${p.range?` · ${esc(p.range)}`:''}</td><td class="n">${p.power?fmt(p.power):'—'}</td><td class="n">${p.tons?fmt(p.tons):'—'}</td><td>${(p.stats||[]).map(x=>`${esc(x.k)}: ${esc(x.v)}`).join(' · ')||''}</td><td><span class="pst ${st}">${SYS_STATUS.find(x=>x[0]===st)[1]}</span></td></tr>`}
 function partEditor(s){const t=SYS_TYPES[s.type]||SYS_TYPES.utility,p=s.part,E=loEdit(),dis=E?'':'disabled',fld=(f,l,v,ex='')=>`<label class="f">${l}<input value="${esc(v??'')}" data-on="loSet" data-f="${f}" ${dis} ${ex}></label>`;
@@ -66,15 +66,27 @@ page('loadout','Ship Systems',()=>{const L=LO(),E=loEdit(),st=loStats(L),S=DB.se
  <div class="grid lostats">
   <div class="card stat"><small>Thrust</small><strong>${st.rT?fmt(st.thrust)+'G':'—'}</strong><span>${st.rT?'Working manoeuvre drives':'Give the M-drives a thrust rating'}</span></div>
   <div class="card stat"><small>Jump</small><strong>${st.rJ?'J-'+fmt(st.jump):'—'}</strong><span>${!st.rJ?`Travel uses J-${fmt(S.jump)} from GM Settings`:st.jump!==S.jump?`Travel is set to J-${fmt(S.jump)} in GM Settings`:'Matches travel range'}</span></div>
-  <div class="card stat"><small>Power</small>${st.rP?`<strong>${fmt(st.draw)} / ${fmt(st.out)}</strong>${segBar(powPct,st.draw>st.out?'red':'')}<span>${st.draw>st.out?`Short by ${fmt(st.draw-st.out)}`:`${fmt(st.out-st.draw)} spare`}</span>`:`<strong>${fmt(st.draw)} used</strong><span>Give the power plant an output to compare</span>`}</div>
+  <div class="card stat"><small>Power</small>${st.rP?`<strong>${fmt(st.draw)} / ${fmt(st.out)}</strong>${segBar(powPct,st.draw>st.out?'red':'')}<span>${st.draw>st.out?`Short by ${fmt(st.draw-st.out)}`:`${fmt(st.out-st.draw)} spare`}${st.out<st.outMax?` · plant at ${Math.round(100*powerFactor(L))}%`:''}</span>`:`<strong>${fmt(st.draw)} used</strong><span>Give the power plant an output to compare</span>`}</div>
   <div class="card stat"><small>Armour</small><strong>${st.rA?fmt(st.armour):'—'}</strong><span>Hull ${fmt(DB.hull)} / ${fmt(S.hullMax)}</span></div>
   <div class="card stat"><small>Sensors</small><strong>${st.sens.length?st.sens.map(v=>v===''||v==null?'—':(+v>=0?'DM+':'DM')+v).join(', '):'None'}</strong><span>${st.comp.length?esc(st.comp.join(', ')):'No computer'}</span></div>
   <div class="card stat"><small>Systems</small><strong>${fmt(st.tons)} t</strong><span>${st.cost?`About MCr${fmt(Math.round(st.cost*10)/10)}`:'Cost not set'}</span></div></div></div>
+ ${loSectionsHTML(L,st)}
  <div class="frame"><div class="ptitle">Ship details<i class="chev"></i></div><div class="row">${inp('name','Ship name',L.name,'maxlength="60"')}${inp('cls','Class',L.cls,'maxlength="60"')}${inp('tons','Hull size (t)',L.tons||'','type="number" min="0" style="width:110px"')}${inp('tl','TL',L.tl,'type="number" min="0" max="30" style="width:70px"')}${inp('crew','Crew',L.crew||'','type="number" min="0" style="width:80px"')}</div>
   <p class="small muted">Cargo ${fmt(S.capacity)} t · fuel tanks ${fmt(S.fuelCap)} t (set in GM Settings).</p>
   <label class="f">Notes<textarea data-on="loHull" data-f="notes" maxlength="2000" ${E?'':'disabled'} placeholder="History, quirks, the crew's name for her…">${esc(L.notes||'')}</textarea></label></div>
  ${SYS_ORDER.filter(k=>L.slots.some(s=>s.type===k)).map(k=>{const list=L.slots.filter(s=>s.type===k),fit=list.filter(s=>s.part);return `<div class="frame lolist"><div class="ptitle">${esc(SYS_TYPES[k].plural)} <span class="muted small">${fit.length} of ${list.length} slot${list.length>1?'s':''} fitted</span><i class="chev"></i></div>${fit.length?`<div class="scroll"><table><thead><tr><th>Part</th><th>${esc(SYS_TYPES[k].rating)}</th><th class="n">Power</th><th class="n">Tons</th><th>Other</th><th>Status</th></tr></thead><tbody>${fit.map(partRow).join('')}</tbody></table></div>`:'<p class="empty">Nothing fitted.</p>'}</div>`}).join('')}`)},{acts:{
  loPic(b){loPic=b.dataset.k;render()},
+ loSec(el,e){const d=el.closest('details');if(!d)return;setTimeout(()=>{LO_OPEN[d.dataset.sec]=d.open;try{localStorage.setItem('hub-lo-open',JSON.stringify(LO_OPEN))}catch(x){}},0)},
+ pwSev(b){if(!(gm()||loEdit()))return;const L=LO(),v=+b.dataset.v;if(v===(L.psev||0))return;L.psev=v;const P=PSEV[v];commit(`Power plant critical hit set to ${v?'Severity '+v+' ('+P.t+')':'none'}`)},
+ pwCustom(el){if(!(gm()||loEdit()))return;const L=LO(),n=Math.round(+el.value);if(!(n>=0&&n<=200))return toast('Enter a percentage from 0 to 200.');L.pcustom=n;L.psev='c';commit(`Power plant output set to ${n}%`)},
+ pwOver(el){if(!(gm()||loEdit()||can('powerSwitch')))return;const L=LO();L.pover=el.checked;commit(L.pover?'Engineer overloads the power plant (+10%)':'Power plant overload ended')},
+ pwToggle(b){if(!(gm()||loEdit()||can('powerSwitch')))return;const s=LO().slots.find(x=>x.id===b.dataset.id);if(!s||!s.part||s.part.status==='destroyed')return;const p=s.part;
+  if(p.status==='offline'){p.status=p.was&&p.was!=='offline'?p.was:'ok';delete p.was;commit(`Power: ${p.name} back on`)}else{p.was=p.status||'ok';p.status='offline';commit(`Power: ${p.name} switched off`)}},
+ async pwShed(){if(!(gm()||loEdit()||can('powerSwitch')))return;const L=LO(),st=loStats(L);if(st.draw<=st.out)return;
+  const order=['utility','sensors','weapon','jdrive','defence','mdrive','computer','bridge','armour'],cand=L.slots.filter(s=>s.type!=='power'&&s.part&&sysWorks(s.part)&&+s.part.power>0).sort((a,b)=>order.indexOf(a.type)-order.indexOf(b.type));
+  let need=st.draw-st.out;const off=[];for(const s of cand){if(need<=0)break;off.push(s);need-=+s.part.power}
+  if(!await confirmDlg('Shed power',`Switch off ${off.map(s=>s.part.name).join(', ')} to bring the draw within ${fmt(st.out)}?`,'Switch off'))return;
+  for(const s of off){s.part.was=s.part.status||'ok';s.part.status='offline'}commit('Power: switched off '+off.map(s=>s.part.name).join(', '))},
  loSel(b){loSel=loSel===b.dataset.id?null:b.dataset.id;render()},
  loSet(el){const s=LO().slots.find(x=>x.id===loSel);if(!s||!s.part||!loEdit())return;const f=el.dataset.f,p=s.part;
   if(['power','tons','tl','cost'].includes(f))p[f]=el.value===''?0:Number(el.value)||0;else if(f==='rating'){const v=el.value.trim();p.rating=v!==''&&!isNaN(+v)?+v:v.slice(0,20)}else if(f==='name'){const v=el.value.trim();if(!v)return render();p.name=v.slice(0,80)}else p[f]=el.value.slice(0,f==='notes'?1000:20);
@@ -88,3 +100,37 @@ page('loadout','Ship Systems',()=>{const L=LO(),E=loEdit(),st=loStats(L),S=DB.se
  async loRmSlot(){const L=LO(),s=L.slots.find(x=>x.id===loSel);if(!s||!loEdit())return;if(!await confirmDlg('Remove slot',`Remove this ${SYS_TYPES[s.type].label.toLowerCase()} slot${s.part?` and ${s.part.name}`:''} from the blueprint?`,'Remove',true))return;L.slots=L.slots.filter(x=>x!==s);loSel=null;commit('Ship systems: removed a '+SYS_TYPES[s.type].label.toLowerCase()+' slot')},
  loAddSlot(){if(!loEdit())return;loAddType=$('loAddType').value;const s={id:uid(),type:loAddType,part:null};LO().slots.push(s);loSel=s.id;commit('Ship systems: added a '+SYS_TYPES[loAddType].label.toLowerCase()+' slot')},
  loHull(el){const L=LO();if(!loEdit())return;const f=el.dataset.f;if(['tons','tl','crew'].includes(f))L[f]=Math.max(0,Number(el.value)||0);else L[f]=el.value.slice(0,f==='notes'?2000:60);if(f==='notes')persist();else commit('Ship systems: updated ship details')}}});
+
+/* ---- power, fuel and hull sections between the blueprint and the ship details ----
+   Power plant critical hits follow the Core Rulebook table; effects add up as Severity rises. */
+const PSEV=[{f:1,t:'no damage'},{f:.9,t:'Power −10%'},{f:.8,t:'Power −10% again (80%)'},{f:.3,t:'Power −50% more (30%)'},{f:0,t:'Power 0'},{f:0,t:'Power 0, Hull Severity +1'},{f:0,t:'Power 0, Hull Severity +1D'}];
+function powerFactor(L){const v=L.psev;let f=v==='c'?(Number.isFinite(+L.pcustom)?+L.pcustom/100:1):(PSEV[+v||0]||PSEV[0]).f;if(L.pover&&f>0)f+=.1;return Math.max(0,f)}
+let LO_OPEN={power:true,fuel:false,hull:false},loJump=null;try{Object.assign(LO_OPEN,JSON.parse(localStorage.getItem('hub-lo-open')||'{}'))}catch(e){}
+function embedPage(id){let out='';const v=view;EMBED=true;view=(pid,html)=>{if(pid===id)out=html};try{PAGES[id].render()}finally{view=v;EMBED=false}return out}
+function powerHTML(L,st){const ed=gm()||loEdit(),sw=ed||can('powerSwitch'),sev=L.psev??0,pct=Math.round(100*powerFactor(L)),short=st.draw-st.out;
+ const users=L.slots.filter(s=>s.type!=='power'&&s.part&&(+s.part.power>0||s.part.status==='offline'));
+ const plants=L.slots.filter(s=>s.type==='power'&&s.part);
+ return `<div class="pwtop"><div class="pwnum"><small>Available</small><strong class="${short>0?'bad':''}">${fmt(st.out)}</strong><span>of ${fmt(st.outMax)} from ${plants.length?plants.map(s=>esc(s.part.name)).join(', '):'no power plant'}${pct!==100?` · ${pct}%`:''}</span></div>
+  <div class="pwnum"><small>In use</small><strong>${fmt(st.draw)}</strong><span>${short>0?`<b class="bad">Short by ${fmt(short)}</b>`:`${fmt(st.out-st.draw)} spare`}</span></div>
+  <div class="pwbar">${segBar(st.out?Math.min(100,100*st.draw/st.out):100,short>0?'red':'')}</div></div>
+  ${st.rP?'':'<p class="note">Give the power plant an Output rating on the blueprint for these numbers to mean anything.</p>'}
+  <h4>Power plant critical hit</h4>
+  <div class="seg pwsev" role="group" aria-label="Power plant critical hit severity">${PSEV.map((p,v)=>`<button data-act="pwSev" data-v="${v}" aria-pressed="${sev===v}" ${ed?'':'disabled'} title="${esc(p.t)}">${v?'Sev '+v:'None'}</button>`).join('')}</div>
+  <p class="small">${sev==='c'?`Custom output: ${fmt(L.pcustom)}%.`:`<b>${sev?'Severity '+sev:'Undamaged'}:</b> ${esc(PSEV[+sev].t)}${+sev>=5?'. Apply the extra Hull Severity on the Hull section below.':''}`}</p>
+  <div class="row pwrow"><label class="f">Or set output (%)<input type="number" min="0" max="200" step="5" value="${sev==='c'?fmt(L.pcustom):Math.round(100*(PSEV[+sev]||PSEV[0]).f)}" data-on="pwCustom" ${ed?'':'disabled'}></label>
+   <label class="check"><input type="checkbox" data-on="pwOver" ${L.pover?'checked':''} ${sw?'':'disabled'}> Overload plant (+10%, Engineer (power) 10+)</label></div>
+  <h4>Systems drawing power</h4>
+  <table class="pwtable"><thead><tr><th>System</th><th class="n">Power</th><th>Status</th><th></th></tr></thead><tbody>${users.map(s=>{const p=s.part,dead=p.status==='destroyed',off=p.status==='offline';
+   return `<tr class="${off?'off':dead?'dead':''}"><td><b>${esc(p.name)}</b><small>${esc((SYS_TYPES[s.type]||SYS_TYPES.utility).label)}</small></td><td class="n">${fmt(+p.power||0)}</td><td>${dead?'Destroyed':off?'Off':p.status==='damaged'?'On (damaged)':'On'}</td>
+    <td class="n">${dead?'':`<button class="btn small ${off?'':'alt'}" data-act="pwToggle" data-id="${s.id}" ${sw?'':'disabled'}>${off?'Turn on':'Turn off'}</button>`}</td></tr>`}).join('')||'<tr><td colspan="4" class="muted">No system has a power draw set.</td></tr>'}</tbody></table>
+  ${short>0&&sw?`<div class="acts"><button class="btn" data-act="pwShed">Switch off enough to fit</button><span class="muted small">Least vital first: utilities, sensors, weapons, then the jump drive.</span></div>`:''}
+  <p class="muted small">Switching systems off or back on takes an Engineer (power) check and a round in combat (Offline System).</p>`}
+function loSectionsHTML(L,st){const sec=(k,title,sub,body)=>`<details class="frame losec" data-sec="${k}" id="lo-${k}" ${LO_OPEN[k]?'open':''}><summary class="ptitle">${title} <span class="muted small">${sub}</span><i class="chev"></i></summary><div class="losecbody">${body}</div></details>`;
+ const S=DB.set,short=st.draw-st.out;
+ return sec('power','Power',st.rP?`${fmt(st.draw)} / ${fmt(st.out)}${short>0?' · short':''}`:'',powerHTML(L,st))
+  +sec('fuel','Fuel',`${fmt(DB.fuel)} / ${fmt(S.fuelCap)} t`,LO_OPEN.fuel?embedPage('fuel'):'')
+  +sec('hull','Hull & Repairs',`${fmt(DB.hull)} / ${fmt(S.hullMax)}`,LO_OPEN.hull?embedPage('hull'):'')}
+/* the fuel and hull pages' buttons work from here too */
+for(const k of ['fuel','hull'])for(const [n,f] of Object.entries(ACTS[k]||{}))if(!ACTS.loadout[n])ACTS.loadout[n]=f;
+document.addEventListener('toggle',e=>{const d=e.target;if(!(d instanceof HTMLDetailsElement)||!d.classList.contains('losec'))return;const k=d.dataset.sec,was=!!LO_OPEN[k];LO_OPEN[k]=d.open;try{localStorage.setItem('hub-lo-open',JSON.stringify(LO_OPEN))}catch(x){}if(d.open&&!was&&(k==='fuel'||k==='hull'))render()},true);
+setInterval(()=>{if(!loJump||current!=='loadout')return;const el=document.getElementById('lo-'+loJump);loJump=null;if(el){el.open=true;el.scrollIntoView({block:'start'})}},250);

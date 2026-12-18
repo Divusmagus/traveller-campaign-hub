@@ -343,3 +343,17 @@ a.lorelink{color:#5fe0f2;text-decoration:underline;text-underline-offset:2px}a.l
 .lepic{align-items:flex-end}
 
 .startopts{display:flex;flex-direction:column;gap:6px;margin:8px 0 12px}
+
+/* ship systems: power, fuel and hull sections */
+.losec>summary{cursor:pointer;list-style:none}.losec>summary::-webkit-details-marker{display:none}
+.losec>summary .muted{margin-left:8px;text-transform:none;letter-spacing:0}
+.losec:not([open])>summary{margin-bottom:0}.losecbody{padding-top:6px}
+.losecbody .grid2{margin-top:0}
+.pwtop{display:grid;grid-template-columns:auto auto 1fr;gap:18px;align-items:center;margin-bottom:10px}
+.pwnum small{display:block;font:600 12px 'Barlow Condensed',sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#8ea4b0}
+.pwnum strong{font:600 30px 'Barlow Condensed',sans-serif;color:#e3eef4}.pwnum strong.bad{color:#ff6b74}.pwnum span{display:block;font-size:13px;color:#9fb6c3}
+.pwsev{flex-wrap:wrap}.pwrow{align-items:flex-end;gap:16px}
+.pwtable{width:100%;border-collapse:collapse;margin:6px 0 10px}.pwtable th{text-align:left;font:600 12px 'Barlow Condensed',sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#8ea4b0;padding:4px 6px;border-bottom:1px solid #1d2d38}
+.pwtable td{padding:6px;border-bottom:1px solid #14232d;vertical-align:middle}.pwtable td small{display:block;color:#7f98a5;font-size:12px}.pwtable .n{text-align:right}
+.pwtable tr.off td{opacity:.6}.pwtable tr.off td:last-child{opacity:1}.pwtable tr.dead td{opacity:.4;text-decoration:line-through}
+@media(max-width:640px){.pwtop{grid-template-columns:1fr 1fr}.pwbar{grid-column:1/-1}}
