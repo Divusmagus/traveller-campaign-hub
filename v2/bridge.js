@@ -102,7 +102,10 @@ function r20Cmd(target,data){if(!r20On())return;const ship=target==='ship',p=shi
 function r20Desc(d){return d.a==='credits'?`Credits ${d.change>=0?'+':'−'}${Math.abs(d.change)} (was ${d.was})${d.reason?': '+d.reason:''}`:d.a==='additem'?`Add ${d.item.qty>1?d.item.qty+' × ':''}${d.item.name}`:d.a==='stored'?`Confirm ${d.name} stored`:d.a==='unstore'?`Return ${d.name}`:d.a==='study'?`Study ${d.skill||'none'}: ${d.periods} periods, ${d.weeks} weeks${d.raise?`, ${d.raise} to ${d.level}`:''}`:d.a==='injury'?`${d.char} −${d.amount}`:d.a==='heal'?'Heal characteristic damage':d.a==='hull'?`Hull ${d.now}`:d.a==='shield'?`Shields ${d.now}`:d.a==='crit'?`${d.loc} Severity ${d.sev}`:d.a}
 /* ...the chat command the userscript sends: the sheet decodes the data in its fromhub worker */
 const kdata=o=>'KDATA'+btoa(unescape(encodeURIComponent(JSON.stringify(o))));
-const r20CmdText=it=>`%{${it.to}|fromhub||${kdata({v:1,...it.data})}}`;
+/* every outbox item goes to Roll20 as one "!hub KDATA…" line; the HubBridge mod does the rest and confirms it */
+const r20CmdText=it=>'!hub '+kdata(it.k==='cmd'?{v:1,...it.data,id:it.id,to:it.to}:{v:1,a:'chat',id:it.id,title:it.title,text:it.text,gm:!!it.gm,img:it.img||''});
+let R20ACK={};try{R20ACK=JSON.parse(localStorage.getItem('hub-r20-ack'))||{}}catch(e){}
+const saveAck=()=>{try{const k=Object.keys(R20ACK).sort((a,b)=>R20ACK[a].at-R20ACK[b].at).slice(-400),o={};k.forEach(x=>o[x]=R20ACK[x]);R20ACK=o;localStorage.setItem('hub-r20-ack',JSON.stringify(o))}catch(e){}};
 
 /* every hub action that writes a history line also goes to Roll20 chat, by the page it came from */
 let r20Mute=0;
@@ -121,27 +124,31 @@ function r20Diff(){const r=R20LIVE();
 
 /* ---------- the link to the GM's Roll20 tab ---------- */
 const R20_ORIGIN=/^https:\/\/app\.roll20\.net$/;
-const R20={win:null,origin:'',seen:0,sent:new Set()};
+const R20={win:null,origin:'',seen:0,sent:new Set(),at:{}};
 try{JSON.parse(localStorage.getItem('hub-r20-sent')||'[]').forEach(x=>R20.sent.add(x))}catch(e){}
 const saveSent=()=>{try{localStorage.setItem('hub-r20-sent',JSON.stringify([...R20.sent].slice(-400)))}catch(e){}};
 function r20Pending(){const r=R20LIVE();return [...r.out,...R20LOCAL].filter(x=>!R20.sent.has(x.id)).sort((a,b)=>a.at-b.at)}
 function r20Flush(){if(!gm()||!R20.win||!r20On())return;const list=r20Pending();if(!list.length)return;
- try{R20.win.postMessage({hub20:'out',msgs:list.map(x=>({id:x.id,kind:x.k,gm:!!x.gm,title:x.title,text:x.text,img:x.img||'',to:x.to||'',cmd:x.k==='cmd'?r20CmdText(x):''}))},R20.origin)}catch(e){R20.win=null}}
+ try{R20.win.postMessage({hub20:'out',msgs:list.map(x=>({id:x.id,cmd:r20CmdText(x)}))},R20.origin)}catch(e){R20.win=null}}
 addEventListener('message',e=>{if(!R20_ORIGIN.test(e.origin))return;const m=e.data;if(!m||typeof m!=='object')return;
  if(m.hub20==='hello'){R20.win=e.source;R20.origin=e.origin;R20.seen=Date.now();try{e.source.postMessage({hub20:'ready',version:typeof APP_VERSION!=='undefined'?APP_VERSION:''},e.origin)}catch(x){}r20Flush();if(current==='roll20')render()}
- else if(m.hub20==='sent'&&Array.isArray(m.ids)){m.ids.forEach(id=>R20.sent.add(String(id)));saveSent();R20.seen=Date.now();if(current==='roll20')render()}
+ else if(m.hub20==='sent'&&Array.isArray(m.ids)){m.ids.forEach(id=>{R20.sent.add(String(id));R20.at[String(id)]=Date.now()});saveSent();R20.seen=Date.now();if(current==='roll20')render()}
  else if(m.hub20==='in'&&Array.isArray(m.msgs)){R20.seen=Date.now();m.msgs.forEach(r20Inbox)}});
 if(window.opener)try{window.opener.postMessage({hub20:'hub-hello'},'https://app.roll20.net')}catch(e){}
 setInterval(r20Flush,4000);
 
 /* ---------- inbox: what the sheets report ---------- */
 let R20IN=[];try{R20IN=JSON.parse(localStorage.getItem('hub-r20-in'))||[]}catch(e){}
-const saveIn=()=>{try{localStorage.setItem('hub-r20-in',JSON.stringify(R20IN.slice(-150)))}catch(e){}};
+const saveIn=()=>{try{localStorage.setItem('hub-r20-in',JSON.stringify(R20IN.slice(-400)))}catch(e){}};
 const findPlayer=name=>{const n=normSk(name);return DB.players.findIndex(p=>normSk(p.r20||p.name)===n||normSk(p.name)===n)};
-function r20Inbox(m){if(!gm()||!m||!m.d||typeof m.d!=='object')return;const key=String(m.id||'');if(key&&R20IN.some(x=>x.mid===key))return;
+function r20Inbox(m){if(!gm()||!m||!m.d||typeof m.d!=='object')return;const d=m.d;
+ if(d.t==='batch'){(Array.isArray(d.items)?d.items:[]).forEach(x=>r20Inbox({id:x.id,who:x.who,d:x.d}));return}
+ if(d.t==='ack'){R20ACK[String(d.id)]={ok:!!d.ok,note:String(d.what||''),at:Date.now()};saveAck();
+  if(!d.ok&&d.a==='credits'&&d.have!=null)r20Inbox({id:'ackfix-'+d.id,who:d.to,d:{t:'credits',was:+d.have,change:0,now:+d.have,reason:'the sheet did not have the amount the hub expected'}});
+  if(current==='roll20')render();return}
+ const key=String(m.id||d.n||'');if(key&&R20IN.some(x=>x.mid===key))return;
  const it={id:uid(),mid:key,at:Date.now(),who:String(m.who||'').slice(0,80),d:m.d,st:'new',note:''};R20IN.push(it);saveIn();r20Apply(it)}
 async function r20Apply(it){const d=it.d,done=(st,note)=>{it.st=st;it.note=note;saveIn();if(current==='roll20'||current==='crewstats')render()};
- if(d.t==='ack'){if(d.ok)return done('ok','Sheet confirmed');return done('warn','The sheet refused: '+(d.a==='credits'?`it has Cr ${d.have} on hand. Use Credits on the Roll20 bridge page to settle it.`:'see Roll20 chat'))}
  if(d.t==='note')return done('ok','Message only');
  const shipMsg=['crit','crit6','critclear','hull','shield'].includes(d.t);
  if(shipMsg){if(!DB.set.r20ship||normSk(it.who)!==normSk(DB.set.r20ship))return done('skip','Not your ship sheet ('+(DB.set.r20ship?'set to '+DB.set.r20ship:'set the ship sheet name in GM Settings')+')');
@@ -157,10 +164,10 @@ async function r20Apply(it){const d=it.d,done=(st,note)=>{it.st=st;it.note=note;
   p.st={c,sk:(d.skills||[]).map(x=>({s:String(x.s||'').slice(0,40),sp:String(x.sp||'').slice(0,40),l:+x.lvl||0})).filter(x=>x.s),sp:String(d.species||'').slice(0,40),car:String(d.career||'').slice(0,40),rank:String(d.rank||'').slice(0,20),at:new Date().toISOString(),src:'sheet'};
   r20Mute++;try{commit(`${p.name}'s stats updated from Roll20`)}finally{r20Mute--}return done('ok','Stats saved')}
  if(d.t==='credits'){const hub=p.credits,r=R20LIVE(),k=p.id||String(i);
-  if(+d.was!==hub){const pick=await dialog('Credits do not match',`<p>${esc(p.name)}'s sheet went from <b>Cr ${d.was}</b> to <b>Cr ${d.now}</b>${d.reason?' ('+esc(d.reason)+')':''}.</p><p>The hub has <b>Cr ${hub}</b> for them. Which is right?</p>`,[{label:'Decide later',cls:'alt',value:null},{label:`Hub (Cr ${hub}${d.change?(d.change>0?' + ':' − ')+Math.abs(d.change):''})`,cls:'alt',value:'hub'},{label:`Sheet (Cr ${d.now})`,value:'sheet'}]);
+  if(+d.was!==hub){const pick=await dialog('Credits do not match',`<p>${+d.change?`${esc(p.name)}'s sheet went from <b>Cr ${d.was}</b> to <b>Cr ${d.now}</b>${d.reason?' ('+esc(d.reason)+')':''}.`:`${esc(p.name)}'s sheet has <b>Cr ${d.now}</b>${d.reason?' ('+esc(d.reason)+')':''}.`}</p><p>The hub has <b>Cr ${hub}</b> for them. Which is right?</p>`,[{label:'Decide later',cls:'alt',value:null},{label:`Hub (Cr ${hub}${d.change?(d.change>0?' + ':' − ')+Math.abs(d.change):''})`,cls:'alt',value:'hub'},{label:`Sheet (Cr ${d.now})`,value:'sheet'}]);
    if(!pick)return done('ask',`Sheet Cr ${d.was} → ${d.now}, hub Cr ${hub}`);
    r20Mute++;try{if(pick==='sheet'){p.credits=+d.now;r.cr[k]=p.credits;commit(`${p.name}'s credits set to Cr ${p.credits} to match the Roll20 sheet`)}
-   else{const want=Math.max(0,hub+(+d.change||0));p.credits=want;r.cr[k]=want;r20Cmd(i,{a:'credits',was:+d.now,change:want-(+d.now),reason:'Matched to the hub'});commit(`${p.name}'s credits: Cr ${hub} ${d.change>=0?'+':'−'} ${Math.abs(d.change)} = Cr ${want}; the sheet is corrected to match`)}}finally{r20Mute--}
+   else{const want=Math.max(0,hub+(+d.change||0));p.credits=want;r.cr[k]=want;r20Cmd(i,{a:'credits',was:+d.now,change:want-(+d.now),reason:'Matched to the hub'});commit(+d.change?`${p.name}'s credits: Cr ${hub} ${d.change>=0?'+':'−'} ${Math.abs(d.change)} = Cr ${want}; the sheet is corrected to match`:`${p.name}'s sheet corrected to Cr ${want} to match the hub`)}}finally{r20Mute--}
    return done('ok','Settled: '+pick)}
   if(hub>0&&Math.abs(+d.change)>=hub*.25||hub===0&&+d.change>0){if(!await confirmDlg('Large credits change',`${p.name}: Cr ${d.was} ${d.change>=0?'+':'−'} ${Math.abs(d.change)} = Cr ${d.now}${d.reason?' ('+d.reason+')':''}. That is ${hub?Math.round(Math.abs(d.change)/hub*100)+'% of their balance':'their first credits'}. Apply it on the hub?`,'Apply'))return done('ask','Waiting for your confirmation')}
   r20Mute++;try{p.credits=+d.now;r.cr[k]=p.credits;commit(`${p.name}: Cr ${d.was} ${d.change>=0?'+':'−'} ${Math.abs(d.change)} = Cr ${d.now}${d.reason?' ('+d.reason+')':''} (from Roll20)`)}finally{r20Mute--}return done('ok','Credits now Cr '+p.credits)}
@@ -193,8 +200,9 @@ page('roll20','Roll20 Bridge',()=>{const live=R20.win&&Date.now()-R20.seen<60000
   <p class="small muted">${pend.length} waiting to send.</p>${DB.set.r20game?`<p><a href="${esc(DB.set.r20game)}" target="_blank" rel="noopener">Open the Roll20 game</a></p>`:''}
   <div class="acts"><button class="alt" data-act="resend" ${pend.length?'':'disabled'}>Send now</button><button class="alt danger" data-act="clearOut" ${pend.length?'':'disabled'}>Drop unsent</button></div></div>
  <div class="card"><h3>From Roll20</h3>${R20IN.length?`<div class="list r20in">${R20IN.slice().reverse().slice(0,40).map(x=>`<div class="item" style="--lc:${x.st==='ok'?'#5fd6e6':x.st==='ask'?'#ffb84a':x.st==='warn'?'#ff4a55':'#33495a'}"><div class="meta">${esc(new Date(x.at).toLocaleString())} · ${esc(x.who)} · ${esc(x.d.t)}</div>${esc(x.note)}${x.st==='ask'?` <button class="btn small" data-act="inApply" data-id="${x.id}">Apply</button> <button class="btn small alt" data-act="inDrop" data-id="${x.id}">Dismiss</button>`:''}</div>`).join('')}</div>`:'<p class="empty">Nothing yet.</p>'}</div></div>
- <div class="card"><h3>To Roll20</h3>${all.length?`<div class="list">${all.map(x=>`<div class="item" style="--lc:${R20.sent.has(x.id)?'#33495a':'#ffb84a'}"><div class="meta">${esc(longDate(x.day))} · ${x.k==='cmd'?'Sheet: '+esc(x.to):esc(x.title)} · ${x.gm?'GM only':'everyone'} · ${R20.sent.has(x.id)?'sent':'waiting'}</div>${esc(x.text)}</div>`).join('')}</div>`:'<p class="empty">Nothing sent yet.</p>'}</div>`)},{gm:true,acts:{
+ <div class="card"><h3>To Roll20</h3>${all.length?`<div class="list">${all.map(x=>`<div class="item" style="--lc:${R20.sent.has(x.id)?'#33495a':'#ffb84a'}"><div class="meta">${esc(longDate(x.day))} · ${x.k==='cmd'?'Sheet: '+esc(x.to):esc(x.title)} · ${x.gm?'GM only':'everyone'} · ${r20Status(x)}</div>${esc(x.text)}${R20ACK[x.id]&&!R20ACK[x.id].ok?`<div class="bad small">${esc(R20ACK[x.id].note)}</div>`:''}${r20Late(x)?` <button class="btn small" data-act="resendOne" data-id="${x.id}">Resend</button>`:''}</div>`).join('')}</div>`:'<p class="empty">Nothing sent yet.</p>'}</div>`)},{gm:true,acts:{
  resend(){r20Flush();toast(R20.win?'Sent.':'Not connected to Roll20.')},
+ resendOne(b){R20.sent.delete(b.dataset.id);delete R20.at[b.dataset.id];saveSent();r20Flush();render()},
  async clearOut(){if(!await confirmDlg('Drop unsent messages','They will not be sent to Roll20.','Drop',true))return;r20Pending().forEach(x=>R20.sent.add(x.id));saveSent();render()},
  inApply(b){const x=R20IN.find(y=>y.id===b.dataset.id);if(x)r20Apply(x)},inDrop(b){const x=R20IN.find(y=>y.id===b.dataset.id);if(x){x.st='skip';x.note='Dismissed';saveIn();render()}}}});
 
@@ -223,3 +231,14 @@ Object.assign(ACTS['gm-settings'],{
   CHS.forEach(k=>{const bv=document.querySelector(`[data-stb="${i}"][data-c="${k}"]`).value,iv=document.querySelector(`[data-sti="${i}"][data-c="${k}"]`).value;if(bv!=='')c[k]={b:Math.max(0,Math.round(+bv)),i:Math.max(0,Math.round(+iv||0)),a:old&&old.c[k]?+old.c[k].a||0:0}});
   const sk=document.querySelector(`[data-stsk="${i}"]`).value.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const m=/^(.+?)(?:\s*\((.+)\))?\s+(-?\d+)$/.exec(l);return m?{s:m[1].trim(),sp:(m[2]||'').trim(),l:+m[3]}:null}).filter(Boolean);
   p.st={...(old||{}),c,sk,at:new Date().toISOString(),src:'gm'};r20Mute++;try{commit(`Edited ${p.name}'s stats`)}finally{r20Mute--}}});
+
+/* outbox item status: waiting to send, sent, confirmed by the mod, refused, or no confirmation after a minute */
+function r20Status(x){const a=R20ACK[x.id];if(a)return a.ok?'<span class="good">done</span>':'<span class="bad">refused</span>';if(!R20.sent.has(x.id))return 'waiting to send';return r20Late(x)?'<span class="bad">no confirmation</span>':'sent, waiting for Roll20'}
+const r20Late=x=>!R20ACK[x.id]&&R20.sent.has(x.id)&&(!R20.at[x.id]||Date.now()-R20.at[x.id]>60000);
+
+/* handouts: [[3504|text]] and [[Page title]] links become links back to the hub */
+function hubLinkHTML(t){const base=location.origin+location.pathname;
+ return String(t||'').split(/\n{2,}/).map(par=>'<p>'+esc(par).replace(/\[\[([^\]|]+?)(?:\|([^\]]+))?\]\]/g,(m,a,b)=>{a=a.trim();
+  if(/^\d{4}$/.test(a))return `<a href="${base}#chart/${a}">${b||a}</a>`;const pg=(DB.lorePages||[]).find(p=>normSk(p.title)===normSk(a));return pg?`<a href="${base}#lore/${pg.id}">${b||a}</a>`:(b||a)}).replace(/\n/g,'<br>')+'</p>').join('')}
+function r20Handout(name,html,gmHtml,players,img){if(!r20On())return toast('Turn on the Roll20 bridge in GM Settings first.');
+ r20Queue({k:'cmd',ty:'lore',to:'',title:'Handout',text:'Handout: '+name,data:{a:'handout',name:String(name).slice(0,120),html,gmnotes:gmHtml||'',players:!!players,img:img||''},gm:true});persist();toast('Handout queued for Roll20.')}
