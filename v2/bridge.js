@@ -130,11 +130,16 @@ const saveSent=()=>{try{localStorage.setItem('hub-r20-sent',JSON.stringify([...R
 function r20Pending(){const r=R20LIVE();return [...r.out,...R20LOCAL].filter(x=>!R20.sent.has(x.id)).sort((a,b)=>a.at-b.at)}
 function r20Flush(){if(!gm()||!R20.win||!r20On())return;const list=r20Pending();if(!list.length)return;
  try{R20.win.postMessage({hub20:'out',msgs:list.map(x=>({id:x.id,cmd:r20CmdText(x)}))},R20.origin)}catch(e){R20.win=null}}
+/* the hub answers Roll20 only once the campaign has loaded, so nothing from Roll20 is applied to half-loaded data */
+const r20Loaded=()=>!(typeof online==='function'&&online()&&!(NET.lastSync>0));
 addEventListener('message',e=>{if(!R20_ORIGIN.test(e.origin))return;const m=e.data;if(!m||typeof m!=='object')return;
- if(m.hub20==='hello'){R20.win=e.source;R20.origin=e.origin;R20.seen=Date.now();try{e.source.postMessage({hub20:'ready',version:typeof APP_VERSION!=='undefined'?APP_VERSION:''},e.origin)}catch(x){}r20Flush();if(current==='roll20')render()}
+ if(!r20Loaded()){if(m.hub20==='in'&&Array.isArray(m.msgs))R20WAIT.push(...m.msgs);return}
+ if(m.hub20==='hello'){if(gm()&&!DB.set.r20on&&!DB.locked){DB.set.r20on=true;r20Mute++;try{commit('Roll20 bridge turned on: Roll20 linked to the hub')}finally{r20Mute--}toast('Roll20 linked: the bridge is now on.')}R20.win=e.source;R20.origin=e.origin;R20.seen=Date.now();try{e.source.postMessage({hub20:'ready',version:typeof APP_VERSION!=='undefined'?APP_VERSION:''},e.origin)}catch(x){}r20Flush();if(current==='roll20')render()}
  else if(m.hub20==='sent'&&Array.isArray(m.ids)){m.ids.forEach(id=>{R20.sent.add(String(id));R20.at[String(id)]=Date.now()});saveSent();R20.seen=Date.now();if(current==='roll20')render()}
  else if(m.hub20==='in'&&Array.isArray(m.msgs)){R20.seen=Date.now();m.msgs.forEach(r20Inbox)}});
-if(window.opener)try{window.opener.postMessage({hub20:'hub-hello'},'https://app.roll20.net')}catch(e){}
+const R20WAIT=[];
+setInterval(()=>{if(!r20Loaded())return;if(R20WAIT.length&&gm())R20WAIT.splice(0).forEach(r20Inbox)},500);
+if(window.opener){const hh=setInterval(()=>{if(!r20Loaded())return;clearInterval(hh);try{window.opener.postMessage({hub20:'hub-hello'},'https://app.roll20.net')}catch(e){}},500)}
 setInterval(r20Flush,4000);
 
 /* ---------- inbox: what the sheets report ---------- */
@@ -146,7 +151,7 @@ function r20Inbox(m){if(!gm()||!m||!m.d||typeof m.d!=='object')return;const d=m.
  if(d.t==='ack'){R20ACK[String(d.id)]={ok:!!d.ok,note:String(d.what||''),at:Date.now()};saveAck();
   if(!d.ok&&d.a==='credits'&&d.have!=null)r20Inbox({id:'ackfix-'+d.id,who:d.to,d:{t:'credits',was:+d.have,change:0,now:+d.have,reason:'the sheet did not have the amount the hub expected'}});
   if(current==='roll20')render();return}
- const key=String(m.id||d.n||'');if(key&&R20IN.some(x=>x.mid===key))return;
+ const key=String(m.id||d.n||'');if(key){const old=R20IN.find(x=>x.mid===key);if(old&&old.st!=='ask')return;if(old)R20IN=R20IN.filter(x=>x!==old)}
  const it={id:uid(),mid:key,at:Date.now(),who:String(m.who||'').slice(0,80),d:m.d,st:'new',note:''};R20IN.push(it);saveIn();r20Apply(it)}
 async function r20Apply(it){const d=it.d,done=(st,note)=>{it.st=st;it.note=note;saveIn();if(current==='roll20'||current==='crewstats')render()};
  if(d.t==='note')return done('ok','Message only');
