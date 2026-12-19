@@ -186,7 +186,7 @@ page('cargo','Cargo',()=>{const S=DB.set,used=usedTons(),deck=deckHTML(),it=DB.i
 
 /* lockers and personal credits */
 let lockerOwner='0';
-const lockerNames=()=>DB.players.map((p,i)=>({id:String(i),name:p.player||'Player '+(i+1)})).concat([{id:'communal',name:'Communal'}]);
+const lockerNames=()=>DB.players.map((p,i)=>({id:String(i),name:p.name||p.player||'Character '+(i+1)})).concat([{id:'communal',name:'Communal'}]);
 const lockerName=id=>(lockerNames().find(x=>x.id===id)||{}).name||id;
 const lockerCanEdit=id=>!DB.locked&&(gm()||id==='communal'||id===String(DB.me));
 page('lockers','Lockers',()=>{const names=lockerNames(),list=DB.lockers.filter(x=>x.owner===lockerOwner),ok=lockerCanEdit(lockerOwner),idx=+lockerOwner,P=DB.players[idx];

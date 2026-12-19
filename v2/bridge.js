@@ -98,19 +98,22 @@ function r20Queue(it){if(!r20On())return;it={id:uid(),at:Date.now(),day:DB.calen
 function r20Say(ty,title,text,opt={}){const a=opt.secret?'gm':r20Aud(ty);if(a==='off'&&!opt.force)return;r20Queue({k:'chat',ty,title:String(title).slice(0,120),text:String(text).slice(0,1500),gm:a==='gm'||!!opt.gm,img:opt.img||''})}
 /* a command for a character sheet's hidden From hub button */
 function r20Cmd(target,data){if(!r20On())return;const ship=target==='ship',p=ship?null:DB.players[+target],name=ship?(DB.set.r20ship||''):(p&&(p.r20||p.name))||'';if(!name)return;
- r20Queue({k:'cmd',ty:ship?'ship':'sheet',to:name,title:ship?'Ship sheet':p.name,text:r20Desc(data),data:{id:uid(),...data},gm:true})}
+ r20Queue({k:'cmd',ty:ship?'ship':'sheet',to:name,pi:ship?null:+target,title:ship?'Ship sheet':p.name,text:r20Desc(data),data:{id:uid(),...data},gm:true})}
 function r20Desc(d){return d.a==='credits'?`Credits ${d.change>=0?'+':'−'}${Math.abs(d.change)} (was ${d.was})${d.reason?': '+d.reason:''}`:d.a==='additem'?`Add ${d.item.qty>1?d.item.qty+' × ':''}${d.item.name}`:d.a==='stored'?`Confirm ${d.name} stored`:d.a==='unstore'?`Return ${d.name}`:d.a==='study'?`Study ${d.skill||'none'}: ${d.periods} periods, ${d.weeks} weeks${d.raise?`, ${d.raise} to ${d.level}`:''}`:d.a==='injury'?`${d.char} −${d.amount}`:d.a==='heal'?'Heal characteristic damage':d.a==='hull'?`Hull ${d.now}`:d.a==='shield'?`Shields ${d.now}`:d.a==='crit'?`${d.loc} Severity ${d.sev}`:d.a}
 /* ...the chat command the userscript sends: the sheet decodes the data in its fromhub worker */
 const kdata=o=>'KDATA'+btoa(unescape(encodeURIComponent(JSON.stringify(o))));
 /* every outbox item goes to Roll20 as one "!hub KDATA…" line; the HubBridge mod does the rest and confirms it */
-const r20CmdText=it=>'!hub '+kdata(it.k==='cmd'?{v:1,...it.data,id:it.id,to:it.to}:{v:1,a:'chat',id:it.id,title:it.title,text:it.text,gm:!!it.gm,img:it.img||''});
+const r20To=it=>{const p=it.pi!=null&&DB.players[it.pi];return p?(p.r20||p.name):it.ty==='ship'?(DB.set.r20ship||it.to):it.to};
+const r20CmdText=it=>'!hub '+kdata(it.k==='cmd'?{v:1,...it.data,id:it.id,to:r20To(it)}:{v:1,a:'chat',id:it.id,title:it.title,text:it.text,gm:!!it.gm,img:it.img||''});
 let R20ACK={};try{R20ACK=JSON.parse(localStorage.getItem('hub-r20-ack'))||{}}catch(e){}
 const saveAck=()=>{try{const k=Object.keys(R20ACK).sort((a,b)=>R20ACK[a].at-R20ACK[b].at).slice(-400),o={};k.forEach(x=>o[x]=R20ACK[x]);R20ACK=o;localStorage.setItem('hub-r20-ack',JSON.stringify(o))}catch(e){}};
 
 /* every hub action that writes a history line also goes to Roll20 chat, by the page it came from */
 let r20Mute=0;
+/* only changes someone just made go to chat: the hub's own tidy-ups when it loads stay quiet */
+let r20UserAt=0;['click','change','keydown','pointerdown'].forEach(ev=>addEventListener(ev,()=>{r20UserAt=Date.now()},true));
 const _commitBase=commit;
-commit=function(text,secret){try{if(r20On()){r20Diff();if(text&&!r20Mute){const ty=R20_PAGE[current]||'other';r20Say(ty,(PAGES[current]||{}).label||'Hub',text,{secret})}}}catch(e){console.error(e)}return _commitBase(text,secret)};
+commit=function(text,secret){try{if(r20On()){r20Diff();if(text&&!r20Mute&&Date.now()-r20UserAt<15000){const ty=R20_PAGE[current]||'other';r20Say(ty,(PAGES[current]||{}).label||'Hub',text,{secret})}}}catch(e){console.error(e)}return _commitBase(text,secret)};
 /* credits, Hull and critical hits changed on the hub are sent to the sheets */
 function r20Diff(){const r=R20LIVE();
  DB.players.forEach((p,i)=>{const k=p.id||String(i),was=r.cr[k];if(was===undefined){r.cr[k]=p.credits;return}if(was!==p.credits){r20Cmd(i,{a:'credits',was,change:p.credits-was,reason:'Campaign hub'});r.cr[k]=p.credits}});
@@ -164,7 +167,12 @@ async function r20Apply(it){const d=it.d,done=(st,note)=>{it.st=st;it.note=note;
    const L=critTable().find(c=>normSk(c.name)===normSk(d.loc)||normSk(c.id)===normSk(d.loc));if(!L)return done('warn','Unknown location '+d.loc);
    if(d.t==='crit6'){commit(`Roll20: ${L.name} hit again at Severity 6: 6D extra damage rolled in Roll20`);return done('ok','Logged')}
    setCritSev(L.id,Math.max(1,Math.min(6,+d.sev||1)));r.cs=null;commit(`Roll20: critical hit, ${L.name} Severity ${d.sev}: ${critEffect(L.id,+d.sev)}`);return done('ok',L.name+' Severity '+d.sev)}finally{r20Mute--}}
- const i=findPlayer(it.who),p=DB.players[i];if(!p)return done('ask','No hub character is called '+it.who+'. Set their Roll20 name in GM Settings, Players and characters, then press Apply.');
+ let i=findPlayer(it.who);
+ if(i<0&&it.who){const pick=await dialog('Which character is this?',`<p>A Roll20 sheet called <b>${esc(it.who)}</b> sent ${esc(d.t==='stats'?'its stats':d.t==='store'?'an item to store':d.t==='credits'?'a credits change':'a message')}, but no hub character is linked to that name.</p><label class="f">Hub character<select id="r20Link">${DB.players.map((q,k)=>`<option value="${k}">${esc(q.name)}${q.player?' ('+esc(q.player)+')':''}${q.r20?' · now linked to '+esc(q.r20):''}</option>`).join('')}</select></label><p class="muted small">The hub remembers this, so later messages from ${esc(it.who)} go straight to that character.</p>`,[{label:'Decide later',cls:'alt',value:null},{label:'Link and apply',value:()=>+$('r20Link').value}]);
+  if(pick!=null&&DB.players[pick]){DB.players[pick].r20=it.who;i=pick;r20Mute++;try{commit(`Linked Roll20 character ${it.who} to ${DB.players[pick].name}`)}finally{r20Mute--}
+   setTimeout(()=>R20IN.filter(x=>x!==it&&x.st==='ask'&&normSk(x.who)===normSk(it.who)).forEach(r20Apply),300)}}
+ const p=DB.players[i];if(p&&it.who&&normSk(p.r20||'')!==normSk(it.who))p.r20=it.who;   // answer the sheet by the name it really has
+ if(!p)return done('ask','No hub character is linked to the Roll20 sheet '+it.who+'. Press Apply to choose one.');
  if(d.t==='stats'){const c={};CHS.forEach(k=>{const x=(d.chars||{})[k];if(x)c[k]={b:+x.base||0,i:Math.max(0,+x.inj||0),a:(+x.dm||0)-chDM((+x.cur||0))}});
   p.st={c,sk:(d.skills||[]).map(x=>({s:String(x.s||'').slice(0,40),sp:String(x.sp||'').slice(0,40),l:+x.lvl||0})).filter(x=>x.s),sp:String(d.species||'').slice(0,40),car:String(d.career||'').slice(0,40),rank:String(d.rank||'').slice(0,20),at:new Date().toISOString(),src:'sheet'};
   r20Mute++;try{commit(`${p.name}'s stats updated from Roll20`)}finally{r20Mute--}return done('ok','Stats saved')}
@@ -207,7 +215,7 @@ page('roll20','Roll20 Bridge',()=>{const live=R20.win&&Date.now()-R20.seen<60000
  <div class="card"><h3>From Roll20</h3>${R20IN.length?`<div class="list r20in">${R20IN.slice().reverse().slice(0,40).map(x=>`<div class="item" style="--lc:${x.st==='ok'?'#5fd6e6':x.st==='ask'?'#ffb84a':x.st==='warn'?'#ff4a55':'#33495a'}"><div class="meta">${esc(new Date(x.at).toLocaleString())} · ${esc(x.who)} · ${esc(x.d.t)}</div>${esc(x.note)}${x.st==='ask'?` <button class="btn small" data-act="inApply" data-id="${x.id}">Apply</button> <button class="btn small alt" data-act="inDrop" data-id="${x.id}">Dismiss</button>`:''}</div>`).join('')}</div>`:'<p class="empty">Nothing yet.</p>'}</div></div>
  <div class="card"><h3>To Roll20</h3>${all.length?`<div class="list">${all.map(x=>`<div class="item" style="--lc:${R20.sent.has(x.id)?'#33495a':'#ffb84a'}"><div class="meta">${esc(longDate(x.day))} · ${x.k==='cmd'?'Sheet: '+esc(x.to):esc(x.title)} · ${x.gm?'GM only':'everyone'} · ${r20Status(x)}</div>${esc(x.text)}${R20ACK[x.id]&&!R20ACK[x.id].ok?`<div class="bad small">${esc(R20ACK[x.id].note)}</div>`:''}${r20Late(x)?` <button class="btn small" data-act="resendOne" data-id="${x.id}">Resend</button>`:''}</div>`).join('')}</div>`:'<p class="empty">Nothing sent yet.</p>'}</div>`)},{gm:true,acts:{
  resend(){r20Flush();toast(R20.win?'Sent.':'Not connected to Roll20.')},
- resendOne(b){R20.sent.delete(b.dataset.id);delete R20.at[b.dataset.id];saveSent();r20Flush();render()},
+ resendOne(b){const id=b.dataset.id;R20.sent.delete(id);delete R20.at[id];delete R20ACK[id];saveSent();saveAck();r20Flush();render()},
  async clearOut(){if(!await confirmDlg('Drop unsent messages','They will not be sent to Roll20.','Drop',true))return;r20Pending().forEach(x=>R20.sent.add(x.id));saveSent();render()},
  inApply(b){const x=R20IN.find(y=>y.id===b.dataset.id);if(x)r20Apply(x)},inDrop(b){const x=R20IN.find(y=>y.id===b.dataset.id);if(x){x.st='skip';x.note='Dismissed';saveIn();render()}}}});
 
@@ -217,7 +225,7 @@ function r20SettingsHTML(sec){const S=DB.set,A=S.r20aud||{};
   <div class="row"><label class="f grow">Ship sheet's character name in Roll20<input id="r20ship" maxlength="80" value="${esc(S.r20ship||'')}" placeholder="The exact name of the ship's character sheet"></label><label class="f grow">Roll20 game link<input id="r20game" maxlength="300" value="${esc(S.r20game||'')}" placeholder="https://app.roll20.net/editor/…"></label></div>
   <p class="muted small">Ship messages from any other character (enemy ships) are ignored.</p>
   <h4>Who sees each kind of hub message in Roll20 chat</h4><div class="r20aud">${R20_TYPES.map(([k,l])=>`<label class="f">${esc(l)}<select data-aud="${k}"><option value="all" ${r20Aud(k)==='all'?'selected':''}>Everyone</option><option value="gm" ${r20Aud(k)==='gm'?'selected':''}>GM only</option><option value="off" ${r20Aud(k)==='off'?'selected':''}>Not sent</option></select></label>`).join('')}</div>
-  <h4>Characters</h4>${DB.players.map((p,i)=>`<div class="row"><b style="min-width:140px">${esc(p.name)}</b><label class="f grow">Roll20 character name<input data-r20n="${i}" maxlength="80" value="${esc(p.r20||'')}" placeholder="${esc(p.name)}"></label><label class="f grow">Sheet link<input data-r20u="${i}" maxlength="300" value="${esc(p.url||'')}" placeholder="https://app.roll20.net/…"></label><label class="f grow">Portrait link<input data-r20p="${i}" maxlength="400" value="${esc(p.pic||'')}" placeholder="https://…"></label></div>`).join('')}
+  <h4>Characters</h4><p class="muted small">Roll20 character name = the exact name of the character sheet in Roll20 (not the player's name). Leave it blank when the hub character has the same name. A sheet the hub doesn't know asks you which character it is the first time it sends something.</p>${DB.players.map((p,i)=>`<div class="row"><b style="min-width:140px">${esc(p.name)}</b><label class="f grow">Roll20 character name<input data-r20n="${i}" maxlength="80" value="${esc(p.r20||'')}" placeholder="Same as ${esc(p.name)}" title="The exact name of their character sheet in Roll20. Leave blank if it is the same as the hub character's name."></label><label class="f grow">Sheet link<input data-r20u="${i}" maxlength="300" value="${esc(p.url||'')}" placeholder="https://app.roll20.net/…"></label><label class="f grow">Portrait link<input data-r20p="${i}" maxlength="400" value="${esc(p.pic||'')}" placeholder="https://…"></label></div>`).join('')}
   <div class="acts"><button data-act="r20Save">Save bridge settings</button></div>`)+
  sec('rolldefs','Roll skills and characteristics','What each hub roll uses',`<p class="muted small">Separate choices with a semicolon. Write a skill with its characteristics, like <code>Profession (belter) + EDU|INT</code>, or a characteristic alone, like <code>EDU</code>. The roll menus list every choice for the roller, best first. Untrained is −3 (less with Jack-of-all-Trades).</p>
   ${Object.keys(ROLL_DEFAULTS).map(k=>`<div class="row"><label class="f grow">${esc(ROLL_DEFAULTS[k][0])}<input data-rdef="${k}" maxlength="300" value="${esc((S.rollDefs||{})[k]??ROLL_DEFAULTS[k][1])}"></label></div>`).join('')}
@@ -239,7 +247,7 @@ Object.assign(ACTS['gm-settings'],{
 
 /* outbox item status: waiting to send, sent, confirmed by the mod, refused, or no confirmation after a minute */
 function r20Status(x){const a=R20ACK[x.id];if(a)return a.ok?'<span class="good">done</span>':'<span class="bad">refused</span>';if(!R20.sent.has(x.id))return 'waiting to send';return r20Late(x)?'<span class="bad">no confirmation</span>':'sent, waiting for Roll20'}
-const r20Late=x=>!R20ACK[x.id]&&R20.sent.has(x.id)&&(!R20.at[x.id]||Date.now()-R20.at[x.id]>60000);
+const r20Late=x=>R20.sent.has(x.id)&&(R20ACK[x.id]?!R20ACK[x.id].ok:(!R20.at[x.id]||Date.now()-R20.at[x.id]>60000));
 
 /* handouts: [[3504|text]] and [[Page title]] links become links back to the hub */
 function hubLinkHTML(t){const base=location.origin+location.pathname;
