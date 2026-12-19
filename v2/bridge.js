@@ -174,7 +174,7 @@ async function r20Apply(it){const d=it.d,done=(st,note)=>{it.st=st;it.note=note;
  if(d.t==='store'){const x=d.item||{},name=String(x.name||'').slice(0,160);if(!name)return done('warn','No item name');
   const owner=d.where==='communal'?'communal':String(i),qty=Math.max(1,Math.round(+x.qty||1)),w=Math.max(0,+x.mass||0);
   const notes=[x.damage&&'Damage '+x.damage,x.range&&'Range '+x.range,x.magazine&&x.magazine!=='0'&&'Magazine '+x.magazine,x.ammo&&'Ammo: '+x.ammo,x.protection&&'Protection '+x.protection,x.tl&&x.tl!=='0'&&'TL '+x.tl,x.notes].filter(Boolean).join(' · ').slice(0,500);
-  DB.lockers.push({id:uid(),owner,name,qty,weight:w,notes,sheet:{kind:d.kind,item:x},from:p.name});
+  lockerAdd({id:uid(),owner,name,qty,weight:w,notes,sheet:{kind:d.kind,item:x},from:p.name});
   r20Cmd(i,{a:'stored',kind:d.kind,side:d.side||'',row:d.row,name,where:owner==='communal'?'communal':'personal'});
   r20Mute++;try{commit(`${p.name} stored ${qty>1?qty+' × ':''}${name} in ${owner==='communal'?'the communal locker':'their locker'} (from Roll20)`)}finally{r20Mute--}
   return done('ok','Stored in '+lockerName(owner))}
