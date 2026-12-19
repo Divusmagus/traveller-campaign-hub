@@ -148,7 +148,9 @@ setInterval(r20Flush,4000);
 /* ---------- inbox: what the sheets report ---------- */
 let R20IN=[];try{R20IN=JSON.parse(localStorage.getItem('hub-r20-in'))||[]}catch(e){}
 const saveIn=()=>{try{localStorage.setItem('hub-r20-in',JSON.stringify(R20IN.slice(-400)))}catch(e){}};
-const findPlayer=name=>{const n=normSk(name);return DB.players.findIndex(p=>normSk(p.r20||p.name)===n||normSk(p.name)===n)};
+/* names compare without case, spaces or punctuation, but keep their numbers: Traveller 1 is not Traveller 2 */
+const r20Name=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+const findPlayer=name=>{const n=r20Name(name);return DB.players.findIndex(p=>r20Name(p.r20||p.name)===n||r20Name(p.name)===n)};
 function r20Inbox(m){if(!gm()||!m||!m.d||typeof m.d!=='object')return;const d=m.d;
  if(d.t==='batch'){(Array.isArray(d.items)?d.items:[]).forEach(x=>r20Inbox({id:x.id,who:x.who,d:x.d}));return}
  if(d.t==='ack'){R20ACK[String(d.id)]={ok:!!d.ok,note:String(d.what||''),at:Date.now()};saveAck();
@@ -159,7 +161,7 @@ function r20Inbox(m){if(!gm()||!m||!m.d||typeof m.d!=='object')return;const d=m.
 async function r20Apply(it){const d=it.d,done=(st,note)=>{it.st=st;it.note=note;saveIn();if(current==='roll20'||current==='crewstats')render()};
  if(d.t==='note')return done('ok','Message only');
  const shipMsg=['crit','crit6','critclear','hull','shield'].includes(d.t);
- if(shipMsg){if(!DB.set.r20ship||normSk(it.who)!==normSk(DB.set.r20ship))return done('skip','Not your ship sheet ('+(DB.set.r20ship?'set to '+DB.set.r20ship:'set the ship sheet name in GM Settings')+')');
+ if(shipMsg){if(!DB.set.r20ship||r20Name(it.who)!==r20Name(DB.set.r20ship))return done('skip','Not your ship sheet ('+(DB.set.r20ship?'set to '+DB.set.r20ship:'set the ship sheet name in GM Settings')+')');
   const r=R20LIVE();r20Mute++;try{
    if(d.t==='hull'){const v=Math.max(0,Math.min(DB.set.hullMax,Math.round(+d.now)));DB.hull=v;r.cs=null;commit(`Roll20: Hull now ${v} / ${DB.set.hullMax}${d.crits?`, ${d.crits} Severity 1 critical hit${d.crits>1?'s':''} to roll on the sheet`:''}`);return done('ok','Hull set to '+v)}
    if(d.t==='shield'){const v=Math.max(0,Math.min(shieldMax(),Math.round(+d.now)));DB.shield=v;r.cs=null;commit(`Roll20: shields now ${v} / ${shieldMax()}`);return done('ok','Shields set to '+v)}
@@ -170,8 +172,8 @@ async function r20Apply(it){const d=it.d,done=(st,note)=>{it.st=st;it.note=note;
  let i=findPlayer(it.who);
  if(i<0&&it.who){const pick=await dialog('Which character is this?',`<p>A Roll20 sheet called <b>${esc(it.who)}</b> sent ${esc(d.t==='stats'?'its stats':d.t==='store'?'an item to store':d.t==='credits'?'a credits change':'a message')}, but no hub character is linked to that name.</p><label class="f">Hub character<select id="r20Link">${DB.players.map((q,k)=>`<option value="${k}">${esc(q.name)}${q.player?' ('+esc(q.player)+')':''}${q.r20?' · now linked to '+esc(q.r20):''}</option>`).join('')}</select></label><p class="muted small">The hub remembers this, so later messages from ${esc(it.who)} go straight to that character.</p>`,[{label:'Decide later',cls:'alt',value:null},{label:'Link and apply',value:()=>+$('r20Link').value}]);
   if(pick!=null&&DB.players[pick]){DB.players[pick].r20=it.who;i=pick;r20Mute++;try{commit(`Linked Roll20 character ${it.who} to ${DB.players[pick].name}`)}finally{r20Mute--}
-   setTimeout(()=>R20IN.filter(x=>x!==it&&x.st==='ask'&&normSk(x.who)===normSk(it.who)).forEach(r20Apply),300)}}
- const p=DB.players[i];if(p&&it.who&&normSk(p.r20||'')!==normSk(it.who))p.r20=it.who;   // answer the sheet by the name it really has
+   setTimeout(()=>R20IN.filter(x=>x!==it&&x.st==='ask'&&r20Name(x.who)===r20Name(it.who)).forEach(r20Apply),300)}}
+ const p=DB.players[i];if(p&&it.who&&r20Name(p.r20||'')!==r20Name(it.who))p.r20=it.who;   // answer the sheet by the name it really has
  if(!p)return done('ask','No hub character is linked to the Roll20 sheet '+it.who+'. Press Apply to choose one.');
  if(d.t==='stats'){const c={};CHS.forEach(k=>{const x=(d.chars||{})[k];if(x)c[k]={b:+x.base||0,i:Math.max(0,+x.inj||0),a:(+x.dm||0)-chDM((+x.cur||0))}});
   p.st={c,sk:(d.skills||[]).map(x=>({s:String(x.s||'').slice(0,40),sp:String(x.sp||'').slice(0,40),l:+x.lvl||0})).filter(x=>x.s),sp:String(d.species||'').slice(0,40),car:String(d.career||'').slice(0,40),rank:String(d.rank||'').slice(0,20),at:new Date().toISOString(),src:'sheet'};
