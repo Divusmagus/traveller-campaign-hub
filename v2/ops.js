@@ -20,7 +20,7 @@ page('missions','Mission Board',()=>{indexSystems();if(MISEDIT){const e=MISEDIT;
  else if(MISFOCUS){const el=$('mis-'+MISFOCUS);MISFOCUS=null;if(el){el.scrollIntoView({block:'center'});el.style.outline='2px solid #5fd6e6'}}},{acts:{
  new(){if(gmOK()){MISEDIT={newHex:null};render()}},
  handout(b){const m=DB.missions.find(x=>x.id===b.dataset.id);if(!m||!gmOK())return;const body=[m.hex!=null?`<p><b>Location:</b> <a href="${location.origin+location.pathname}#chart/${hexCode(m.hex)}">${esc(placeName(m.hex))}</a></p>`:'',m.deadline?`<p><b>Due:</b> ${esc(m.deadline)}</p>`:'',m.bonusEnabled?`<p><b>Bonus:</b> ${esc(money(m.bonusCredits))} per crew member</p>`:'',`<h3>Briefing</h3>${hubLinkHTML(m.briefing||'')}`,m.outcome&&(m.status==='completed'||m.status==='failed')?`<h3>Outcome</h3>${hubLinkHTML(m.outcome)}`:''].join('');
-  r20Handout('Mission: '+m.title,body,'',m.status!=='hidden')},edit(b){if(gmOK()){MISEDIT={id:b.dataset.id};render()}},cancel(){misDraft=null;render()},
+  r20Handout('Mission: '+m.title,body,'',m.status!=='hidden','','mission:'+m.id)},edit(b){if(gmOK()){MISEDIT={id:b.dataset.id};render()}},cancel(){misDraft=null;render()},
  onChart(b){const m=DB.missions.find(x=>x.id===b.dataset.id);if(m&&m.hex!=null){go('chart');requestAnimationFrame(()=>{showMission(m);flyTo(CX[m.hex],CY[m.hex],Math.max(V.s,1.6))})}},
  pin(b){const m=DB.missions.find(x=>x.id===b.dataset.id);if(!m||!gmOK())return;go('chart');requestAnimationFrame(()=>setPlacing(m))},
  save(){if(!gmOK())return;const title=$('mT').value.trim();if(!title)return toast('Give the mission a title.');const hc=$('mH').value.trim(),hex=hc?hexFromCode(hc):null;if(hc&&hex<0)return toast('Enter the hex as four digits, like 3536, or leave it blank.');

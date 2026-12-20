@@ -394,3 +394,15 @@ a.lorelink{color:#5fe0f2;text-decoration:underline;text-underline-offset:2px}a.l
 .pwtable tr.off td:nth-child(3){color:#7f98a5}
 .stat .meter+.meter{margin-top:6px}
 .stat .shnum{font-size:.62em;color:#5fd6e6;font-weight:600;white-space:nowrap}
+
+/* ship builder */
+.sbwrap{display:grid;grid-template-columns:220px 1fr;gap:16px;align-items:start}
+@media (max-width:820px){.sbwrap{grid-template-columns:1fr}}
+.sblist{display:flex;flex-direction:column;gap:4px}
+.sblist h4{margin:10px 0 2px}
+.sbitem{display:flex;align-items:center;gap:8px;text-align:left;padding:8px 10px;background:rgba(255,255,255,.02);border:1px solid #1d2d38;border-radius:6px;color:inherit;cursor:pointer}
+.sbitem.on{border-color:#5fd6e6;background:rgba(95,214,230,.08)}
+.sbitem span{flex:1}.sbitem small{color:#ffb84a;font-size:11px}
+.sbitem svg{width:18px;height:18px}
+.sbw{width:100%;border-collapse:collapse}.sbw th{text-align:left;font:600 12px 'Barlow Condensed',sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#8ea4b0;padding:4px}
+.sbw td{padding:3px}.sbw input{width:100%;min-width:0}

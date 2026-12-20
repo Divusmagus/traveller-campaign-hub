@@ -128,6 +128,8 @@ function r20Diff(){const r=R20LIVE();
  r.sd=r.sd||{};DB.players.forEach((p,i)=>{const k=p.id||String(i),cur={skill:p.skill,level:p.level,periods:p.periods,weeks:p.weeks},was=r.sd[k];r.sd[k]=cur;if(!was||JSON.stringify(was)===JSON.stringify(cur))return;
   const m=/^(.+?)(?:\s*\((.+)\))?$/.exec((p.skill||'').trim())||[];r20Cmd(i,{a:'study',skill:p.skill,weeks:p.weeks,periods:p.periods})});
  const now={hull:DB.hull,sh:+DB.shield||0,c:{}};CRITS().forEach(c=>{now.c[critLoc(c.loc).name]=c.sev});
+ if(DB.combat&&DB.combat.ships&&DB.combat.ships.some(x=>x.r20k))R20.dep=DB.combat.id;
+ if(R20.dep&&(!DB.combat||DB.combat.id!==R20.dep)){r20Queue({k:'cmd',ty:'ship',to:'',title:'Encounter',text:'Encounter over: clear its ships from the map',data:{a:'release'},gm:true});R20.dep=null;try{localStorage.removeItem('hub-r20-dep')}catch(e){}}
  if(!r.cs){r.cs=now;return}
  if(DB.set.r20ship){if(r.cs.hull!==now.hull)r20Cmd('ship',{a:'hull',now:now.hull});if(r.cs.sh!==undefined&&r.cs.sh!==now.sh)r20Cmd('ship',{a:'shield',now:now.sh});
   new Set([...Object.keys(r.cs.c||{}),...Object.keys(now.c)]).forEach(n=>{const a=(r.cs.c||{})[n]||0,b=now.c[n]||0;if(a!==b)r20Cmd('ship',{a:'crit',loc:n,sev:b})})}
@@ -135,12 +137,14 @@ function r20Diff(){const r=R20LIVE();
 
 /* ---------- the link to the GM's Roll20 tab ---------- */
 const R20_ORIGIN=/^https:\/\/app\.roll20\.net$/;
-const R20={win:null,origin:'',seen:0,sent:new Set(),at:{}};
+const R20={win:null,origin:'',seen:0,sent:new Set(),at:{},dep:(()=>{try{return localStorage.getItem('hub-r20-dep')}catch(e){return null}})()};
 try{JSON.parse(localStorage.getItem('hub-r20-sent')||'[]').forEach(x=>R20.sent.add(x))}catch(e){}
 const saveSent=()=>{try{localStorage.setItem('hub-r20-sent',JSON.stringify([...R20.sent].slice(-400)))}catch(e){}};
 function r20Pending(){const r=R20LIVE();return [...r.out,...R20LOCAL].filter(x=>!R20.sent.has(x.id)).sort((a,b)=>a.at-b.at)}
 function r20Flush(){if(!gm()||!R20.win||!r20On())return;const list=r20Pending();if(!list.length)return;
- try{R20.win.postMessage({hub20:'out',msgs:list.map(x=>({id:x.id,cmd:r20CmdText(x)}))},R20.origin)}catch(e){R20.win=null}}
+ try{R20.win.postMessage({hub20:'out',msgs:list.map(x=>({id:x.id,cmd:r20Split(r20CmdText(x))}))},R20.origin)}catch(e){R20.win=null}}
+/* Roll20 chat messages have a length limit: a long command goes as several "!hub part" lines the mod puts back together */
+function r20Split(cmd){if(cmd.length<=1800)return cmd;const body=cmd.slice(5),pid=uid(),n=Math.ceil(body.length/1500),out=[];for(let k=0;k<n;k++)out.push(`!hub part ${pid} ${k+1} ${n} ${body.slice(k*1500,(k+1)*1500)}`);return out.join('\n')}
 /* the hub answers Roll20 only once the campaign has loaded, so nothing from Roll20 is applied to half-loaded data */
 const r20Loaded=()=>!(typeof online==='function'&&online()&&!(NET.lastSync>0));
 addEventListener('message',e=>{if(!R20_ORIGIN.test(e.origin))return;const m=e.data;if(!m||typeof m!=='object')return;
@@ -162,6 +166,8 @@ const findPlayer=name=>{const n=r20Name(name);return DB.players.findIndex(p=>r20
 function r20Inbox(m){if(!gm()||!m||!m.d||typeof m.d!=='object')return;const d=m.d;
  if(d.t==='batch'){r20InboxMany((Array.isArray(d.items)?d.items:[]).map(x=>({id:x.id,who:x.who,d:{at:x.at,...x.d}})));return}
  if(d.t==='ack'){R20ACK[String(d.id)]={ok:!!d.ok,note:String(d.what||''),at:Date.now()};saveAck();if(d.ok)r20Prune();
+  if(d.ok&&d.a==='shipclass'){const s=shipById(d.cls);if(s){s.r20copies=+d.copies||s.r20copies;s.r20art=!!d.art;persist();if(current==='shipyard')render()}}
+  if(d.a==='deploy'&&Array.isArray(d.assigned)&&DB.combat){d.assigned.forEach(a=>{const x=DB.combat.ships.find(y=>y.id===a.key);if(x)x.r20k=+a.k});if(d.assigned.length){R20.dep=DB.combat.id;try{localStorage.setItem('hub-r20-dep',R20.dep)}catch(e){}}persist();if(current==='encounters')render()}
   if(!d.ok&&d.a==='credits'&&d.have!=null)r20Inbox({id:'ackfix-'+d.id,who:d.to,d:{t:'credits',was:+d.have,change:0,now:+d.have,reason:'the sheet did not have the amount the hub expected'}});
   if(current==='roll20')render();return}
  const key=String(m.id||d.n||'');if(key){const old=R20IN.find(x=>x.mid===key);if(old&&old.st!=='ask')return;if(old)R20IN=R20IN.filter(x=>x!==old)}
@@ -174,6 +180,9 @@ let R20SHIP={};try{R20SHIP=JSON.parse(localStorage.getItem('hub-r20-shipat'))||{
 const saveShipAt=()=>{try{localStorage.setItem('hub-r20-shipat',JSON.stringify(R20SHIP))}catch(e){}};
 async function r20Apply(it){const d=it.d,done=(st,note)=>{it.st=st;it.note=note;saveIn();if(current==='roll20'||current==='crewstats')render()};
  if(d.t==='note')return done('ok','Message only');
+ if(d.t==='art'){const s=shipById(d.cls);if(s){s.r20art=true;persist();if(current==='shipyard')render()}return done('ok','Token art set for '+(s?s.name:d.cls))}
+ if(d.t==='enemy'){const c=DB.combat,x=c&&c.ships.find(y=>y.shipId===d.cls&&+y.r20k===+d.k);if(!x)return done('skip','That ship is not in the current encounter');const st=d.state==='fled'?'escaped':d.state==='destroyed'?'destroyed':'active';
+  if(x.state!==st){x.state=st;r20Mute++;try{commit(`Roll20: ${x.name} ${x.r20k} ${st==='escaped'?'fled':st==='destroyed'?'destroyed':'back in the fight'}`)}finally{r20Mute--}}return done('ok',`${x.name} ${x.r20k}: ${d.state}`)}
  const shipMsg=['crit','crit6','critclear','hull','shield'].includes(d.t);
  if(shipMsg){if(!DB.set.r20ship||r20Name(it.who)!==r20Name(DB.set.r20ship))return done('skip','Not your ship sheet ('+(DB.set.r20ship?'set to '+DB.set.r20ship:'set the ship sheet name in GM Settings')+')');
   const r=R20LIVE();r20Mute++;try{
@@ -273,8 +282,8 @@ const r20Late=x=>R20.sent.has(x.id)&&(R20ACK[x.id]?!R20ACK[x.id].ok:(!R20.at[x.i
 function hubLinkHTML(t){const base=location.origin+location.pathname;
  return String(t||'').split(/\n{2,}/).map(par=>'<p>'+esc(par).replace(/\[\[([^\]|]+?)(?:\|([^\]]+))?\]\]/g,(m,a,b)=>{a=a.trim();
   if(/^\d{4}$/.test(a))return `<a href="${base}#chart/${a}">${b||a}</a>`;const pg=(DB.lorePages||[]).find(p=>normSk(p.title)===normSk(a));return pg?`<a href="${base}#lore/${pg.id}">${b||a}</a>`:(b||a)}).replace(/\n/g,'<br>')+'</p>').join('')}
-function r20Handout(name,html,gmHtml,players,img){if(!r20On())return toast('Turn on the Roll20 bridge in GM Settings first.');
- r20Queue({k:'cmd',ty:'lore',to:'',title:'Handout',text:'Handout: '+name,data:{a:'handout',name:String(name).slice(0,120),html,gmnotes:gmHtml||'',players:!!players,img:img||''},gm:true});persist();toast('Handout queued for Roll20.')}
+function r20Handout(name,html,gmHtml,players,img,key){if(!r20On())return toast('Turn on the Roll20 bridge in GM Settings first.');if(img&&/^https:\/\//.test(img)){html=`<p><img src="${esc(img)}" style="max-width:100%"></p>`+html;img=''}
+ r20Queue({k:'cmd',ty:'lore',to:'',title:'Handout',text:'Handout: '+name,data:{a:'handout',key:key||'',name:String(name).slice(0,120),html,gmnotes:gmHtml||'',players:!!players,img:img||''},gm:true});persist();toast('Handout queued for Roll20.')}
 
 /* a history line with a roll in it becomes a small card for Roll20 chat:
    "Sensors repaired: 2D6 9 + 2 = 11 (Vel: Engineer 1 + INT +1), Effect +3; used 0.8 t" →
