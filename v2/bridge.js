@@ -139,9 +139,9 @@ addEventListener('message',e=>{if(!R20_ORIGIN.test(e.origin))return;const m=e.da
  if(!r20Loaded()){if(m.hub20==='in'&&Array.isArray(m.msgs))R20WAIT.push(...m.msgs);return}
  if(m.hub20==='hello'){if(gm()&&!DB.set.r20on&&!DB.locked){DB.set.r20on=true;r20Mute++;try{commit('Roll20 bridge turned on: Roll20 linked to the hub')}finally{r20Mute--}toast('Roll20 linked: the bridge is now on.')}R20.win=e.source;R20.origin=e.origin;R20.seen=Date.now();try{e.source.postMessage({hub20:'ready',version:typeof APP_VERSION!=='undefined'?APP_VERSION:''},e.origin)}catch(x){}r20Flush();if(current==='roll20')render()}
  else if(m.hub20==='sent'&&Array.isArray(m.ids)){m.ids.forEach(id=>{R20.sent.add(String(id));R20.at[String(id)]=Date.now()});saveSent();R20.seen=Date.now();if(current==='roll20')render()}
- else if(m.hub20==='in'&&Array.isArray(m.msgs)){R20.seen=Date.now();m.msgs.forEach(r20Inbox)}});
+ else if(m.hub20==='in'&&Array.isArray(m.msgs)){R20.seen=Date.now();r20InboxMany(m.msgs)}});
 const R20WAIT=[];
-setInterval(()=>{if(!r20Loaded())return;if(R20WAIT.length&&gm())R20WAIT.splice(0).forEach(r20Inbox)},500);
+setInterval(()=>{if(!r20Loaded())return;if(R20WAIT.length&&gm())r20InboxMany(R20WAIT.splice(0))},500);
 if(window.opener){const hh=setInterval(()=>{if(!r20Loaded())return;clearInterval(hh);try{window.opener.postMessage({hub20:'hub-hello'},'https://app.roll20.net')}catch(e){}},500)}
 setInterval(r20Flush,4000);
 
@@ -152,23 +152,29 @@ const saveIn=()=>{try{localStorage.setItem('hub-r20-in',JSON.stringify(R20IN.sli
 const r20Name=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
 const findPlayer=name=>{const n=r20Name(name);return DB.players.findIndex(p=>r20Name(p.r20||p.name)===n||r20Name(p.name)===n)};
 function r20Inbox(m){if(!gm()||!m||!m.d||typeof m.d!=='object')return;const d=m.d;
- if(d.t==='batch'){(Array.isArray(d.items)?d.items:[]).forEach(x=>r20Inbox({id:x.id,who:x.who,d:x.d}));return}
+ if(d.t==='batch'){r20InboxMany((Array.isArray(d.items)?d.items:[]).map(x=>({id:x.id,who:x.who,d:{at:x.at,...x.d}})));return}
  if(d.t==='ack'){R20ACK[String(d.id)]={ok:!!d.ok,note:String(d.what||''),at:Date.now()};saveAck();
   if(!d.ok&&d.a==='credits'&&d.have!=null)r20Inbox({id:'ackfix-'+d.id,who:d.to,d:{t:'credits',was:+d.have,change:0,now:+d.have,reason:'the sheet did not have the amount the hub expected'}});
   if(current==='roll20')render();return}
  const key=String(m.id||d.n||'');if(key){const old=R20IN.find(x=>x.mid===key);if(old&&old.st!=='ask')return;if(old)R20IN=R20IN.filter(x=>x!==old)}
- const it={id:uid(),mid:key,at:Date.now(),who:String(m.who||'').slice(0,80),d:m.d,st:'new',note:''};R20IN.push(it);saveIn();r20Apply(it)}
+ const it={id:uid(),mid:key,at:Date.now(),who:String(m.who||'').slice(0,80),d:m.d,st:'new',note:''};R20IN.push(it);saveIn();R20RUN=R20RUN.then(()=>r20Apply(it)).catch(e=>console.error(e))}
+/* messages that arrive together (after a reconnect) are applied one at a time, in the order they were posted */
+let R20RUN=Promise.resolve();
+function r20InboxMany(list){list.map((m,i)=>({m,i})).sort((a,b)=>{const x=a.m&&a.m.d&&+a.m.d.at,y=b.m&&b.m.d&&+b.m.d.at;return x&&y&&x!==y?x-y:a.i-b.i}).forEach(o=>r20Inbox(o.m))}
+/* ship messages older than a newer one already applied are skipped, so a late "reset" cannot wipe later hits */
+let R20SHIP={};try{R20SHIP=JSON.parse(localStorage.getItem('hub-r20-shipat'))||{}}catch(e){}
+const saveShipAt=()=>{try{localStorage.setItem('hub-r20-shipat',JSON.stringify(R20SHIP))}catch(e){}};
 async function r20Apply(it){const d=it.d,done=(st,note)=>{it.st=st;it.note=note;saveIn();if(current==='roll20'||current==='crewstats')render()};
  if(d.t==='note')return done('ok','Message only');
  const shipMsg=['crit','crit6','critclear','hull','shield'].includes(d.t);
  if(shipMsg){if(!DB.set.r20ship||r20Name(it.who)!==r20Name(DB.set.r20ship))return done('skip','Not your ship sheet ('+(DB.set.r20ship?'set to '+DB.set.r20ship:'set the ship sheet name in GM Settings')+')');
   const r=R20LIVE();r20Mute++;try{
-   if(d.t==='hull'){const v=Math.max(0,Math.min(DB.set.hullMax,Math.round(+d.now)));DB.hull=v;r.cs=null;commit(`Roll20: Hull now ${v} / ${DB.set.hullMax}${d.crits?`, ${d.crits} Severity 1 critical hit${d.crits>1?'s':''} to roll on the sheet`:''}`);return done('ok','Hull set to '+v)}
-   if(d.t==='shield'){const v=Math.max(0,Math.min(shieldMax(),Math.round(+d.now)));DB.shield=v;r.cs=null;commit(`Roll20: shields now ${v} / ${shieldMax()}`);return done('ok','Shields set to '+v)}
-   if(d.t==='critclear'){DB.crits=[];r.cs=null;commit('Roll20: all critical hits cleared');return done('ok','Critical hits cleared')}
+   if(d.t==='hull'){const t=+d.at||Date.now();if(t<(R20SHIP.hull||0))return done('skip','Older than a Hull change already applied');R20SHIP.hull=t;saveShipAt();const v=Math.max(0,Math.min(DB.set.hullMax,Math.round(+d.now)));DB.hull=v;r.cs=null;commit(`Roll20: Hull now ${v} / ${DB.set.hullMax}${d.crits?`, ${d.crits} Severity 1 critical hit${d.crits>1?'s':''} to roll on the sheet`:''}`);return done('ok','Hull set to '+v)}
+   if(d.t==='shield'){const t=+d.at||Date.now();if(t<(R20SHIP.shield||0))return done('skip','Older than a shield change already applied');R20SHIP.shield=t;saveShipAt();const v=Math.max(0,Math.min(shieldMax(),Math.round(+d.now)));DB.shield=v;r.cs=null;commit(`Roll20: shields now ${v} / ${shieldMax()}`);return done('ok','Shields set to '+v)}
+   if(d.t==='critclear'){const t=+d.at||Date.now();if(t<(R20SHIP.clear||0))return done('skip','Older than a reset already applied');R20SHIP.clear=t;saveShipAt();const keep=CRITS().filter(c=>(c.r20at||0)>t);DB.crits=keep;r.cs=null;commit('Roll20: critical hits cleared'+(keep.length?` (${keep.length} rolled after the reset kept)`:''));return done('ok','Critical hits cleared')}
    const L=critTable().find(c=>normSk(c.name)===normSk(d.loc)||normSk(c.id)===normSk(d.loc));if(!L)return done('warn','Unknown location '+d.loc);
    if(d.t==='crit6'){commit(`Roll20: ${L.name} hit again at Severity 6: 6D extra damage rolled in Roll20`);return done('ok','Logged')}
-   setCritSev(L.id,Math.max(1,Math.min(6,+d.sev||1)));r.cs=null;commit(`Roll20: critical hit, ${L.name} Severity ${d.sev}: ${critEffect(L.id,+d.sev)}`);return done('ok',L.name+' Severity '+d.sev)}finally{r20Mute--}}
+   {const t=+d.at||Date.now();if(t<(R20SHIP.clear||0))return done('skip','Rolled before a later reset');setCritSev(L.id,Math.max(1,Math.min(6,+d.sev||1)));const c=CRITS().find(x=>x.loc===L.id);if(c)c.r20at=t}r.cs=null;commit(`Roll20: critical hit, ${L.name} Severity ${d.sev}: ${critEffect(L.id,+d.sev)}`);return done('ok',L.name+' Severity '+d.sev)}finally{r20Mute--}}
  let i=findPlayer(it.who);
  if(i<0&&it.who){const pick=await dialog('Which character is this?',`<p>A Roll20 sheet called <b>${esc(it.who)}</b> sent ${esc(d.t==='stats'?'its stats':d.t==='store'?'an item to store':d.t==='credits'?'a credits change':'a message')}, but no hub character is linked to that name.</p><label class="f">Hub character<select id="r20Link">${DB.players.map((q,k)=>`<option value="${k}">${esc(q.name)}${q.player?' ('+esc(q.player)+')':''}${q.r20?' · now linked to '+esc(q.r20):''}</option>`).join('')}</select></label><p class="muted small">The hub remembers this, so later messages from ${esc(it.who)} go straight to that character.</p>`,[{label:'Decide later',cls:'alt',value:null},{label:'Link and apply',value:()=>+$('r20Link').value}]);
   if(pick!=null&&DB.players[pick]){DB.players[pick].r20=it.who;i=pick;r20Mute++;try{commit(`Linked Roll20 character ${it.who} to ${DB.players[pick].name}`)}finally{r20Mute--}
