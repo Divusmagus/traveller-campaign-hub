@@ -63,10 +63,18 @@ document.addEventListener('change',e=>{const el=e.target.closest('[data-rp]');if
 async function pickCheck(key,fixed){const G=pickGet(key,fixed);if(G.p){const inj=pInjuries(G.p);if(inj.length&&!await confirmDlg('Injured roller',`${G.p.name} has damaged characteristics (${inj.map(z=>CH_NAME[z.c]+' −'+z.i).join(', ')}). The DM uses the damaged values. If they have healed, heal them on the Crew page first.`,'Roll anyway'))return null}return G}
 const rollLine=(a,b,G)=>`2D6 ${a+b} ${G.dm>=0?'+':'−'} ${Math.abs(G.dm)} = ${a+b+G.dm} (${G.desc})`;
 
-/* damage to characteristics: Endurance first, then the higher of Strength and Dexterity, then the other */
-function applyDamage(i,amount,why){const p=DB.players[i];if(!p||!(amount>0))return '';const s=pSt(p);if(!s)return `${p.name} takes ${amount} damage (no stats on the hub)`;
- const order=['END',...['STR','DEX'].sort((a,b)=>(pChar(p,b)?.cur||0)-(pChar(p,a)?.cur||0))],took={};let left=amount;
- for(const c of order){const C=pChar(p,c);if(!C||left<=0)continue;const n=Math.min(left,C.cur);if(n>0){s.c[c].i=(+s.c[c].i||0)+n;took[c]=n;left-=n}}
+/* damage to characteristics: Endurance first. Once Endurance is gone, the player chooses how the rest splits
+   between Strength and Dexterity (the GM enters their choice). Anything one cannot take goes to the other. */
+async function applyDamage(i,amount,why){const p=DB.players[i];if(!p||!(amount>0))return '';const s=pSt(p);if(!s)return `${p.name} takes ${amount} damage (no stats on the hub)`;
+ const took={};let left=amount;const E=pChar(p,'END');if(E){const n=Math.min(left,E.cur);if(n>0){s.c.END.i=(+s.c.END.i||0)+n;took.END=n;left-=n}}
+ if(left>0){const S=pChar(p,'STR'),D=pChar(p,'DEX'),sc=S?S.cur:0,dc=D?D.cur:0;let toS=0;
+  if(sc>0&&dc>0){const v=await dialog('Endurance is gone',`<p>${esc(p.name)} has <b>${left}</b> more damage${why?' ('+esc(why)+')':''} after Endurance. The player chooses how it splits.</p>
+    <div class="row"><label class="f">To Strength (now ${sc})<input id="dmgS" type="number" min="0" max="${left}" step="1" value="${left}" oninput="document.getElementById('dmgD').value=Math.max(0,${left}-(Math.round(+this.value)||0))"></label><label class="f">To Dexterity (now ${dc})<input id="dmgD" type="number" min="0" max="${left}" step="1" value="0" readonly tabindex="-1"></label></div>
+    <p class="muted small">Type the Strength share; Dexterity takes the rest. More than a characteristic has spills into the other.</p>`,[{label:'All to Dexterity',cls:'alt',value:0},{label:'Apply',value:()=>Math.max(0,Math.min(left,Math.round(+$('dmgS').value||0)))}]);
+   if(v==null){for(const c of Object.keys(took))r20Cmd(i,{a:'injury',char:c,amount:took[c],why});return `${p.name} takes ${amount} damage${why?' ('+why+')':''}: ${Object.keys(took).map(c=>c+' −'+took[c]).join(', ')||'none yet'}; ${left} more still to place on Strength or Dexterity (use Apply damage on the Crew page)`}
+   toS=v}else toS=sc>0?left:0;
+  let toD=left-toS;if(toS>sc){toD+=toS-sc;toS=sc}if(toD>dc){const spill=Math.min(toD-dc,sc-toS);toS+=spill;toD-=spill}toD=Math.min(toD,dc);
+  if(toS>0){s.c.STR.i=(+s.c.STR.i||0)+toS;took.STR=toS}if(toD>0){s.c.DEX.i=(+s.c.DEX.i||0)+toD;took.DEX=toD}left-=toS+toD}
  for(const c of Object.keys(took))r20Cmd(i,{a:'injury',char:c,amount:took[c],why});
  return `${p.name} takes ${amount} damage${why?' ('+why+')':''}: ${Object.keys(took).map(c=>c+' −'+took[c]).join(', ')||'no characteristic left to lose'}${left>0&&Object.keys(took).length?', '+left+' more than they had':''}`}
 function healPlayer(i){const p=DB.players[i],s=pSt(p);if(!s||!pInjuries(p).length)return false;CHS.forEach(c=>{if(s.c[c])s.c[c].i=0});r20Cmd(i,{a:'heal'});return true}
@@ -83,7 +91,7 @@ page('crewstats','Crew',()=>{const G=gm(),E=gmOK();
   :`<p class="empty">No stats yet. Press "Send to hub" on the Roll20 sheet${G?', or type them in GM Settings, Crew stats':''}.</p>`}</div>`}).join('')}</div>`)},{acts:{
  heal(b){if(!gmOK())return;const i=+b.dataset.i;if(healPlayer(i))commit(`${DB.players[i].name} healed: characteristic damage cleared`)},
  healAll(){if(!gmOK())return;const n=DB.players.map((p,i)=>healPlayer(i)?p.name:null).filter(Boolean);if(n.length)commit(`Healed ${n.join(', ')}: characteristic damage cleared`)},
- async hurt(b){if(!gmOK())return;const i=+b.dataset.i,p=DB.players[i];const v=await textDlg('Apply damage to '+p.name,'Damage (Endurance first, then Strength or Dexterity)','1','number');if(v==null)return;const n=Math.round(+v);if(!(n>0))return toast('Enter a positive whole number.');commit(applyDamage(i,n,'GM'))}}});
+ async hurt(b){if(!gmOK())return;const i=+b.dataset.i,p=DB.players[i];const v=await textDlg('Apply damage to '+p.name,'Damage (Endurance first, then Strength or Dexterity)','1','number');if(v==null)return;const n=Math.round(+v);if(!(n>0))return toast('Enter a positive whole number.');commit(await applyDamage(i,n,'GM'))}}});
 
 /* ---------- messages to Roll20 ---------- */
 const R20_TYPES=[['travel','Travel and journeys','all'],['survey','Sweeps, surveys and gathering','all'],['ship','Ship status, repairs and crits','all'],['rolls','Other hub rolls','all'],['money','Credits, pay and lockers','all'],['trade','Trade','all'],['salvage','Salvage','all'],['missions','Missions','all'],['study','Personal study','all'],['intel','Intelligence and contacts','gm'],['encounters','Encounters','gm'],['lore','Lore and pictures you show','all'],['other','Everything else','off']];

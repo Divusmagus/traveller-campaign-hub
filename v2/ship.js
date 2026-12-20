@@ -361,7 +361,7 @@ Object.assign(ACTS.hull,{
   let who,dice;if(c.sev===1){who=[idx[(Math.random()*n)|0]];dice=1}else if(c.sev===3){const k=Math.min(n,critD6());who=idx.sort(()=>Math.random()-.5).slice(0,k);dice=2}else{who=idx;dice=3}
   const rolls=who.map(i=>{let d=0;for(let k=0;k<dice;k++)d+=critD6();return [i,d]});
   if(!await confirmDlg('Crew injuries',`Crew critical hit, Severity ${c.sev}. Player characters only (NPC crew are up to you):\n${rolls.map(([i,d])=>DB.players[i].name+': '+dice+'D = '+d).join('\n')}\nApply this damage?`,'Apply damage',true))return;
-  commit(rolls.map(([i,d])=>applyDamage(i,d,'crew critical hit')).join('; '))},
+  const out=[];for(const [i,d] of rolls)out.push(await applyDamage(i,d,'crew critical hit'));commit(out.join('; '))},
  crFull(b){if(!(can('repairShip')||gm()))return;const c=CRITS().find(x=>x.id===b.dataset.id);if(c)rollCritRepair(c)}});
 
 /* energy shields (homebrew): a second pool above Hull. They recharge to full once combat ends, unless the generator has no power. */
