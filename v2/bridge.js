@@ -103,7 +103,7 @@ let R20LOCAL=[];try{R20LOCAL=JSON.parse(localStorage.getItem('hub-r20-local'))||
 const saveLocal=()=>{try{localStorage.setItem('hub-r20-local',JSON.stringify(R20LOCAL.slice(-150)))}catch(e){}};
 /* queue one outbox item. GM-only items from the GM stay in this browser, so players never receive them. */
 function r20Queue(it){if(!r20On())return;it={id:uid(),at:Date.now(),day:DB.calendar.day,...it};if(it.gm&&gm()){R20LOCAL.push(it);saveLocal()}else{const r=R20LIVE();r.out.push(it);if(r.out.length>60)r.out=r.out.slice(-60)}setTimeout(r20Flush,0)}
-function r20Say(ty,title,text,opt={}){const a=opt.secret?'gm':r20Aud(ty);if(a==='off'&&!opt.force)return;r20Queue({k:'chat',ty,title:String(title).slice(0,120),text:String(text).slice(0,1500),gm:a==='gm'||!!opt.gm,img:opt.img||''})}
+function r20Say(ty,title,text,opt={}){const a=opt.secret?'gm':r20Aud(ty);if(a==='off'&&!opt.force)return;r20Queue({k:'chat',ty,title:String(title).slice(0,120),text:String(text).slice(0,1500),gm:a==='gm'||!!opt.gm,img:opt.img||'',roll:opt.roll||null})}
 /* a command for a character sheet's hidden From hub button */
 function r20Cmd(target,data){if(!r20On())return;const ship=target==='ship',p=ship?null:DB.players[+target],name=ship?(DB.set.r20ship||''):(p&&(p.r20||p.name))||'';if(!name)return;
  r20Queue({k:'cmd',ty:ship?'ship':'sheet',to:name,pi:ship?null:+target,title:ship?'Ship sheet':p.name,text:r20Desc(data),data:{id:uid(),...data},gm:true})}
@@ -112,7 +112,7 @@ function r20Desc(d){return d.a==='credits'?`Credits ${d.change>=0?'+':'−'}${Ma
 const kdata=o=>'KDATA'+btoa(unescape(encodeURIComponent(JSON.stringify(o))));
 /* every outbox item goes to Roll20 as one "!hub KDATA…" line; the HubBridge mod does the rest and confirms it */
 const r20To=it=>{const p=it.pi!=null&&DB.players[it.pi];return p?(p.r20||p.name):it.ty==='ship'?(DB.set.r20ship||it.to):it.to};
-const r20CmdText=it=>'!hub '+kdata(it.k==='cmd'?{v:1,...it.data,id:it.id,to:r20To(it)}:{v:1,a:'chat',id:it.id,title:it.title,text:it.text,gm:!!it.gm,img:it.img||''});
+const r20CmdText=it=>'!hub '+kdata(it.k==='cmd'?{v:1,...it.data,id:it.id,to:r20To(it)}:{v:1,a:'chat',id:it.id,title:it.title,text:it.text,gm:!!it.gm,img:it.img||'',...(it.roll?{roll:it.roll}:{})});
 let R20ACK={};try{R20ACK=JSON.parse(localStorage.getItem('hub-r20-ack'))||{}}catch(e){}
 const saveAck=()=>{try{const k=Object.keys(R20ACK).sort((a,b)=>R20ACK[a].at-R20ACK[b].at).slice(-400),o={};k.forEach(x=>o[x]=R20ACK[x]);R20ACK=o;localStorage.setItem('hub-r20-ack',JSON.stringify(o))}catch(e){}};
 
@@ -121,7 +121,7 @@ let r20Mute=0;
 /* only changes someone just made go to chat: the hub's own tidy-ups when it loads stay quiet */
 let r20UserAt=0;['click','change','keydown','pointerdown'].forEach(ev=>addEventListener(ev,()=>{r20UserAt=Date.now()},true));
 const _commitBase=commit;
-commit=function(text,secret){try{if(r20On()){r20Diff();if(text&&!r20Mute&&Date.now()-r20UserAt<15000){const ty=R20_PAGE[current]||'other';{const rc=rollCard(text);r20Say(ty,rc?rc.title:(PAGES[current]||{}).label||'Hub',rc?rc.lines.join('\n'):text,{secret})}}}}catch(e){console.error(e)}return _commitBase(text,secret)};
+commit=function(text,secret){try{if(r20On()){r20Diff();if(text&&!r20Mute&&Date.now()-r20UserAt<15000){const ty=R20_PAGE[current]||'other';{const rc=rollCard(text);r20Say(ty,rc?rc.title:(PAGES[current]||{}).label||'Hub',rc?rc.lines.join('\n'):text,{secret,roll:rc?rc.roll:null})}}}}catch(e){console.error(e)}return _commitBase(text,secret)};
 /* credits, Hull and critical hits changed on the hub are sent to the sheets */
 function r20Diff(){const r=R20LIVE();
  DB.players.forEach((p,i)=>{const k=p.id||String(i),was=r.cr[k];if(was===undefined){r.cr[k]=p.credits;return}if(was!==p.credits){r20Cmd(i,{a:'credits',was,change:p.credits-was,reason:'Campaign hub'});r.cr[k]=p.credits}});
@@ -292,7 +292,14 @@ function r20Handout(name,html,gmHtml,players,img,key){if(!r20On())return toast('
    title "Sensors repaired", then "Vel: Engineer 1 + INT +1", "Rolled 9 + 2 = 11", "Effect +3; used 0.8 t" */
 function rollCard(text){const m=/^(.*?):?\s*2D6\s+(\d+)\s*([+−-])\s*(\d+)((?:\s*[+−-]\s*[^=()+−-]+?)*)\s*=\s*(-?\d+)\s*\(([^()]*(?:\([^()]*\)[^()]*)*)\)\s*[,;.]?\s*(.*)$/.exec(String(text||''));if(!m)return null;
  const title=m[1].replace(/[:\s]+$/,'').trim()||'Roll',who=m[7].trim(),rest=m[8].trim().replace(/^[,;.]\s*/,''),extra=(m[5]||'').replace(/\s+/g,' ').trim();
- return {title:title.slice(0,90),lines:[who,`Rolled ${m[2]} ${m[3]==='-'?'−':m[3]} ${m[4]}${extra?' '+extra:''} = ${m[6]}`,rest].filter(Boolean)}}
+ /* for Roll20's roll card: the dice, the DMs by name (shown when hovering the total), the Effect */
+ const dm=(m[3]==='+'?1:-1)*(+m[4]),segs=who.split(/[,;]\s*/);
+ /* "Pilot 2" (no sign) counts as +2 only if the DMs then add up; otherwise it is a name, like "Traveller 1" */
+ const split=loose=>{const P=[],N=[];segs.forEach(g=>{const q=(loose?/^(.*?)\s*([+−-]?)\s*(\d+)$/:/^(.*?)\s*([+−-])\s*(\d+)$/).exec(g.trim());if(q&&q[1].trim())P.push([(q[2]==='−'||q[2]==='-'?-1:1)*(+q[3]),q[1].trim()]);else if(g.trim())N.push(g.trim())});return [P,N]};
+ const sum=P=>P.reduce((t,p)=>t+p[0],0);let [parts,names]=split(true);if(sum(parts)!==dm)[parts,names]=split(false);
+ const okParts=!extra&&sum(parts)===dm,ef=/^(Effect\s*[+−-]?\s*\d+)\s*[,;.]?\s*(.*)$/.exec(rest);
+ const roll={dice:+m[2],parts:okParts?parts:[[(+m[6])-(+m[2]),'DMs']],total:+m[6],who:names.join(', '),effect:ef?ef[1].replace('−','-').replace(/-\s*/,'−'):'',rest:ef?ef[2]:rest};
+ return {title:title.slice(0,90),lines:[who,`Rolled ${m[2]} ${m[3]==='-'?'−':m[3]} ${m[4]}${extra?' '+extra:''} = ${m[6]}`,rest].filter(Boolean),roll}}
 
 /* players' outbox items are shared through Supabase until Roll20 confirms them; then the GM's hub keeps them
    locally for the Roll20 Bridge page and drops them from the shared data, so it stays small */
