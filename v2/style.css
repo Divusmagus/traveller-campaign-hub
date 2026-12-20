@@ -426,3 +426,6 @@ a.lorelink{color:#5fe0f2;text-decoration:underline;text-underline-offset:2px}a.l
 .eweps{margin-top:8px;border-top:1px solid #1d2d38;padding-top:4px}
 .ewep{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:4px 0;font-size:13px}.ewep .acts{flex:none;margin:0;flex-wrap:nowrap}
 .ewep.off>span:first-child{opacity:.6}.ewep.gone>span:first-child{opacity:.45;text-decoration:line-through}
+.edot{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;color:#fff;font-size:11px;font-weight:700;margin-right:6px;vertical-align:-3px;text-shadow:0 0 2px #000;border:1px solid rgba(0,0,0,.4)}
+div.ebar{display:flex;align-items:center;gap:6px}div.ebar .grow{flex:1}div.ebar label.ebar{margin-top:0}
+.erolls{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;padding-top:6px;border-top:1px solid #1d2d38}
