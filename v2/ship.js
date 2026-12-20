@@ -14,7 +14,7 @@ page('overview','Overview',()=>{indexSystems();const S=DB.set,fp=S.fuelCap?100*D
  view('overview',head('Ship Overview',`${longDate(DB.calendar.day)}, day ${DB.calendar.day} of the campaign. Your ship is at ${esc(placeName(DB.ship))}.`)+`
  <div class="grid">
   <div class="card stat"><small>Fuel reserves</small><strong>${fmt(DB.fuel)} / ${fmt(S.fuelCap)} t</strong>${meter(fp)}<span>${Math.round(fp)}% full</span></div>
-  <div class="card stat"><small>Hull integrity</small><strong>${DB.hull} / ${S.hullMax}</strong>${meter(hp,'hull',`--mc:${hullColor(hp)}`)}<span>${Math.round(hp)}% integrity</span></div>
+  <div class="card stat"><small>Hull integrity${shieldMax()?' and shields':''}</small><strong>${DB.hull} / ${S.hullMax}${shieldMax()?`<span class="shnum"> · Shields ${Math.min(+DB.shield||0,shieldMax())} / ${shieldMax()}</span>`:''}</strong>${meter(hp,'hull',`--mc:${hullColor(hp)}`)}${shieldMax()?meter(100*Math.min(+DB.shield||0,shieldMax())/shieldMax(),'shield','--mc:#5fd6e6'):''}<span>${Math.round(hp)}% integrity${shieldMax()?` · shields ${Math.round(100*Math.min(+DB.shield||0,shieldMax())/shieldMax())}%${shieldPowered()?'':' (generator off)'}`:''}</span></div>
   <div class="card stat"><small>Cargo storage</small><strong>${fmt(used)} / ${fmt(S.capacity)} t</strong>${meter(S.capacity?100*used/S.capacity:0)}<span>${fmt(S.capacity-used)} t free</span></div>
   <div class="card stat"><small>Ship treasury</small><strong>${money(DB.credits)}</strong><span>Shared ship funds</span></div>
   <div class="card stat"><small>Food</small><strong>${fmt(foodTotal())} t</strong><span>${rate>0?fmt(foodTotal()/rate)+' weeks for '+awake+' awake crew':'No consumption'}</span></div>

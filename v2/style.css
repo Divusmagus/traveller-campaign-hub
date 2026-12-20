@@ -386,3 +386,11 @@ a.lorelink{color:#5fe0f2;text-decoration:underline;text-underline-offset:2px}a.l
 .r20aud{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}
 .r20in .btn{margin-left:4px}
 .rpick label.grow select{width:100%}
+
+/* power list: systems that are on stand out, off ones stay dim */
+.pwtable tr.on td{background:rgba(95,214,230,.08)}
+.pwtable tr.on td:first-child{box-shadow:inset 3px 0 0 #5fd6e6}
+.pwtable tr.on td:nth-child(3){color:#5fd6e6;font-weight:600}
+.pwtable tr.off td:nth-child(3){color:#7f98a5}
+.stat .meter+.meter{margin-top:6px}
+.stat .shnum{font-size:.62em;color:#5fd6e6;font-weight:600;white-space:nowrap}
