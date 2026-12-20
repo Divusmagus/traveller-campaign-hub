@@ -299,6 +299,8 @@ function rollCard(text){const m=/^(.*?):?\s*2D6\s+(\d+)\s*([+−-])\s*(\d+)((?:\
  const sum=P=>P.reduce((t,p)=>t+p[0],0);let [parts,names]=split(true);if(sum(parts)!==dm)[parts,names]=split(false);
  const okParts=!extra&&sum(parts)===dm,ef=/^(Effect\s*[+−-]?\s*\d+)\s*[,;.]?\s*(.*)$/.exec(rest);
  const roll={dice:+m[2],parts:okParts?parts:[[(+m[6])-(+m[2]),'DMs']],total:+m[6],who:names.join(', '),effect:ef?ef[1].replace('−','-').replace(/-\s*/,'−'):'',rest:ef?ef[2]:rest};
+ /* every roll shows its Effect: against the target the text names, like "Average (8+)", or 8+ */
+ if(!roll.effect){const tg=/\((\d+)\+\)/.exec(text),e=(+m[6])-(tg?+tg[1]:8);roll.effect=`Effect ${e<0?'−':'+'}${Math.abs(e)}`}
  return {title:title.slice(0,90),lines:[who,`Rolled ${m[2]} ${m[3]==='-'?'−':m[3]} ${m[4]}${extra?' '+extra:''} = ${m[6]}`,rest].filter(Boolean),roll}}
 
 /* players' outbox items are shared through Supabase until Roll20 confirms them; then the GM's hub keeps them
