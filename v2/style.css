@@ -410,3 +410,15 @@ a.lorelink{color:#5fe0f2;text-decoration:underline;text-underline-offset:2px}a.l
 .sbthumb{width:34px;height:20px;object-fit:cover;border-radius:3px;flex:none}
 .sbpic{margin:.4rem 0 .8rem}.sbpic img{display:block;width:100%;max-width:640px;aspect-ratio:16/9;object-fit:cover;border-radius:8px;border:1px solid #1d2d38}
 .sbedit h3 svg{width:20px;height:20px;vertical-align:-3px}
+.eboard{margin:14px 0}.eboard h3{margin:0 0 4px}
+.egrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;margin-top:10px}
+.ecard{border:1px solid #1d2d38;border-radius:8px;padding:10px 12px;background:rgba(255,255,255,.02)}
+.ecard.out{opacity:.55}
+.etop{display:flex;gap:10px;align-items:center;margin-bottom:6px}.etop img{width:84px;height:48px;object-fit:cover;border-radius:5px;flex:none}
+.etop .eico svg{width:32px;height:32px}.etop div{display:flex;flex-direction:column;gap:2px}.etop small{font-size:12px}
+.ebar{display:flex;align-items:center;gap:6px;font-size:13px;margin-top:6px}.ebar input{width:76px;padding:3px 6px}
+.ecard .meter{margin:4px 0 4px;height:10px}
+.erow{gap:6px;align-items:center;margin-top:6px;flex-wrap:wrap}.erow input{width:110px}.erow select{flex:1;min-width:0}
+.ecrits{border-top:1px solid #1d2d38;margin-top:8px;padding-top:6px}
+.ecrit{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px dashed #1d2d38}.ecrit p{margin:2px 0 0}.ecrit .sev{color:#ff6a75;font-size:12px}
+.ecrit .acts{flex-wrap:nowrap;flex:none;margin:0;align-self:center}

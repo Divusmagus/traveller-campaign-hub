@@ -167,7 +167,7 @@ function r20Inbox(m){if(!gm()||!m||!m.d||typeof m.d!=='object')return;const d=m.
  if(d.t==='batch'){r20InboxMany((Array.isArray(d.items)?d.items:[]).map(x=>({id:x.id,who:x.who,d:{at:x.at,...x.d}})));return}
  if(d.t==='ack'){R20ACK[String(d.id)]={ok:!!d.ok,note:String(d.what||''),at:Date.now()};saveAck();if(d.ok)r20Prune();
   if(d.ok&&d.a==='shipclass'){const s=shipById(d.cls);if(s){s.r20copies=+d.copies||s.r20copies;s.r20art=!!d.art;persist();if(current==='shipyard')render()}}
-  if(d.a==='deploy'&&Array.isArray(d.assigned)&&DB.combat){d.assigned.forEach(a=>{const x=DB.combat.ships.find(y=>y.id===a.key);if(x)x.r20k=+a.k});if(d.assigned.length){R20.dep=DB.combat.id;try{localStorage.setItem('hub-r20-dep',R20.dep)}catch(e){}}persist();if(current==='encounters')render()}
+  if(d.a==='deploy'&&Array.isArray(d.assigned)&&DB.combat){d.assigned.forEach(a=>{const x=DB.combat.ships.find(y=>y.id===a.key);if(x){x.r20k=+a.k;if(typeof enemyFresh==='function')enemyFresh(x)}});if(d.copies&&typeof d.copies==='object')Object.keys(d.copies).forEach(k=>{const s=shipById(k);if(s)s.r20copies=+d.copies[k]});if(d.assigned.length){R20.dep=DB.combat.id;try{localStorage.setItem('hub-r20-dep',R20.dep)}catch(e){}}persist();if(current==='encounters')render()}
   if(!d.ok&&d.a==='credits'&&d.have!=null)r20Inbox({id:'ackfix-'+d.id,who:d.to,d:{t:'credits',was:+d.have,change:0,now:+d.have,reason:'the sheet did not have the amount the hub expected'}});
   if(current==='roll20')render();return}
  const key=String(m.id||d.n||'');if(key){const old=R20IN.find(x=>x.mid===key);if(old&&old.st!=='ask')return;if(old)R20IN=R20IN.filter(x=>x!==old)}
@@ -184,6 +184,7 @@ async function r20Apply(it){const d=it.d,done=(st,note)=>{it.st=st;it.note=note;
  if(d.t==='enemy'){const c=DB.combat,x=c&&c.ships.find(y=>y.shipId===d.cls&&+y.r20k===+d.k);if(!x)return done('skip','That ship is not in the current encounter');const st=d.state==='fled'?'escaped':d.state==='destroyed'?'destroyed':'active';
   if(x.state!==st){x.state=st;r20Mute++;try{commit(`Roll20: ${x.name} ${x.r20k} ${st==='escaped'?'fled':st==='destroyed'?'destroyed':'back in the fight'}`)}finally{r20Mute--}}return done('ok',`${x.name} ${x.r20k}: ${d.state}`)}
  const shipMsg=['crit','crit6','critclear','hull','shield'].includes(d.t);
+ if(shipMsg&&typeof enemyBySheet==='function'&&(!DB.set.r20ship||r20Name(it.who)!==r20Name(DB.set.r20ship))){const x=enemyBySheet(it.who);if(x)return enemyFromSheet(x,d,done)}
  if(shipMsg){if(!DB.set.r20ship||r20Name(it.who)!==r20Name(DB.set.r20ship))return done('skip','Not your ship sheet ('+(DB.set.r20ship?'set to '+DB.set.r20ship:'set the ship sheet name in GM Settings')+')');
   const r=R20LIVE();r20Mute++;try{
    if(d.t==='hull'){const t=+d.at||Date.now();if(t<(R20SHIP.hull||0))return done('skip','Older than a Hull change already applied');R20SHIP.hull=t;saveShipAt();if(+d.max>0&&+d.max!==DB.set.hullMax)DB.set.hullMax=Math.round(+d.max);const v=Math.max(0,Math.min(DB.set.hullMax,Math.round(+d.now)));DB.hull=v;
