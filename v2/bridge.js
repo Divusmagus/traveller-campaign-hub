@@ -126,7 +126,7 @@ commit=function(text,secret){try{if(r20On()){r20Diff();if(text&&!r20Mute&&Date.n
 function r20Diff(){const r=R20LIVE();
  DB.players.forEach((p,i)=>{const k=p.id||String(i),was=r.cr[k];if(was===undefined){r.cr[k]=p.credits;return}if(was!==p.credits){r20Cmd(i,{a:'credits',was,change:p.credits-was,reason:'Campaign hub'});r.cr[k]=p.credits}});
  r.sd=r.sd||{};DB.players.forEach((p,i)=>{const k=p.id||String(i),cur={skill:p.skill,level:p.level,periods:p.periods,weeks:p.weeks},was=r.sd[k];r.sd[k]=cur;if(!was||JSON.stringify(was)===JSON.stringify(cur))return;
-  const m=/^(.+?)(?:\s*\((.+)\))?$/.exec((p.skill||'').trim())||[];r20Cmd(i,{a:'study',skill:p.skill,weeks:p.weeks,periods:p.periods,...(cur.level>was.level&&cur.skill===was.skill&&m[1]?{raise:m[1].trim(),sp:(m[2]||'').trim(),level:p.level}:{})})});
+  const m=/^(.+?)(?:\s*\((.+)\))?$/.exec((p.skill||'').trim())||[];r20Cmd(i,{a:'study',skill:p.skill,weeks:p.weeks,periods:p.periods})});
  const now={hull:DB.hull,sh:+DB.shield||0,c:{}};CRITS().forEach(c=>{now.c[critLoc(c.loc).name]=c.sev});
  if(!r.cs){r.cs=now;return}
  if(DB.set.r20ship){if(r.cs.hull!==now.hull)r20Cmd('ship',{a:'hull',now:now.hull});if(r.cs.sh!==undefined&&r.cs.sh!==now.sh)r20Cmd('ship',{a:'shield',now:now.sh});
