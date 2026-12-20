@@ -102,7 +102,7 @@ const R20LIVE=()=>{const r=DB.r20&&typeof DB.r20==='object'?DB.r20:(DB.r20={});r
 let R20LOCAL=[];try{R20LOCAL=JSON.parse(localStorage.getItem('hub-r20-local'))||[]}catch(e){}
 const saveLocal=()=>{try{localStorage.setItem('hub-r20-local',JSON.stringify(R20LOCAL.slice(-150)))}catch(e){}};
 /* queue one outbox item. GM-only items from the GM stay in this browser, so players never receive them. */
-function r20Queue(it){if(!r20On())return;it={id:uid(),at:Date.now(),day:DB.calendar.day,...it};if(it.gm&&gm()){R20LOCAL.push(it);saveLocal()}else{const r=R20LIVE();r.out.push(it);if(r.out.length>120)r.out=r.out.slice(-120)}setTimeout(r20Flush,0)}
+function r20Queue(it){if(!r20On())return;it={id:uid(),at:Date.now(),day:DB.calendar.day,...it};if(it.gm&&gm()){R20LOCAL.push(it);saveLocal()}else{const r=R20LIVE();r.out.push(it);if(r.out.length>60)r.out=r.out.slice(-60)}setTimeout(r20Flush,0)}
 function r20Say(ty,title,text,opt={}){const a=opt.secret?'gm':r20Aud(ty);if(a==='off'&&!opt.force)return;r20Queue({k:'chat',ty,title:String(title).slice(0,120),text:String(text).slice(0,1500),gm:a==='gm'||!!opt.gm,img:opt.img||''})}
 /* a command for a character sheet's hidden From hub button */
 function r20Cmd(target,data){if(!r20On())return;const ship=target==='ship',p=ship?null:DB.players[+target],name=ship?(DB.set.r20ship||''):(p&&(p.r20||p.name))||'';if(!name)return;
@@ -161,7 +161,7 @@ const r20Name=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
 const findPlayer=name=>{const n=r20Name(name);return DB.players.findIndex(p=>r20Name(p.r20||p.name)===n||r20Name(p.name)===n)};
 function r20Inbox(m){if(!gm()||!m||!m.d||typeof m.d!=='object')return;const d=m.d;
  if(d.t==='batch'){r20InboxMany((Array.isArray(d.items)?d.items:[]).map(x=>({id:x.id,who:x.who,d:{at:x.at,...x.d}})));return}
- if(d.t==='ack'){R20ACK[String(d.id)]={ok:!!d.ok,note:String(d.what||''),at:Date.now()};saveAck();
+ if(d.t==='ack'){R20ACK[String(d.id)]={ok:!!d.ok,note:String(d.what||''),at:Date.now()};saveAck();if(d.ok)r20Prune();
   if(!d.ok&&d.a==='credits'&&d.have!=null)r20Inbox({id:'ackfix-'+d.id,who:d.to,d:{t:'credits',was:+d.have,change:0,now:+d.have,reason:'the sheet did not have the amount the hub expected'}});
   if(current==='roll20')render();return}
  const key=String(m.id||d.n||'');if(key){const old=R20IN.find(x=>x.mid===key);if(old&&old.st!=='ask')return;if(old)R20IN=R20IN.filter(x=>x!==old)}
@@ -282,3 +282,9 @@ function r20Handout(name,html,gmHtml,players,img){if(!r20On())return toast('Turn
 function rollCard(text){const m=/^(.*?):?\s*2D6\s+(\d+)\s*([+−-])\s*(\d+)((?:\s*[+−-]\s*[^=()+−-]+?)*)\s*=\s*(-?\d+)\s*\(([^()]*(?:\([^()]*\)[^()]*)*)\)\s*[,;.]?\s*(.*)$/.exec(String(text||''));if(!m)return null;
  const title=m[1].replace(/[:\s]+$/,'').trim()||'Roll',who=m[7].trim(),rest=m[8].trim().replace(/^[,;.]\s*/,''),extra=(m[5]||'').replace(/\s+/g,' ').trim();
  return {title:title.slice(0,90),lines:[who,`Rolled ${m[2]} ${m[3]==='-'?'−':m[3]} ${m[4]}${extra?' '+extra:''} = ${m[6]}`,rest].filter(Boolean)}}
+
+/* players' outbox items are shared through Supabase until Roll20 confirms them; then the GM's hub keeps them
+   locally for the Roll20 Bridge page and drops them from the shared data, so it stays small */
+let r20PruneT=0;
+function r20Prune(){clearTimeout(r20PruneT);r20PruneT=setTimeout(()=>{if(!gm())return;const r=R20LIVE(),done=r.out.filter(x=>R20ACK[x.id]&&R20ACK[x.id].ok);if(!done.length)return;
+ done.forEach(x=>{if(!R20LOCAL.some(y=>y.id===x.id))R20LOCAL.push(x)});saveLocal();r.out=r.out.filter(x=>!done.includes(x));persist()},3000)}
