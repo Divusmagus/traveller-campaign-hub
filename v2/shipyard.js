@@ -109,7 +109,7 @@ const eSnap=x=>{const e=eSt(x);return {hull:e.hull,sh:e.sh,c:Object.fromEntries(
 /* send what changed since "before" to the ship's sheet; Hull damage to roll goes out as a button for the players */
 function eSend(x,before){const e=eSt(x);
  if(!r20On()||!x.r20k){/* no Roll20: the hub rolls the Hull damage itself */e.pend.forEach(p=>{const d=nD(p.dice);e.hull=Math.max(0,e.hull-d);toast(`${eName(x)}: ${p.why}, ${p.dice}D = ${d}`)});e.pend=[];return}
- const now=eSnap(x),to=eName(x),q=(data,text)=>r20Queue({k:'cmd',ty:'ship',to,title:to,text,data:{id:uid(),...data},gm:true});
+ const now=eSnap(x),to=eName(x),q=(data,text)=>r20Queue({k:'cmd',ty:'enemy',to,title:to,text,data:{id:uid(),...data},gm:true});
  if(before.hull!==now.hull)q({a:'hull',now:now.hull},`${to}: Hull ${now.hull}`);
  if(before.sh!==now.sh)q({a:'shield',now:now.sh},`${to}: Shields ${now.sh}`);
  new Set([...Object.keys(before.c||{}),...Object.keys(now.c)]).forEach(n=>{const a=(before.c||{})[n]||0,b=now.c[n]||0;if(a!==b)q({a:'crit',loc:n,sev:b},`${to}: ${n} ${b?'Severity '+b:'repaired'}`)});
@@ -156,7 +156,7 @@ if(ACTS.encounters)Object.assign(ACTS.encounters,{
   eFx(x,c.loc,from,c.sev,out);eChanged(x,before,out.length?`${eName(x)}: ${out.join('; ')}`:'')},
  eWst(b){const x=eFind(b.dataset.id);if(!x||!gmOK())return;const e=eSt(x),before=eSnap(x),w=e.w[+b.dataset.i];if(!w)return;const order=['ok','off','gone'];w.st=order[(order.indexOf(w.st)+1)%3];if(w.st==='ok')w.adj=0;eChanged(x,before)},
  eFire(b){const x=eFind(b.dataset.id);if(!x||!gmOK())return;if(!r20On()||!x.r20k)return toast('Place the ship on Roll20 first.');const i=+b.dataset.i,w=eWeapons(x)[i],ws=eSt(x).w[i];if(!w)return;if(ws&&ws.st!=='ok')return toast('That weapon is '+(ws.st==='off'?'disabled':'destroyed')+'.');
-  r20Queue({k:'cmd',ty:'ship',to:eName(x),title:eName(x),text:`${eName(x)} fires ${w.type||'a weapon'}`,data:{id:uid(),a:'attack',i},gm:true});toast(`${eName(x)}: ${w.type||'weapon'} attack sent to Roll20.`)}});
+  r20Queue({k:'cmd',ty:'enemy',to:eName(x),title:eName(x),text:`${eName(x)} fires ${w.type||'a weapon'}`,data:{id:uid(),a:'attack',i},gm:true});toast(`${eName(x)}: ${w.type||'weapon'} attack sent to Roll20.`)}});
 
 function enemyBoardHTML(c){const list=c.ships.filter(x=>x.r20k);if(!list.length)return '';const E=gmOK(),d=E?'':'disabled',T=critTable();
  return `<div class="eboard"><h3>Enemy ships on the map</h3><p class="muted small">Changes here go to each ship's Roll20 sheet and token; damage on the sheet or token comes back here. Damage hits shields first, then armour, then Hull; every 10% of Hull lost rolls a Severity 1 critical hit, and a ship at Hull 0 is destroyed. Critical hit effects are applied for you. Hull damage from a Hull critical hit is posted in Roll20 as a button for the players to roll.</p><div class="egrid">${list.map(x=>{const e=eSt(x),s=eCls(x),img=sbImg(s),hp=e.hm?100*e.hull/e.hm:0,sp=e.sm?100*e.sh/e.sm:0,open=eOpen.has(x.id),out=x.state!=='active',D=eDerived(x),W=eWeapons(x);
