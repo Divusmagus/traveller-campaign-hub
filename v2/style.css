@@ -422,3 +422,7 @@ a.lorelink{color:#5fe0f2;text-decoration:underline;text-underline-offset:2px}a.l
 .ecrits{border-top:1px solid #1d2d38;margin-top:8px;padding-top:6px}
 .ecrit{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px dashed #1d2d38}.ecrit p{margin:2px 0 0}.ecrit .sev{color:#ff6a75;font-size:12px}
 .ecrit .acts{flex-wrap:nowrap;flex:none;margin:0;align-self:center}
+.efx{margin:6px 0 0;color:#ffb84a}
+.eweps{margin-top:8px;border-top:1px solid #1d2d38;padding-top:4px}
+.ewep{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:4px 0;font-size:13px}.ewep .acts{flex:none;margin:0;flex-wrap:nowrap}
+.ewep.off>span:first-child{opacity:.6}.ewep.gone>span:first-child{opacity:.45;text-decoration:line-through}

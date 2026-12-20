@@ -59,67 +59,117 @@ if(ACTS.encounters){const base={tok:ACTS.encounters.tok,allFled:ACTS.encounters.
 if(typeof combatHTML==='function'){const _cH=combatHTML;combatHTML=function(c){const h=_cH(c);if(c.ground||!r20On())return h;const placed=c.ships.filter(x=>x.r20k).length;
  return h.replace('<p class="cstat">',`<div class="acts"><button class="btn alt" data-act="r20Place">Place on Roll20</button><span class="muted small">${placed?`${placed} on the Roll20 map. `:''}Tokens go in the top-left corner of the players' page. Ending the encounter clears them from the map.</span></div><p class="cstat">`)}}
 
-/* ---------- enemy ships in the fight: Hull, Shields and critical hits, in step with their Roll20 sheets ----------
-   x.e on each placed ship: {hull,hm,sh,sm,arm,crits:[{loc,sev,at}],at:{hull,shield,clear}}. Changes made here go to
-   the ship's Roll20 sheet (and so its token bars); changes made on the sheet or token come back here. */
+/* ---------- enemy ships in the fight: Hull, Shields, critical hits and weapons, in step with their Roll20 sheets ----------
+   x.e on each placed ship: {hull,hm,sh,sm,arm,arm0,crits:[{loc,sev,at}],w:[{adj,st}],at:{hull,shield,clear}}.
+   Critical hit effects are applied here: armour, thrust, piloting and sensor DMs, weapons, and Hull Severity increases.
+   Hull damage from Hull critical hits is posted in Roll20 as a button for the players to roll. */
 let eOpen=new Set();
 const eCls=x=>shipById(x.shipId);
 const eName=x=>`${(eCls(x)||x).name} ${x.r20k}`;
-function eSt(x){if(!x.e){const st=(eCls(x)&&eCls(x).st)||{};x.e={hull:+st.hull||0,hm:+st.hull||0,sh:+st.shields||0,sm:+st.shields||0,arm:+st.armour||0,crits:[],at:{}}}
- if(!x.e.at)x.e.at={};if(!Array.isArray(x.e.crits))x.e.crits=[];return x.e}
+const eWeapons=x=>((eCls(x)&&eCls(x).st&&eCls(x).st.weapons)||[]);
+function eSt(x){const st=(eCls(x)&&eCls(x).st)||{};if(!x.e)x.e={hull:+st.hull||0,hm:+st.hull||0,sh:+st.shields||0,sm:+st.shields||0,arm:+st.armour||0,crits:[],at:{}};const e=x.e;
+ if(!e.at)e.at={};if(!Array.isArray(e.crits))e.crits=[];if(e.arm0==null)e.arm0=+st.armour||0;if(!Array.isArray(e.w))e.w=[];eWeapons(x).forEach((w,i)=>{if(!e.w[i])e.w[i]={adj:0,st:'ok'}});if(!Array.isArray(e.pend))e.pend=[];return e}
 function enemyFresh(x){x.e=null;eSt(x)}
 const eBand=(h,m)=>h<=0?-1:Math.min(9,Math.ceil(h/(m*0.1))-1);
-function eCritHit(e,loc,sev){const L=critLoc(loc),ex=e.crits.find(c=>c.loc===loc);
- if(ex&&ex.sev>=6){let d=0;for(let k=0;k<6;k++)d+=critD6();const h0=e.hull;e.hull=Math.max(0,e.hull-d);return `${L.name} hit again at Severity 6: 6D = ${d}, Hull ${h0} → ${e.hull}`}
- if(ex){const was=ex.sev;ex.sev=Math.min(6,Math.max(sev,ex.sev+1));ex.at=Date.now();return `${L.name} now Severity ${ex.sev} (was ${was})`}
- e.crits.push({loc,sev,at:Date.now()});return `${L.name} Severity ${sev}`}
-function eRollCrits(e,n){const out=[];if(e.hull<=0)return out;/* a wreck needs no crits */for(let k=0;k<n;k++){const{r,L}=critRollLoc();if(L)out.push(`2D ${r}: ${eCritHit(e,L.id,1)}`)}return out}
-const eSnap=e=>({hull:e.hull,sh:e.sh,c:Object.fromEntries(e.crits.map(c=>[critLoc(c.loc).name,c.sev]))});
-/* send what changed since "before" to the ship's sheet */
-function eSend(x,before){if(!r20On()||!x.r20k)return;const e=eSt(x),now=eSnap(e),to=eName(x),q=(data,text)=>r20Queue({k:'cmd',ty:'ship',to,title:to,text,data:{id:uid(),...data},gm:true});
+const eSevOf=(e,loc)=>{const c=e.crits.find(y=>y.loc===loc);return c?c.sev:0};
+const d3=()=>1+((Math.random()*3)|0),nD=n=>{let t=0;for(let k=0;k<n;k++)t+=critD6();return t};
+/* what the current Severities mean for the ship; worked out again whenever they change, so repairs undo them */
+function eDerived(x){const e=eSt(x),st=(eCls(x)&&eCls(x).st)||{},m=eSevOf(e,'mdrive'),p=eSevOf(e,'power'),sn=eSevOf(e,'sensors'),j=eSevOf(e,'jdrive');
+ return {thrust:m>=5?0:Math.max(0,(+st.thrust||0)-Math.max(0,Math.min(m,4)-1)),thrust0:+st.thrust||0,pilotPen:m>=1&&m<5?-1:0,sensPen:sn>=1?-2:0,sensTxt:sn>=2?critEffect('sensors',sn):'',
+  power:p>=4?0:p===3?40:p===2?80:p===1?90:100,jumpTxt:j?critEffect('jdrive',j).replace(/,?\s*Hull Severity.*$/,''):''}}
+/* raise the Hull location by n Severities (from other locations' effects) */
+function eHullUp(x,n,out){const e=eSt(x),c=e.crits.find(y=>y.loc==='hull'),from=c?c.sev:0;
+ if(from>=6){e.pend.push({dice:6,why:'Hull critical hit again at Severity 6'});out.push('Hull already at Severity 6: 6D Hull damage to roll');return}
+ const to=Math.min(6,from+n);if(c){c.sev=to;c.at=Date.now()}else e.crits.push({loc:'hull',sev:to,at:Date.now()});eFx(x,'hull',from,to,out)}
+/* apply each Severity step reached, from+1 … to */
+function eFx(x,loc,from,to,out){const e=eSt(x),W=eWeapons(x),pick=f=>{const ok=e.w.map((w,i)=>i).filter(i=>i<W.length&&f(e.w[i]));return ok.length?ok[(Math.random()*ok.length)|0]:-1},wn=i=>`${W[i].mount?W[i].mount+' ':''}${W[i].type||'weapon'}`;
+ if(to<=from)return;
+ if(loc==='hull'){e.pend.push({dice:to,why:`Hull critical hit, Severity ${to}`});out.push(`Hull Severity ${to}: ${to}D Hull damage to roll`);return}
+ for(let s=from+1;s<=to;s++){let up=0;
+  if(loc==='weapon'){
+   if(s===1){const i=pick(w=>w.st==='ok');if(i>=0){e.w[i].adj-=1;out.push(`${wn(i)} DM −1`)}else out.push('Weapon hit: no working weapon left')}
+   else if(s===2){const i=pick(w=>w.st==='ok');if(i>=0){e.w[i].st='off';out.push(`${wn(i)} disabled`)}else out.push('Weapon hit: no working weapon left')}
+   else{const n=s===3||s===4?1:s===5?d3():critD6(),lost=[];for(let k=0;k<n;k++){const i=pick(w=>w.st!=='gone');if(i<0)break;e.w[i].st='gone';lost.push(wn(i))}
+    out.push(lost.length?`${lost.join(', ')} ${s===3?'destroyed':'exploded'}`:'Weapon hit: no weapons left');if(s>=4)up=1}}
+  else if(loc==='armour'){const r=s===1?1:s===2?d3():s<=4?critD6():nD(2),a0=e.arm;e.arm=Math.max(0,e.arm-r);out.push(`Armour −${r} (${a0} → ${e.arm})`);if(s>=5)up=1}
+  else if(loc==='power'){if(s===5)up=1;if(s===6)up=critD6()}
+  else if(loc==='fuel'){if(s===5)up=1;if(s===6)up=critD6()}
+  else if(loc==='mdrive'||loc==='bridge'){if(s===6)up=1}
+  else if(loc==='cargo'){if(s>=5)up=1}
+  else if(loc==='jdrive'){if(s>=4)up=1}
+  if(up){out.push(`Hull Severity +${up}`);eHullUp(x,up,out)}}
+ const L=critLoc(loc);if(!['weapon','armour','hull'].includes(loc))out.push(`${L.name} Severity ${to}: ${critEffect(loc,to)}`)}
+/* one critical hit on a location: a repeat hit raises the Severity by one */
+function eCritHit(x,loc,sev,out){const e=eSt(x),ex=e.crits.find(c=>c.loc===loc);
+ if(ex&&ex.sev>=6){out.push(`${critLoc(loc).name} hit again at Severity 6: 6D Hull damage to roll`);e.pend.push({dice:6,why:`${critLoc(loc).name} hit again at Severity 6`});return}
+ const from=ex?ex.sev:0,to=ex?Math.min(6,Math.max(sev,ex.sev+1)):sev;if(ex){ex.sev=to;ex.at=Date.now()}else e.crits.push({loc,sev:to,at:Date.now()});eFx(x,loc,from,to,out)}
+function eRollCrits(x,n){const e=eSt(x),out=[];if(e.hull<=0)return out;/* a wreck needs no crits */for(let k=0;k<n;k++){const{r,L}=critRollLoc();if(L){out.push(`2D ${r}: ${L.name}`);eCritHit(x,L.id,1,out)}}return out}
+const eFxSig=x=>{const e=eSt(x),D=eDerived(x);return JSON.stringify([e.arm,D.thrust,D.sensPen,D.pilotPen,e.w.map(w=>[w.adj,w.st])])};
+const eSnap=x=>{const e=eSt(x);return {hull:e.hull,sh:e.sh,c:Object.fromEntries(e.crits.map(c=>[critLoc(c.loc).name,c.sev])),fx:eFxSig(x)}};
+/* send what changed since "before" to the ship's sheet; Hull damage to roll goes out as a button for the players */
+function eSend(x,before){const e=eSt(x);
+ if(!r20On()||!x.r20k){/* no Roll20: the hub rolls the Hull damage itself */e.pend.forEach(p=>{const d=nD(p.dice);e.hull=Math.max(0,e.hull-d);toast(`${eName(x)}: ${p.why}, ${p.dice}D = ${d}`)});e.pend=[];return}
+ const now=eSnap(x),to=eName(x),q=(data,text)=>r20Queue({k:'cmd',ty:'ship',to,title:to,text,data:{id:uid(),...data},gm:true});
  if(before.hull!==now.hull)q({a:'hull',now:now.hull},`${to}: Hull ${now.hull}`);
  if(before.sh!==now.sh)q({a:'shield',now:now.sh},`${to}: Shields ${now.sh}`);
- new Set([...Object.keys(before.c||{}),...Object.keys(now.c)]).forEach(n=>{const a=(before.c||{})[n]||0,b=now.c[n]||0;if(a!==b)q({a:'crit',loc:n,sev:b},`${to}: ${n} ${b?'Severity '+b:'repaired'}`)})}
+ new Set([...Object.keys(before.c||{}),...Object.keys(now.c)]).forEach(n=>{const a=(before.c||{})[n]||0,b=now.c[n]||0;if(a!==b)q({a:'crit',loc:n,sev:b},`${to}: ${n} ${b?'Severity '+b:'repaired'}`)});
+ if(before.fx!==now.fx){const D=eDerived(x),W=eWeapons(x);q({a:'enemyfx',armour:e.arm,thrust:D.thrust,sensPen:D.sensPen,pilotPen:D.pilotPen,weapons:W.map((w,i)=>({i,dm:(+w.dm||0)+(e.w[i]?e.w[i].adj:0),online:!e.w[i]||e.w[i].st==='ok'}))},`${to}: critical hit effects`)}
+ e.pend.forEach(p=>q({a:'hullroll',dice:p.dice,why:p.why},`${to}: ${p.why} (${p.dice}D button)`));e.pend=[]}
 function eMark(x){if(r20On()&&x.r20k)r20Queue({k:'cmd',ty:'ship',to:'',title:'Encounter',text:`${eName(x)}: ${x.state==='escaped'?'fled':x.state}`,data:{a:'mark',cls:x.shipId,k:x.r20k,state:x.state},gm:true})}
 /* Hull at 0 puts the ship out of the fight */
-function eDownCheck(x){const e=eSt(x);if(e.hull<=0&&x.state==='active'){x.state='destroyed';eMark(x);return true}return false}
+function eDownCheck(x){const e=eSt(x);if(e.hull<=0&&x.state==='active'){x.state='destroyed';e.pend=[];eMark(x);return true}return false}
 const eFind=id=>DB.combat&&DB.combat.ships.find(x=>x.id===id);
 function eChanged(x,before,msg){eSend(x,before);const down=eDownCheck(x);persist();render();if(msg||down)toast((msg||'')+(down?(msg?' ':'')+eName(x)+' is destroyed.':''))}
 
-/* a change that arrived from the ship's Roll20 sheet or token */
+/* a change that arrived from the ship's Roll20 sheet, token or Hull damage button */
 function enemyBySheet(who){const c=DB.combat;if(!c||c.ground||!who)return null;return c.ships.find(y=>y.r20k&&r20Name(eName(y))===r20Name(who))||null}
+function eHullFrom(x,prev,now,max,t,done,why){const e=eSt(x),A=e.at,nm=eName(x);if(t<(A.hull||0))return done('skip','Older than a Hull change already applied');A.hull=t;if(+max>0)e.hm=Math.round(+max);
+ const before=eSnap(x);e.hull=Math.max(0,Math.min(e.hm||1e9,Math.round(+now||0)));before.hull=e.hull;
+ const n=e.hm&&prev!=null?Math.max(0,eBand(+prev,e.hm)-eBand(e.hull,e.hm)):0,hits=eRollCrits(x,Math.min(10,n));eSend(x,before);const down=eDownCheck(x);persist();if(current==='encounters')render();
+ if(hits.length){eOpen.add(x.id);toast(`${nm}: ${hits.join('; ')}`)}return done('ok',`${nm}: Hull ${e.hull}${why?' ('+why+')':''}`+(hits.length?`, crits: ${hits.join('; ')}`:'')+(down?', destroyed':''))}
 function enemyFromSheet(x,d,done){const e=eSt(x),A=e.at,t=+d.at||Date.now(),nm=eName(x);r20Mute++;try{
- if(d.t==='hull'){if(t<(A.hull||0))return done('skip','Older than a Hull change already applied');A.hull=t;if(+d.max>0)e.hm=Math.round(+d.max);e.hull=Math.max(0,Math.min(e.hm||1e9,Math.round(+d.now||0)));
-  const before=eSnap(e),hits=eRollCrits(e,Math.min(10,Math.max(0,+d.crits||0)));eSend(x,before);const down=eDownCheck(x);persist();if(current==='encounters')render();
-  if(hits.length)toast(`${nm}: ${hits.length} critical hit${hits.length>1?'s':''} rolled`);return done('ok',`${nm}: Hull ${e.hull}`+(hits.length?`, crits: ${hits.join('; ')}`:'')+(down?', destroyed':''))}
+ if(d.t==='enemyhull')return eHullFrom(x,d.prev,d.now,d.max,t,done,d.why);
+ if(d.t==='hull'){const prev=e.hull;return eHullFrom(x,d.change!=null?(+d.now)-(+d.change):prev,d.now,d.max,t,done)}
  if(d.t==='shield'){if(t<(A.shield||0))return done('skip','Older than a shield change already applied');A.shield=t;if(d.max!=null&&+d.max>=0)e.sm=Math.round(+d.max);e.sh=Math.max(0,Math.round(+d.now||0));persist();if(current==='encounters')render();return done('ok',`${nm}: Shields ${e.sh}`)}
- if(d.t==='critclear'){if(t<(A.clear||0))return done('skip','Older than a reset already applied');A.clear=t;e.crits=e.crits.filter(c=>(c.at||0)>t);persist();if(current==='encounters')render();return done('ok',`${nm}: critical hits cleared`)}
+ if(d.t==='critclear'){if(t<(A.clear||0))return done('skip','Older than a reset already applied');A.clear=t;const before=eSnap(x);e.crits=e.crits.filter(c=>(c.at||0)>t);eSend(x,before);persist();if(current==='encounters')render();return done('ok',`${nm}: critical hits cleared`)}
  const L=critTable().find(c=>normSk(c.name)===normSk(d.loc)||normSk(c.id)===normSk(d.loc));if(!L)return done('warn','Unknown location '+d.loc);
- if(d.t==='crit6')return done('ok',`${nm}: ${L.name} hit again at Severity 6 (6D rolled in Roll20)`);
- if(t<(A.clear||0))return done('skip','Rolled before a later reset');const sev=Math.max(0,Math.min(6,+d.sev||0)),c=e.crits.find(y=>y.loc===L.id);
- if(!sev)e.crits=e.crits.filter(y=>y!==c);else if(c){c.sev=sev;c.at=t}else e.crits.push({loc:L.id,sev,at:t});persist();if(current==='encounters')render();return done('ok',`${nm}: ${L.name} Severity ${sev}`)}finally{r20Mute--}}
+ if(d.t==='crit6'){const before=eSnap(x);e.pend.push({dice:6,why:`${L.name} hit again at Severity 6`});eSend(x,before);return done('ok',`${nm}: ${L.name} hit again at Severity 6`)}
+ if(t<(A.clear||0))return done('skip','Rolled before a later reset');const sev=Math.max(0,Math.min(6,+d.sev||0)),c=e.crits.find(y=>y.loc===L.id),from=c?c.sev:0,before=eSnap(x),out=[];
+ if(!sev)e.crits=e.crits.filter(y=>y!==c);else if(c){c.sev=sev;c.at=t}else e.crits.push({loc:L.id,sev,at:t});
+ before.c=eSnap(x).c;/* the sheet already shows this Severity */eFx(x,L.id,from,sev,out);eSend(x,before);const down=eDownCheck(x);persist();if(current==='encounters')render();if(out.length)toast(`${nm}: ${out.join('; ')}`);
+ return done('ok',`${nm}: ${L.name} Severity ${sev}`+(out.length?`: ${out.join('; ')}`:'')+(down?', destroyed':''))}finally{r20Mute--}}
 
 if(ACTS.encounters)Object.assign(ACTS.encounters,{
  eDmg(b){const x=eFind(b.dataset.id);if(!x||!gmOK())return;const inp=document.getElementById('eD-'+x.id),dmg=Math.max(0,Math.round(+(inp&&inp.value)||0));if(!dmg)return toast('Type the damage first.');
-  const e=eSt(x),before=eSnap(e),toSh=Math.min(e.sh,dmg),rest=Math.max(0,dmg-toSh-e.arm),h0=e.hull;e.sh-=toSh;e.hull=Math.max(0,e.hull-rest);
-  const hits=e.hm?eRollCrits(e,Math.max(0,eBand(h0,e.hm)-eBand(e.hull,e.hm))):[];
-  eChanged(x,before,`${eName(x)}: ${dmg} damage${toSh?`, ${toSh} on shields`:''}${rest?`, ${rest} to Hull after armour`:', stopped'}${hits.length?`. ${hits.length} critical hit${hits.length>1?'s':''}: ${hits.join('; ')}`:''}.`);if(hits.length)eOpen.add(x.id)},
- eSet(el){const x=eFind(el.dataset.id);if(!x||!gmOK())return;const e=eSt(x),before=eSnap(e),v=Math.max(0,Math.round(+el.value||0));
-  if(el.dataset.f==='hull'){const h0=e.hull;e.hull=Math.min(e.hm||v,v);const hits=e.hm&&e.hull<h0?eRollCrits(e,Math.max(0,eBand(h0,e.hm)-eBand(e.hull,e.hm))):[];eChanged(x,before,hits.length?`${eName(x)}: ${hits.length} critical hit${hits.length>1?'s':''}: ${hits.join('; ')}`:'');if(hits.length)eOpen.add(x.id)}
+  const e=eSt(x),before=eSnap(x),toSh=Math.min(e.sh,dmg),rest=Math.max(0,dmg-toSh-e.arm),h0=e.hull;e.sh-=toSh;e.hull=Math.max(0,e.hull-rest);
+  const hits=e.hm?eRollCrits(x,Math.max(0,eBand(h0,e.hm)-eBand(e.hull,e.hm))):[];
+  eChanged(x,before,`${eName(x)}: ${dmg} damage${toSh?`, ${toSh} on shields`:''}${rest?`, ${rest} to Hull after armour`:', stopped'}${hits.length?`. ${hits.join('; ')}`:''}.`);if(hits.length)eOpen.add(x.id)},
+ eSet(el){const x=eFind(el.dataset.id);if(!x||!gmOK())return;const e=eSt(x),before=eSnap(x),v=Math.max(0,Math.round(+el.value||0)),f=el.dataset.f;
+  if(f==='hull'){const h0=e.hull;e.hull=Math.min(e.hm||v,v);const hits=e.hm&&e.hull<h0?eRollCrits(x,Math.max(0,eBand(h0,e.hm)-eBand(e.hull,e.hm))):[];eChanged(x,before,hits.length?`${eName(x)}: ${hits.join('; ')}`:'');if(hits.length)eOpen.add(x.id)}
+  else if(f==='arm'){e.arm=Math.min(99,v);eChanged(x,before)}
   else{e.sh=Math.min(e.sm||v,v);eChanged(x,before)}},
  eTog(b){const id=b.dataset.id;eOpen.has(id)?eOpen.delete(id):eOpen.add(id);render()},
- eRoll(b){const x=eFind(b.dataset.id);if(!x||!gmOK())return;const e=eSt(x),before=eSnap(e),h=eRollCrits(e,1);eChanged(x,before,`${eName(x)}: ${h.join('')}`)},
+ eRoll(b){const x=eFind(b.dataset.id);if(!x||!gmOK())return;const before=eSnap(x),h=eRollCrits(x,1);eChanged(x,before,`${eName(x)}: ${h.join('; ')}`)},
  eAdd(b){const x=eFind(b.dataset.id);if(!x||!gmOK())return;const loc=(document.getElementById('eL-'+x.id)||{}).value,sev=Math.max(1,Math.min(6,+(document.getElementById('eS-'+x.id)||{}).value||1));if(!loc)return;
-  const e=eSt(x),before=eSnap(e),c=e.crits.find(y=>y.loc===loc);if(c){c.sev=sev;c.at=Date.now()}else e.crits.push({loc,sev,at:Date.now()});eChanged(x,before)},
- eSev(b){const x=eFind(b.dataset.id);if(!x||!gmOK())return;const e=eSt(x),before=eSnap(e),c=e.crits.find(y=>y.loc===b.dataset.loc);if(!c)return;c.sev=Math.max(0,Math.min(6,c.sev+(+b.dataset.d)));c.at=Date.now();if(!c.sev)e.crits=e.crits.filter(y=>y!==c);eChanged(x,before)}});
+  const e=eSt(x),before=eSnap(x),c=e.crits.find(y=>y.loc===loc),from=c?c.sev:0,out=[];if(c){c.sev=sev;c.at=Date.now()}else e.crits.push({loc,sev,at:Date.now()});eFx(x,loc,from,sev,out);eChanged(x,before,out.length?`${eName(x)}: ${out.join('; ')}`:'')},
+ eSev(b){const x=eFind(b.dataset.id);if(!x||!gmOK())return;const e=eSt(x),before=eSnap(x),c=e.crits.find(y=>y.loc===b.dataset.loc);if(!c)return;const from=c.sev,out=[];c.sev=Math.max(0,Math.min(6,c.sev+(+b.dataset.d)));c.at=Date.now();if(!c.sev)e.crits=e.crits.filter(y=>y!==c);
+  eFx(x,c.loc,from,c.sev,out);eChanged(x,before,out.length?`${eName(x)}: ${out.join('; ')}`:'')},
+ eWst(b){const x=eFind(b.dataset.id);if(!x||!gmOK())return;const e=eSt(x),before=eSnap(x),w=e.w[+b.dataset.i];if(!w)return;const order=['ok','off','gone'];w.st=order[(order.indexOf(w.st)+1)%3];if(w.st==='ok')w.adj=0;eChanged(x,before)},
+ eFire(b){const x=eFind(b.dataset.id);if(!x||!gmOK())return;if(!r20On()||!x.r20k)return toast('Place the ship on Roll20 first.');const i=+b.dataset.i,w=eWeapons(x)[i],ws=eSt(x).w[i];if(!w)return;if(ws&&ws.st!=='ok')return toast('That weapon is '+(ws.st==='off'?'disabled':'destroyed')+'.');
+  r20Queue({k:'cmd',ty:'ship',to:eName(x),title:eName(x),text:`${eName(x)} fires ${w.type||'a weapon'}`,data:{id:uid(),a:'attack',i},gm:true});toast(`${eName(x)}: ${w.type||'weapon'} attack sent to Roll20.`)}});
 
 function enemyBoardHTML(c){const list=c.ships.filter(x=>x.r20k);if(!list.length)return '';const E=gmOK(),d=E?'':'disabled',T=critTable();
- return `<div class="eboard"><h3>Enemy ships on the map</h3><p class="muted small">Changes here go to each ship's Roll20 sheet and token; damage on the sheet or token comes back here. Damage hits shields first, then armour, then Hull. Every 10% of Hull lost rolls a Severity 1 critical hit. A ship at Hull 0 is destroyed.</p><div class="egrid">${list.map(x=>{const e=eSt(x),s=eCls(x),img=sbImg(s),hp=e.hm?100*e.hull/e.hm:0,sp=e.sm?100*e.sh/e.sm:0,open=eOpen.has(x.id),out=x.state!=='active';
-  return `<div class="ecard ${out?'out':''}"><div class="etop">${img?`<img src="${esc(img)}" alt="">`:`<span class="eico">${icon(shipIcon(s||{}))}</span>`}<div><b>${esc(x.name)} ${x.n||''}</b>${eName(x)!==`${x.name} ${x.n||''}`?`<small class="muted">Roll20 sheet: ${esc(eName(x))}</small>`:''}<small class="${x.state==='destroyed'?'bad':x.state==='escaped'?'warn':'good'}">${x.state==='destroyed'?'Destroyed':x.state==='escaped'?'Fled':'Fighting'}</small>${e.arm?`<small class="muted">Armour ${e.arm}</small>`:''}</div></div>
+ return `<div class="eboard"><h3>Enemy ships on the map</h3><p class="muted small">Changes here go to each ship's Roll20 sheet and token; damage on the sheet or token comes back here. Damage hits shields first, then armour, then Hull; every 10% of Hull lost rolls a Severity 1 critical hit, and a ship at Hull 0 is destroyed. Critical hit effects are applied for you. Hull damage from a Hull critical hit is posted in Roll20 as a button for the players to roll.</p><div class="egrid">${list.map(x=>{const e=eSt(x),s=eCls(x),img=sbImg(s),hp=e.hm?100*e.hull/e.hm:0,sp=e.sm?100*e.sh/e.sm:0,open=eOpen.has(x.id),out=x.state!=='active',D=eDerived(x),W=eWeapons(x);
+  const fx=[D.thrust!==D.thrust0?`Thrust ${D.thrust} / ${D.thrust0}`:'',D.pilotPen?`Piloting DM ${D.pilotPen}`:'',D.sensPen?`Sensors DM ${D.sensPen}`:'',D.sensTxt,D.power<100?`Power ${D.power}%`:'',D.jumpTxt].filter(Boolean);
+  return `<div class="ecard ${out?'out':''}"><div class="etop">${img?`<img src="${esc(img)}" alt="">`:`<span class="eico">${icon(shipIcon(s||{}))}</span>`}<div><b>${esc(x.name)} ${x.n||''}</b>${eName(x)!==`${x.name} ${x.n||''}`?`<small class="muted">Roll20 sheet: ${esc(eName(x))}</small>`:''}<small class="${x.state==='destroyed'?'bad':x.state==='escaped'?'warn':'good'}">${x.state==='destroyed'?'Destroyed':x.state==='escaped'?'Fled':'Fighting'}</small></div></div>
    <label class="ebar">Hull <input type="number" min="0" max="${e.hm}" value="${e.hull}" data-on="eSet" data-f="hull" data-id="${x.id}" ${d}> / ${e.hm}</label>${meter(hp,'hull',`--mc:${hullColor(hp)}`)}
    ${e.sm?`<label class="ebar">Shields <input type="number" min="0" max="${e.sm}" value="${e.sh}" data-on="eSet" data-f="sh" data-id="${x.id}" ${d}> / ${e.sm}</label>${meter(sp)}`:''}
+   <label class="ebar">Armour <input type="number" min="0" max="99" value="${e.arm}" data-on="eSet" data-f="arm" data-id="${x.id}" ${d}>${e.arm!==e.arm0?` <span class="muted small">was ${e.arm0}</span>`:''}</label>
+   ${fx.length?`<p class="efx small">${fx.map(esc).join(' · ')}</p>`:''}
    <div class="row erow"><input type="number" min="0" id="eD-${x.id}" placeholder="Damage" ${d}><button class="btn small" data-act="eDmg" data-id="${x.id}" ${d}>Hit</button><button class="btn small alt" data-act="eTog" data-id="${x.id}">Crits${e.crits.length?` (${e.crits.length})`:''} ${open?'▴':'▾'}</button></div>
-   ${open?`<div class="ecrits">${e.crits.length?e.crits.map(cr=>{const L=critLoc(cr.loc);return `<div class="ecrit"><div><b>${esc(L.name)}</b> <span class="sev">Severity ${cr.sev}</span><p class="small">${esc(critEffect(cr.loc,cr.sev))}</p></div><div class="acts"><button class="btn small alt" data-act="eSev" data-id="${x.id}" data-loc="${esc(cr.loc)}" data-d="-1" ${d} title="One Severity lower (0 removes it)">−</button><button class="btn small alt" data-act="eSev" data-id="${x.id}" data-loc="${esc(cr.loc)}" data-d="1" ${d} title="One Severity higher">+</button></div></div>`}).join(''):'<p class="muted small">No critical hits.</p>'}
+   ${W.length?`<div class="eweps">${W.map((w,i)=>{const ws=e.w[i]||{adj:0,st:'ok'},dm=(+w.dm||0)+ws.adj;return `<div class="ewep ${ws.st}"><span><b>${esc(w.mount||'Weapon')}</b> ${esc(w.type||'')}${+w.num>1?' ×'+w.num:''} <span class="muted small">${esc(w.damage||'')}${dm?` · DM ${dm>0?'+':''}${dm}`:''}${ws.st==='off'?' · disabled':ws.st==='gone'?' · destroyed':''}</span></span><span class="acts"><button class="btn small alt" data-act="eWst" data-id="${x.id}" data-i="${i}" ${d} title="Working → disabled → destroyed (back to working clears its DM)">${ws.st==='ok'?'OK':ws.st==='off'?'Off':'Gone'}</button><button class="btn small" data-act="eFire" data-id="${x.id}" data-i="${i}" ${E&&ws.st==='ok'&&!out?'':'disabled'}>Fire</button></span></div>`}).join('')}</div>`:''}
+   ${open?`<div class="ecrits">${e.crits.length?e.crits.map(cr=>{const L=critLoc(cr.loc);return `<div class="ecrit"><div><b>${esc(L.name)}</b> <span class="sev">Severity ${cr.sev}</span><p class="small">${esc(critEffect(cr.loc,cr.sev))}</p></div><div class="acts"><button class="btn small alt" data-act="eSev" data-id="${x.id}" data-loc="${esc(cr.loc)}" data-d="-1" ${d} title="One Severity lower (0 removes it)">−</button><button class="btn small alt" data-act="eSev" data-id="${x.id}" data-loc="${esc(cr.loc)}" data-d="1" ${d} title="One Severity higher: its effect is applied">+</button></div></div>`}).join(''):'<p class="muted small">No critical hits.</p>'}
     <div class="row erow"><button class="btn small" data-act="eRoll" data-id="${x.id}" ${d}>Roll a critical hit</button></div>
-    <div class="row erow"><select id="eL-${x.id}" ${d}>${T.map(L=>`<option value="${esc(L.id)}">${esc(L.name)}</option>`).join('')}</select><select id="eS-${x.id}" ${d}>${[1,2,3,4,5,6].map(k=>`<option value="${k}">Severity ${k}</option>`).join('')}</select><button class="btn small alt" data-act="eAdd" data-id="${x.id}" ${d}>Set</button></div></div>`:''}</div>`}).join('')}</div></div>`}
+    <div class="row erow"><select id="eL-${x.id}" ${d}>${T.map(L=>`<option value="${esc(L.id)}">${esc(L.name)}</option>`).join('')}</select><select id="eS-${x.id}" ${d}>${[1,2,3,4,5,6].map(k=>`<option value="${k}">Severity ${k}</option>`).join('')}</select><button class="btn small alt" data-act="eAdd" data-id="${x.id}" ${d}>Set</button></div>
+    <p class="muted small">Lowering a Severity undoes thrust, piloting, sensor and power effects. Armour and weapons stay as they are: fix them above.</p></div>`:''}</div>`}).join('')}</div></div>`}
 if(typeof combatHTML==='function'){const _cH2=combatHTML;combatHTML=function(c){const h=_cH2(c);if(c.ground)return h;return h.replace('<p class="cstat">',enemyBoardHTML(c)+'<p class="cstat">')}}

@@ -184,6 +184,7 @@ async function r20Apply(it){const d=it.d,done=(st,note)=>{it.st=st;it.note=note;
  if(d.t==='enemy'){const c=DB.combat,x=c&&c.ships.find(y=>y.shipId===d.cls&&+y.r20k===+d.k);if(!x)return done('skip','That ship is not in the current encounter');const st=d.state==='fled'?'escaped':d.state==='destroyed'?'destroyed':'active';
   if(x.state!==st){x.state=st;r20Mute++;try{commit(`Roll20: ${x.name} ${x.r20k} ${st==='escaped'?'fled':st==='destroyed'?'destroyed':'back in the fight'}`)}finally{r20Mute--}}return done('ok',`${x.name} ${x.r20k}: ${d.state}`)}
  const shipMsg=['crit','crit6','critclear','hull','shield'].includes(d.t);
+ if(d.t==='enemyhull'&&typeof enemyFromSheet==='function'){const c=DB.combat,x=c&&c.ships.find(y=>y.shipId===d.cls&&+y.r20k===+d.k);if(!x)return done('skip','That ship is not in the current encounter');return enemyFromSheet(x,d,done)}
  if(shipMsg&&typeof enemyBySheet==='function'&&(!DB.set.r20ship||r20Name(it.who)!==r20Name(DB.set.r20ship))){const x=enemyBySheet(it.who);if(x)return enemyFromSheet(x,d,done)}
  if(shipMsg){if(!DB.set.r20ship||r20Name(it.who)!==r20Name(DB.set.r20ship))return done('skip','Not your ship sheet ('+(DB.set.r20ship?'set to '+DB.set.r20ship:'set the ship sheet name in GM Settings')+')');
   const r=R20LIVE();r20Mute++;try{
