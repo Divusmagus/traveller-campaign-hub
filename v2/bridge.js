@@ -113,7 +113,7 @@ let r20Mute=0;
 /* only changes someone just made go to chat: the hub's own tidy-ups when it loads stay quiet */
 let r20UserAt=0;['click','change','keydown','pointerdown'].forEach(ev=>addEventListener(ev,()=>{r20UserAt=Date.now()},true));
 const _commitBase=commit;
-commit=function(text,secret){try{if(r20On()){r20Diff();if(text&&!r20Mute&&Date.now()-r20UserAt<15000){const ty=R20_PAGE[current]||'other';r20Say(ty,(PAGES[current]||{}).label||'Hub',text,{secret})}}}catch(e){console.error(e)}return _commitBase(text,secret)};
+commit=function(text,secret){try{if(r20On()){r20Diff();if(text&&!r20Mute&&Date.now()-r20UserAt<15000){const ty=R20_PAGE[current]||'other';{const rc=rollCard(text);r20Say(ty,rc?rc.title:(PAGES[current]||{}).label||'Hub',rc?rc.lines.join('\n'):text,{secret})}}}}catch(e){console.error(e)}return _commitBase(text,secret)};
 /* credits, Hull and critical hits changed on the hub are sent to the sheets */
 function r20Diff(){const r=R20LIVE();
  DB.players.forEach((p,i)=>{const k=p.id||String(i),was=r.cr[k];if(was===undefined){r.cr[k]=p.credits;return}if(was!==p.credits){r20Cmd(i,{a:'credits',was,change:p.credits-was,reason:'Campaign hub'});r.cr[k]=p.credits}});
@@ -169,8 +169,12 @@ async function r20Apply(it){const d=it.d,done=(st,note)=>{it.st=st;it.note=note;
  const shipMsg=['crit','crit6','critclear','hull','shield'].includes(d.t);
  if(shipMsg){if(!DB.set.r20ship||r20Name(it.who)!==r20Name(DB.set.r20ship))return done('skip','Not your ship sheet ('+(DB.set.r20ship?'set to '+DB.set.r20ship:'set the ship sheet name in GM Settings')+')');
   const r=R20LIVE();r20Mute++;try{
-   if(d.t==='hull'){const t=+d.at||Date.now();if(t<(R20SHIP.hull||0))return done('skip','Older than a Hull change already applied');R20SHIP.hull=t;saveShipAt();const v=Math.max(0,Math.min(DB.set.hullMax,Math.round(+d.now)));DB.hull=v;r.cs=null;commit(`Roll20: Hull now ${v} / ${DB.set.hullMax}${d.crits?`, ${d.crits} Severity 1 critical hit${d.crits>1?'s':''} to roll on the sheet`:''}`);return done('ok','Hull set to '+v)}
-   if(d.t==='shield'){const t=+d.at||Date.now();if(t<(R20SHIP.shield||0))return done('skip','Older than a shield change already applied');R20SHIP.shield=t;saveShipAt();const v=Math.max(0,Math.min(shieldMax(),Math.round(+d.now)));DB.shield=v;r.cs=null;commit(`Roll20: shields now ${v} / ${shieldMax()}`);return done('ok','Shields set to '+v)}
+   if(d.t==='hull'){const t=+d.at||Date.now();if(t<(R20SHIP.hull||0))return done('skip','Older than a Hull change already applied');R20SHIP.hull=t;saveShipAt();if(+d.max>0&&+d.max!==DB.set.hullMax)DB.set.hullMax=Math.round(+d.max);const v=Math.max(0,Math.min(DB.set.hullMax,Math.round(+d.now)));DB.hull=v;
+   /* crossing 10% bands of Hull: the hub rolls the Severity 1 critical hits and sends them to the ship sheet */
+   const before={hull:v,sh:+DB.shield||0,c:{}};CRITS().forEach(c=>{before.c[critLoc(c.loc).name]=c.sev});
+   const hits=[];for(let k=0;k<Math.min(10,Math.max(0,+d.crits||0));k++){const{r,L}=critRollLoc();if(L)hits.push(`2D ${r}: ${critHit(L.id,1)}`)}
+   r.cs=hits.length?before:null;commit(`Roll20: Hull now ${v} / ${DB.set.hullMax}`+(hits.length?`. ${hits.length} critical hit${hits.length>1?'s':''} rolled: ${hits.join('; ')}`:''));return done('ok','Hull set to '+v+(hits.length?`, ${hits.length} crit${hits.length>1?'s':''} rolled`:''))}
+   if(d.t==='shield'){const t=+d.at||Date.now();if(t<(R20SHIP.shield||0))return done('skip','Older than a shield change already applied');R20SHIP.shield=t;saveShipAt();if(+d.max>=0&&d.max!=null&&+d.max!==shieldMax())DB.set.shieldMax=Math.round(+d.max);const v=Math.max(0,Math.min(shieldMax(),Math.round(+d.now)));DB.shield=v;r.cs=null;commit(`Roll20: shields now ${v} / ${shieldMax()}`);return done('ok','Shields set to '+v)}
    if(d.t==='critclear'){const t=+d.at||Date.now();if(t<(R20SHIP.clear||0))return done('skip','Older than a reset already applied');R20SHIP.clear=t;saveShipAt();const keep=CRITS().filter(c=>(c.r20at||0)>t);DB.crits=keep;r.cs=null;commit('Roll20: critical hits cleared'+(keep.length?` (${keep.length} rolled after the reset kept)`:''));return done('ok','Critical hits cleared')}
    const L=critTable().find(c=>normSk(c.name)===normSk(d.loc)||normSk(c.id)===normSk(d.loc));if(!L)return done('warn','Unknown location '+d.loc);
    if(d.t==='crit6'){commit(`Roll20: ${L.name} hit again at Severity 6: 6D extra damage rolled in Roll20`);return done('ok','Logged')}
@@ -263,3 +267,10 @@ function hubLinkHTML(t){const base=location.origin+location.pathname;
   if(/^\d{4}$/.test(a))return `<a href="${base}#chart/${a}">${b||a}</a>`;const pg=(DB.lorePages||[]).find(p=>normSk(p.title)===normSk(a));return pg?`<a href="${base}#lore/${pg.id}">${b||a}</a>`:(b||a)}).replace(/\n/g,'<br>')+'</p>').join('')}
 function r20Handout(name,html,gmHtml,players,img){if(!r20On())return toast('Turn on the Roll20 bridge in GM Settings first.');
  r20Queue({k:'cmd',ty:'lore',to:'',title:'Handout',text:'Handout: '+name,data:{a:'handout',name:String(name).slice(0,120),html,gmnotes:gmHtml||'',players:!!players,img:img||''},gm:true});persist();toast('Handout queued for Roll20.')}
+
+/* a history line with a roll in it becomes a small card for Roll20 chat:
+   "Sensors repaired: 2D6 9 + 2 = 11 (Vel: Engineer 1 + INT +1), Effect +3; used 0.8 t" →
+   title "Sensors repaired", then "Vel: Engineer 1 + INT +1", "Rolled 9 + 2 = 11", "Effect +3; used 0.8 t" */
+function rollCard(text){const m=/^(.*?):?\s*2D6\s+(\d+)\s*([+−-])\s*(\d+)((?:\s*[+−-]\s*[^=()+−-]+?)*)\s*=\s*(-?\d+)\s*\(([^()]*(?:\([^()]*\)[^()]*)*)\)\s*[,;.]?\s*(.*)$/.exec(String(text||''));if(!m)return null;
+ const title=m[1].replace(/[:\s]+$/,'').trim()||'Roll',who=m[7].trim(),rest=m[8].trim().replace(/^[,;.]\s*/,''),extra=(m[5]||'').replace(/\s+/g,' ').trim();
+ return {title:title.slice(0,90),lines:[who,`Rolled ${m[2]} ${m[3]==='-'?'−':m[3]} ${m[4]}${extra?' '+extra:''} = ${m[6]}`,rest].filter(Boolean)}}

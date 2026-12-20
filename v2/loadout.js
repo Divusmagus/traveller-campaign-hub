@@ -42,7 +42,7 @@ function blueprintSVG(L){const {out,rows}=slotXY(L),H=Math.max(435+(rows?rows*66
  ${slots}${rows?`<text x="20" y="466" class="bt">OTHER SYSTEMS</text>`:''}</svg></div>`}
 function loStats(L){const work=t=>L.slots.filter(s=>s.type===t&&sysWorks(s.part)).map(s=>s.part),num=v=>Number.isFinite(+v)&&v!==''&&v!=null?+v:0;
  const thrust=work('mdrive').reduce((a,p)=>a+num(p.rating),0),jump=Math.max(0,...work('jdrive').map(p=>num(p.rating))),outMax=work('power').reduce((a,p)=>a+num(p.rating),0),out=Math.floor(outMax*powerFactor(L)),
-  draw=L.slots.filter(s=>s.type!=='power'&&sysWorks(s.part)).reduce((a,s)=>a+num(s.part.power),0),armour=work('armour').reduce((a,p)=>a+num(p.rating),0),
+  draw=L.slots.filter(s=>s.type!=='power'&&sysWorks(s.part)).reduce((a,s)=>a+num(s.part.power),0)+(L.pextra||[]).filter(x=>x.status!=='offline').reduce((a,x)=>a+num(x.power),0),armour=work('armour').reduce((a,p)=>a+num(p.rating),0),
   sens=work('sensors').map(p=>p.rating),comp=work('computer').map(p=>p.name),parts=L.slots.filter(s=>s.part),tons=parts.reduce((a,s)=>a+num(s.part.tons),0),cost=parts.reduce((a,s)=>a+num(s.part.cost),0);
  const rated=t=>work(t).some(p=>p.rating!==''&&p.rating!=null);return {thrust,jump,out,outMax,draw,armour,sens,comp,tons,cost,rT:rated('mdrive'),rJ:rated('jdrive'),rP:rated('power'),rA:rated('armour')}}
 function partRow(s){const t=SYS_TYPES[s.type],p=s.part;if(!p)return '';const st=p.status||'ok';
@@ -84,11 +84,21 @@ page('loadout','Ship Systems',()=>{const L=LO(),E=loEdit(),st=loStats(L),S=DB.se
  pwOver(el){if(!(gm()||loEdit()||can('powerSwitch')))return;const L=LO();L.pover=el.checked;commit(L.pover?'Engineer overloads the power plant (+10%)':'Power plant overload ended')},
  pwToggle(b){if(!(gm()||loEdit()||can('powerSwitch')))return;const s=LO().slots.find(x=>x.id===b.dataset.id);if(!s||!s.part||s.part.status==='destroyed')return;const p=s.part;
   if(p.status==='offline'){p.status=p.was&&p.was!=='offline'?p.was:'ok';delete p.was;commit(`Power: ${p.name} back on`)}else{p.was=p.status||'ok';p.status='offline';commit(`Power: ${p.name} switched off`)}},
+ pwSet(el){if(!(gm()||loEdit()))return;const s=LO().slots.find(x=>x.id===el.dataset.id);if(!s||!s.part)return;const v=Math.max(0,+el.value||0);if(+s.part.power===v)return;s.part.power=v;commit(`Power: ${s.part.name} draws ${fmt(v)}`)},
+ pwDrop(b){if(!(gm()||loEdit()))return;const s=LO().slots.find(x=>x.id===b.dataset.id);if(!s||!s.part)return;s.part.power=0;commit(`Power: ${s.part.name} taken off the power list`)},
+ pwAdd(){if(!(gm()||loEdit()))return;const L=LO(),name=$('pwNew').value.trim(),v=Math.max(0,+$('pwNewP').value||0);if(!name)return toast('Enter a name.');
+  const s=L.slots.find(x=>x.part&&x.type!=='power'&&x.part.name.toLowerCase()===name.toLowerCase());
+  if(s){s.part.power=v;if(s.part.status==='offline')s.part.status='ok';commit(`Power: ${s.part.name} added to the power list (${fmt(v)})`);return}
+  (L.pextra=L.pextra||[]).push({id:uid(),name:name.slice(0,60),power:v,status:'ok'});commit(`Power: ${name} added to the power list (${fmt(v)})`)},
+ pwSetX(el){if(!(gm()||loEdit()))return;const x=(LO().pextra||[]).find(y=>y.id===el.dataset.id);if(!x)return;const v=Math.max(0,+el.value||0);if(+x.power===v)return;x.power=v;commit(`Power: ${x.name} draws ${fmt(v)}`)},
+ pwToggleX(b){if(!(gm()||loEdit()||can('powerSwitch')))return;const x=(LO().pextra||[]).find(y=>y.id===b.dataset.id);if(!x)return;x.status=x.status==='offline'?'ok':'offline';commit(`Power: ${x.name} ${x.status==='offline'?'switched off':'back on'}`)},
+ pwDelX(b){if(!(gm()||loEdit()))return;const L=LO(),x=(L.pextra||[]).find(y=>y.id===b.dataset.id);if(!x)return;L.pextra=L.pextra.filter(y=>y!==x);commit(`Power: ${x.name} removed from the power list`)},
  async pwShed(){if(!(gm()||loEdit()||can('powerSwitch')))return;const L=LO(),st=loStats(L);if(st.draw<=st.out)return;
   const order=['utility','sensors','weapon','jdrive','defence','mdrive','computer','bridge','armour'],cand=L.slots.filter(s=>s.type!=='power'&&s.part&&sysWorks(s.part)&&+s.part.power>0).sort((a,b)=>order.indexOf(a.type)-order.indexOf(b.type));
-  let need=st.draw-st.out;const off=[];for(const s of cand){if(need<=0)break;off.push(s);need-=+s.part.power}
-  if(!await confirmDlg('Shed power',`Switch off ${off.map(s=>s.part.name).join(', ')} to bring the draw within ${fmt(st.out)}?`,'Switch off'))return;
-  for(const s of off){s.part.was=s.part.status||'ok';s.part.status='offline'}commit('Power: switched off '+off.map(s=>s.part.name).join(', '))},
+  let need=st.draw-st.out;const off=[],offX=[];for(const x of (L.pextra||[]).filter(x=>x.status!=='offline'&&+x.power>0)){if(need<=0)break;offX.push(x);need-=+x.power}
+  for(const s of cand){if(need<=0)break;off.push(s);need-=+s.part.power}const names=[...offX.map(x=>x.name),...off.map(s=>s.part.name)];
+  if(!await confirmDlg('Shed power',`Switch off ${names.join(', ')} to bring the draw within ${fmt(st.out)}?`,'Switch off'))return;
+  offX.forEach(x=>x.status='offline');for(const s of off){s.part.was=s.part.status||'ok';s.part.status='offline'}commit('Power: switched off '+names.join(', '))},
  loSel(b){loSel=loSel===b.dataset.id?null:b.dataset.id;render()},
  loSet(el){const s=LO().slots.find(x=>x.id===loSel);if(!s||!s.part||!loEdit())return;const f=el.dataset.f,p=s.part;
   if(['power','tons','tl','cost'].includes(f))p[f]=el.value===''?0:Number(el.value)||0;else if(f==='rating'){const v=el.value.trim();p.rating=v!==''&&!isNaN(+v)?+v:v.slice(0,20)}else if(f==='name'){const v=el.value.trim();if(!v)return render();p.name=v.slice(0,80)}else p[f]=el.value.slice(0,f==='notes'?1000:20);
@@ -126,8 +136,12 @@ function powerHTML(L,st){const ed=gm()||loEdit(),sw=ed||can('powerSwitch'),sev=L
    <label class="check"><input type="checkbox" data-on="pwOver" ${L.pover?'checked':''} ${sw?'':'disabled'}> Overload plant (+10%, Engineer (power) 10+)</label></div>
   <h4>Systems drawing power</h4>
   <table class="pwtable"><thead><tr><th>System</th><th class="n">Power</th><th>Status</th><th></th></tr></thead><tbody>${users.map(s=>{const p=s.part,dead=p.status==='destroyed',off=p.status==='offline';
-   return `<tr class="${off?'off':dead?'dead':''}"><td><b>${esc(p.name)}</b><small>${esc((SYS_TYPES[s.type]||SYS_TYPES.utility).label)}</small></td><td class="n">${fmt(+p.power||0)}</td><td>${dead?'Destroyed':off?'Off':p.status==='damaged'?'On (damaged)':'On'}</td>
-    <td class="n">${dead?'':`<button class="btn small ${off?'':'alt'}" data-act="pwToggle" data-id="${s.id}" ${sw?'':'disabled'}>${off?'Turn on':'Turn off'}</button>`}</td></tr>`}).join('')||'<tr><td colspan="4" class="muted">No system has a power draw set.</td></tr>'}</tbody></table>
+   return `<tr class="${off?'off':dead?'dead':''}"><td><b>${esc(p.name)}</b><small>${esc((SYS_TYPES[s.type]||SYS_TYPES.utility).label)}</small></td><td class="n">${ed?`<input type="number" min="0" step="1" value="${fmt(+p.power||0)}" data-on="pwSet" data-id="${s.id}" style="width:70px" aria-label="Power draw of ${esc(p.name)}">`:fmt(+p.power||0)}</td><td>${dead?'Destroyed':off?'Off':p.status==='damaged'?'On (damaged)':'On'}</td>
+    <td class="n">${dead?'':`<button class="btn small ${off?'':'alt'}" data-act="pwToggle" data-id="${s.id}" ${sw?'':'disabled'}>${off?'Turn on':'Turn off'}</button>`}${ed?` <button class="btn small alt" data-act="pwDrop" data-id="${s.id}" title="Stop it drawing power (it stays on the blueprint)" aria-label="Remove ${esc(p.name)} from the power list">✕</button>`:''}</td></tr>`}).join('')}
+   ${(L.pextra||[]).map(x=>{const off=x.status==='offline';return `<tr class="${off?'off':''}"><td><b>${esc(x.name)}</b><small>Not on the blueprint</small></td><td class="n">${ed?`<input type="number" min="0" step="1" value="${fmt(+x.power||0)}" data-on="pwSetX" data-id="${x.id}" style="width:70px" aria-label="Power draw of ${esc(x.name)}">`:fmt(+x.power||0)}</td><td>${off?'Off':'On'}</td>
+    <td class="n"><button class="btn small ${off?'':'alt'}" data-act="pwToggleX" data-id="${x.id}" ${sw?'':'disabled'}>${off?'Turn on':'Turn off'}</button>${ed?` <button class="btn small alt" data-act="pwDelX" data-id="${x.id}" aria-label="Remove ${esc(x.name)}">✕</button>`:''}</td></tr>`}).join('')}
+   ${users.length||(L.pextra||[]).length?'':'<tr><td colspan="4" class="muted">No system has a power draw set.</td></tr>'}</tbody></table>
+  ${ed?`<div class="row pwrow"><label class="f grow">Add to the power list<input id="pwNew" maxlength="60" list="pwParts" placeholder="A blueprint system, or a new name (Shield generator)"><datalist id="pwParts">${L.slots.filter(s=>s.type!=='power'&&s.part&&!(+s.part.power>0)).map(s=>`<option value="${esc(s.part.name)}">`).join('')}</datalist></label><label class="f">Power<input id="pwNewP" type="number" min="0" step="1" value="1" style="width:80px"></label><button class="btn" data-act="pwAdd">Add</button></div>`:''}
   ${short>0&&sw?`<div class="acts"><button class="btn" data-act="pwShed">Switch off enough to fit</button><span class="muted small">Least vital first: utilities, sensors, weapons, then the jump drive.</span></div>`:''}
   <p class="muted small">Switching systems off or back on takes an Engineer (power) check and a round in combat (Offline System).</p>`}
 function loSectionsHTML(L,st){const sec=(k,title,sub,body)=>`<details class="frame losec" data-sec="${k}" id="lo-${k}" ${LO_OPEN[k]?'open':''}><summary class="ptitle">${title} <span class="muted small">${sub}</span><i class="chev"></i></summary><div class="losecbody">${body}</div></details>`;
