@@ -406,3 +406,7 @@ a.lorelink{color:#5fe0f2;text-decoration:underline;text-underline-offset:2px}a.l
 .sbitem svg{width:18px;height:18px}
 .sbw{width:100%;border-collapse:collapse}.sbw th{text-align:left;font:600 12px 'Barlow Condensed',sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#8ea4b0;padding:4px}
 .sbw td{padding:3px}.sbw input{width:100%;min-width:0}
+
+.sbthumb{width:34px;height:20px;object-fit:cover;border-radius:3px;flex:none}
+.sbpic{margin:.4rem 0 .8rem}.sbpic img{display:block;width:100%;max-width:640px;aspect-ratio:16/9;object-fit:cover;border-radius:8px;border:1px solid #1d2d38}
+.sbedit h3 svg{width:20px;height:20px;vertical-align:-3px}
