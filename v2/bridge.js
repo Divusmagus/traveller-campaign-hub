@@ -103,7 +103,7 @@ let R20LOCAL=[];try{R20LOCAL=JSON.parse(localStorage.getItem('hub-r20-local'))||
 const saveLocal=()=>{try{localStorage.setItem('hub-r20-local',JSON.stringify(R20LOCAL.slice(-150)))}catch(e){}};
 /* queue one outbox item. GM-only items from the GM stay in this browser, so players never receive them. */
 function r20Queue(it){if(!r20On())return;it={id:uid(),at:Date.now(),day:DB.calendar.day,...it};if(it.gm&&gm()){R20LOCAL.push(it);saveLocal()}else{const r=R20LIVE();r.out.push(it);if(r.out.length>60)r.out=r.out.slice(-60)}setTimeout(r20Flush,0)}
-function r20Say(ty,title,text,opt={}){const a=opt.secret?'gm':r20Aud(ty);if(a==='off'&&!opt.force)return;r20Queue({k:'chat',ty,title:String(title).slice(0,120),text:String(text).slice(0,1500),gm:a==='gm'||!!opt.gm,img:opt.img||'',roll:opt.roll||null})}
+function r20Say(ty,title,text,opt={}){const a=opt.secret?'gm':r20Aud(ty);if(a==='off'&&!opt.force)return;r20Queue({k:'chat',ty,title:String(title).slice(0,120),text:String(text).slice(0,1500),gm:opt.pub?false:(a==='gm'||!!opt.gm),img:opt.img||'',roll:opt.roll||null})}
 /* a command for a character sheet's hidden From hub button */
 function r20Cmd(target,data){if(!r20On())return;const ship=target==='ship',p=ship?null:DB.players[+target],name=ship?(DB.set.r20ship||''):(p&&(p.r20||p.name))||'';if(!name)return;
  r20Queue({k:'cmd',ty:ship?'ship':'sheet',to:name,pi:ship?null:+target,title:ship?'Ship sheet':p.name,text:r20Desc(data),data:{id:uid(),...data},gm:true})}
@@ -234,7 +234,8 @@ async function lockerToSheet(x){if(!r20On())return toast('Turn on the Roll20 bri
  x.qty-=q;if(!x.qty)DB.lockers=DB.lockers.filter(y=>y!==x);commit(`Sent ${q>1?q+' × ':''}${x.name} from ${lockerName(x.owner)}'s locker to ${p.name}'s Roll20 sheet`)}
 
 /* show a lore page or picture in Roll20 chat */
-function r20Show(title,text,img){if(!r20On())return toast('Turn on the Roll20 bridge in GM Settings first.');r20Say('lore',title,text,{img,force:true});persist();toast('Queued for Roll20 chat.')}
+/* Show in Roll20: always a chat message everyone sees */
+function r20Show(title,text,img){if(!r20On())return toast('Turn on the Roll20 bridge in GM Settings first.');r20Say('lore',title,text,{img,force:true,pub:true});persist();toast('Queued for Roll20 chat.')}
 
 /* ---------- Roll20 bridge page (GM) ---------- */
 page('roll20','Roll20 Bridge',()=>{const live=R20.win&&Date.now()-R20.seen<60000,pend=r20Pending(),all=[...R20LIVE().out,...R20LOCAL].sort((a,b)=>b.at-a.at).slice(0,40);
