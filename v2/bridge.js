@@ -204,9 +204,13 @@ async function r20Apply(it){const d=it.d,done=(st,note)=>{it.st=st;it.note=note;
    setTimeout(()=>R20IN.filter(x=>x!==it&&x.st==='ask'&&r20Name(x.who)===r20Name(it.who)).forEach(r20Apply),300)}}
  const p=DB.players[i];if(p&&it.who&&r20Name(p.r20||'')!==r20Name(it.who))p.r20=it.who;   // answer the sheet by the name it really has
  if(!p)return done('ask','No hub character is linked to the Roll20 sheet '+it.who+'. Press Apply to choose one.');
- if(d.t==='stats'){const c={};CHS.forEach(k=>{const x=(d.chars||{})[k];if(x)c[k]={b:+x.base||0,i:Math.max(0,+x.inj||0),a:(+x.dm||0)-chDM((+x.cur||0))}});
+ if(d.t==='stats'){const c={};CHS.forEach(k=>{const x=(d.chars||{})[k];if(x)c[k]={b:+x.base||0,i:Math.max(0,-(+x.inj||0)),a:(+x.dm||0)-chDM((+x.cur||0))}});
   p.st={c,sk:(d.skills||[]).map(x=>({s:String(x.s||'').slice(0,40),sp:String(x.sp||'').slice(0,40),l:+x.lvl||0})).filter(x=>x.s),sp:String(d.species||'').slice(0,40),car:String(d.career||'').slice(0,40),rank:String(d.rank||'').slice(0,20),at:new Date().toISOString(),src:'sheet'};
   r20Mute++;try{commit(`${p.name}'s stats updated from Roll20`)}finally{r20Mute--}return done('ok','Stats saved')}
+ /* damage taken or healed on the sheet or token: the sheet's injury box is negative, the hub keeps damage as a positive number */
+ if(d.t==='injury'){const s=pSt(p);if(!s)return done('warn','No stats on the hub yet: press Send to hub on the sheet first');const ch=[];
+  Object.keys(d.chars||{}).forEach(k=>{const x=d.chars[k];if(!s.c[k]||!x)return;const i=Math.max(0,-(+x.inj||0));if(i!==(+s.c[k].i||0)){ch.push(`${k} ${i?'−'+i:'healed'}`);s.c[k].i=i}});
+  if(!ch.length)return done('ok','Already up to date');r20Mute++;try{commit(`Roll20: ${p.name}'s damage now ${ch.join(', ')}`)}finally{r20Mute--}return done('ok',ch.join(', '))}
  if(d.t==='credits'){const hub=p.credits,r=R20LIVE(),k=p.id||String(i);
   if(+d.was!==hub){const pick=await dialog('Credits do not match',`<p>${+d.change?`${esc(p.name)}'s sheet went from <b>Cr ${d.was}</b> to <b>Cr ${d.now}</b>${d.reason?' ('+esc(d.reason)+')':''}.`:`${esc(p.name)}'s sheet has <b>Cr ${d.now}</b>${d.reason?' ('+esc(d.reason)+')':''}.`}</p><p>The hub has <b>Cr ${hub}</b> for them. Which is right?</p>`,[{label:'Decide later',cls:'alt',value:null},{label:`Hub (Cr ${hub}${d.change?(d.change>0?' + ':' − ')+Math.abs(d.change):''})`,cls:'alt',value:'hub'},{label:`Sheet (Cr ${d.now})`,value:'sheet'}]);
    if(!pick)return done('ask',`Sheet Cr ${d.was} → ${d.now}, hub Cr ${hub}`);
