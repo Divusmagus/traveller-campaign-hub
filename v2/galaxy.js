@@ -52,7 +52,7 @@ function worldBody(y){const p=parts(y.uwp),z=zoneOf(y),t=T(y.i),codes=tradeCodes
  <dt>Starport</dt><dd>${p.port} · ${PORT[p.port]}</dd><dt>Size</dt><dd>${p.size?(p.size*1600).toLocaleString()+' km':'Asteroid belt'}</dd><dt>Atmosphere</dt><dd>${ATMO[p.atmo]}</dd><dt>Hydrographics</dt><dd>${Math.min(p.hydro,10)*10}% water</dd><dt>Population</dt><dd>${p.pop?'About 10<sup>'+p.pop+'</sup>':'Uninhabited'}</dd><dt>Government</dt><dd>${GOV[p.gov]}</dd><dt>Law level</dt><dd>${p.law}</dd><dt>Tech level</dt><dd>${p.tech}</dd><dt>Trade codes</dt><dd>${codes.map(c=>`<span title="${TRADE_CODE_NAMES[c]}">${c}</span>`).join(' ')||'None'}</dd><dt>Star</dt><dd>${STAR_NAME[y.star]}</dd>
  </dl></div>
  ${y.note?`<p style="margin-top:10px">${esc(y.note)}</p>`:''}${gm()&&y.gm?`<p class="small warn">GM notes: ${esc(y.gm)}</p>`:''}${y.visits&&y.visits.length?`<p class="small muted">Visited ${y.visits.length} time${y.visits.length>1?'s':''}, last ${esc(y.visits[y.visits.length-1].date)}</p>`:''}${y.folder?`<p class="small muted">Folder: ${esc(y.folder)}</p>`:''}
- <div class="acts"><button class="alt" data-act="onChart" data-i="${y.i}">Show on chart</button>${y.i!==DB.ship&&d<=maxReach()?`<button class="alt" data-act="plan" data-i="${y.i}">Plan a jump here</button>`:''}<button class="alt gm" data-act="edit" data-i="${y.i}">Edit</button><button class="alt gm" data-act="visit" data-i="${y.i}">Record visit</button></div>`}
+ <div class="acts"><button class="alt" data-act="onChart" data-i="${y.i}">Show on chart</button>${y.i!==DB.ship&&d<=maxReach()?`<button class="alt" data-act="plan" data-i="${y.i}">Plan a jump here</button>`:''}<button class="alt gm" data-act="edit" data-i="${y.i}">Edit</button><button class="alt${can('moveShip')?'':' gm'}" data-act="visit" data-i="${y.i}">Record visit</button></div>`}
 const worldRow=y=>`<details class="wrow" data-w="${y.i}" ${openWorld.has(y.i)?'open':''}>${worldSummary(y)}<div class="wbody">${openWorld.has(y.i)?worldBody(y):''}</div></details>`;
 const sortWorlds=l=>l.sort((a,b)=>(b.cap-a.cap)||a.name.localeCompare(b.name));
 function folderBody(list){return `<div class="wlist">${sortWorlds(list).map(worldRow).join('')}</div>`}
@@ -92,7 +92,7 @@ page('systems','Star Systems',()=>{indexSystems();startDraft();const q=sysQuery.
  plan(b){DB.travel.dest=+b.dataset.i;persist();go('travel')},
  onChart(b){go('chart');chartFocus(+b.dataset.i)},
  newSys(){if(!gmOK())return;SYSEDIT={newHex:null};render()},edit(b){if(!gmOK())return;SYSEDIT={id:+b.dataset.i};render()},
- visit(b){const y=SBH.get(+b.dataset.i);if(!y||!gmOK())return;(y.visits=y.visits||[]).push({date:today(),real:new Date().toISOString()});commit('Recorded a visit to '+y.name)},
+ visit(b){const y=SBH.get(+b.dataset.i);if(!y||!can('moveShip'))return;(y.visits=y.visits||[]).push({date:today(),real:new Date().toISOString()});commit('Recorded a visit to '+y.name)},
  genName(){readDraft();if(draftName())render()},
  preview(){readDraft();if(!UWP_RE.test(DRAFT.uwp)){toast('Enter a UWP like A867974-C, or press Random world.');render();return}const p=parts(DRAFT.uwp),c=tradeCodes(p);if(!DRAFT.opt.req.every(x=>c.includes(x)))toast('This UWP does not have every required trade code.');render()},
  randomWorld(){readDraft();const o=DRAFT.opt,r=genConstrained(o);if(!r)return toast('No world matched those trade codes in 35,000 tries. Loosen the requirements.');

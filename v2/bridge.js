@@ -80,7 +80,7 @@ async function applyDamage(i,amount,why){const p=DB.players[i];if(!p||!(amount>0
 function healPlayer(i){const p=DB.players[i],s=pSt(p);if(!s||!pInjuries(p).length)return false;CHS.forEach(c=>{if(s.c[c])s.c[c].i=0});r20Cmd(i,{a:'heal'});return true}
 
 /* ---------- Crew page ---------- */
-page('crewstats','Crew',()=>{const G=gm(),E=gmOK();
+page('crewstats','Crew',()=>{const G=gm()||can('crewDamage'),E=can('crewDamage');
  view('crewstats',head('Crew','Characteristics and skills from each Roll20 character sheet. Damage is temporary and lowers the current value, never the base. Rolls on the hub use these numbers.',G?`<button class="btn" data-act="healAll" ${E&&DB.players.some(p=>pInjuries(p).length)?'':'disabled'}>Heal everyone</button>`:'')+`
  <div class="list crewlist">${DB.players.map((p,i)=>{const s=pSt(p),inj=pInjuries(p);return `<div class="card crewcard ${inj.length?'hot':''}">
   <div class="crewtop">${okPic(p.pic)?`<img class="crewpic" src="${esc(p.pic)}" alt="">`:''}<div class="grow"><h3>${esc(p.name)}</h3><p class="muted small">${esc(p.player||'')}${s&&s.sp?' · '+esc(s.sp):''}${s&&s.car?' · '+esc(s.car)+(s.rank?' '+esc(s.rank):''):''}</p>
@@ -88,10 +88,10 @@ page('crewstats','Crew',()=>{const G=gm(),E=gmOK();
    ${G?`<div class="acts"><button class="btn small" data-act="heal" data-i="${i}" ${E&&inj.length?'':'disabled'}>Quick heal</button><button class="btn small alt" data-act="hurt" data-i="${i}" ${E&&s?'':'disabled'}>Apply damage</button></div>`:''}</div>
   ${s?`<div class="chargrid">${CHS.filter(c=>c!=='PSI'||(s.c.PSI&&+s.c.PSI.b)).map(c=>{const C=pChar(p,c);return C?`<div class="stat ${C.i?'dmg':''}"><small>${c}</small><strong>${C.cur}${C.i?`<span class="bad"> / ${C.b}</span>`:''}</strong><span>DM ${sgn(C.dm)}${C.i?` · −${C.i}`:''}</span></div>`:''}).join('')}</div>
   <p class="small skills">${(s.sk||[]).length?(s.sk||[]).slice().sort((a,b)=>(a.s+a.sp).localeCompare(b.s+b.sp)).map(x=>`<span class="pill">${esc(x.s)}${x.sp?' ('+esc(x.sp)+')':''} ${x.l}</span>`).join(' '):'<span class="muted">No trained skills</span>'}</p>`
-  :`<p class="empty">No stats yet. Press "Send to hub" on the Roll20 sheet${G?', or type them in GM Settings, Crew stats':''}.</p>`}</div>`}).join('')}</div>`)},{acts:{
- heal(b){if(!gmOK())return;const i=+b.dataset.i;if(healPlayer(i))commit(`${DB.players[i].name} healed: characteristic damage cleared`)},
- healAll(){if(!gmOK())return;const n=DB.players.map((p,i)=>healPlayer(i)?p.name:null).filter(Boolean);if(n.length)commit(`Healed ${n.join(', ')}: characteristic damage cleared`)},
- async hurt(b){if(!gmOK())return;const i=+b.dataset.i,p=DB.players[i];const v=await textDlg('Apply damage to '+p.name,'Damage (Endurance first, then Strength or Dexterity)','1','number');if(v==null)return;const n=Math.round(+v);if(!(n>0))return toast('Enter a positive whole number.');commit(await applyDamage(i,n,'GM'))}}});
+  :`<p class="empty">No stats yet. Press "Send to hub" on the Roll20 sheet${gm()?', or type them in GM Settings, Crew stats':''}.</p>`}</div>`}).join('')}</div>`)},{acts:{
+ heal(b){if(!can('crewDamage'))return;const i=+b.dataset.i;if(healPlayer(i))commit(`${DB.players[i].name} healed: characteristic damage cleared`)},
+ healAll(){if(!can('crewDamage'))return;const n=DB.players.map((p,i)=>healPlayer(i)?p.name:null).filter(Boolean);if(n.length)commit(`Healed ${n.join(', ')}: characteristic damage cleared`)},
+ async hurt(b){if(!can('crewDamage'))return;const i=+b.dataset.i,p=DB.players[i];const v=await textDlg('Apply damage to '+p.name,'Damage (Endurance first, then Strength or Dexterity)','1','number');if(v==null)return;const n=Math.round(+v);if(!(n>0))return toast('Enter a positive whole number.');commit(await applyDamage(i,n,gm()?'GM':'applied by '+((me()&&me().name)||'a player')))}}});
 
 /* ---------- messages to Roll20 ---------- */
 const R20_TYPES=[['travel','Travel and journeys','all'],['survey','Sweeps, surveys and gathering','all'],['ship','Ship status, repairs and crits','all'],['rolls','Other hub rolls','all'],['money','Credits, pay and lockers','all'],['trade','Trade','all'],['salvage','Salvage','all'],['missions','Missions','all'],['study','Personal study','all'],['intel','Intelligence and contacts','gm'],['encounters','Encounters','gm'],['lore','Lore and pictures you show','all'],['other','Everything else','off']];
