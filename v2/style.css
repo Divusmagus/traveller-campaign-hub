@@ -485,3 +485,6 @@ div.ebar{display:flex;align-items:center;gap:6px}div.ebar .grow{flex:1}div.ebar 
 .cbconfirm{position:sticky;bottom:8px;z-index:3;box-shadow:0 6px 24px rgba(0,0,0,.6)}
 .cbinfo{max-height:46vh;overflow:auto;margin:6px 0;padding-right:6px}.cbinfo ul{margin:4px 0;padding-left:18px}.cbinfo li,.cbinfo p{font-size:14px}.cbinfo .cbtable td{vertical-align:top;font-size:13px}
 .cbbanner{border:1px solid var(--green);background:#0e2a20;color:#bff0d6;border-radius:10px;padding:10px 12px;margin:0 0 10px;font-weight:600}
+.cbnotein{display:flex;flex-direction:column;gap:4px;margin-top:8px}.cbnotein textarea{width:100%;min-height:52px}
+.cbnote{font-style:italic;color:#bfe3ea;font-size:13px;margin:2px 0 4px}
+.cbstory h4{margin:12px 0 4px}.cbstory p{margin:4px 0;line-height:1.5}

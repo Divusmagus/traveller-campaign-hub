@@ -105,7 +105,7 @@ function cbGloss(t){const o=[];for(const [re,x] of CB_GLOSS)if(re.test(t)&&!o.in
 function cbAfter(S,ri){for(const h of S.hist){if(!h)continue;const k=h.lines.findIndex(l=>l.roll===ri);if(k<0)continue;const out=[];for(const l of h.lines.slice(k+1)){if(l.roll!=null)break;if(l.secret)continue;out.push(l.text)}return out}return []}
 function cbRollHTML(r,c,isLast,S){if(!r)return '';const d=r.use===1&&r.rr?r.rr:r.d;const gmRev=gm()&&r.ai!=null?`<button class="btn small alt" data-act="cbRev" data-ai="${r.ai}" title="GM: reverse this roll and everything after it">\u21b6 Reverse</button>`:'';
  if(r.dice==='chars')return `<div class="cbroll"><div class="cbrt">${esc(r.title)}</div><div>${r.d.map((x,i)=>`<span class="cbset${i<2?' boon':''}">${x.map(cbDie).join('')}<b>${r.vals[i]}</b></span>`).join('')}</div><div class="muted small">The first two had a Boon (highest two of three dice).</div>${gmRev}</div>`;
- return `<div class="cbroll ${r.ok===true?'ok':r.ok===false?'bad':''}"><div class="cbrt">${esc(r.title)}</div><div class="cbrd">${d.map(cbDie).join('')}${r.dms.map(x=>`<span class="cbdm">${CB.sgn(x[1])} ${esc(x[0])}</span>`).join('')}<span class="cbtot">= ${r.total}</span>${r.target!=null?`<span class="cbtg">${r.target}+ ${r.ok?'success':'failure'}</span>`:''}</div>${r.rr?`<div class="muted small">Rerolled for ${r.cost} point${r.cost>1?'s':''}: first ${r.d.join('+')}, then ${r.rr.join('+')}. Kept the ${r.use===1?'second':'first'}.</div>`:''}${S?cbMeant(S,S.rolls.indexOf(r)):''}${gmRev}</div>`}
+ return `<div class="cbroll ${r.ok===true?'ok':r.ok===false?'bad':''}"><div class="cbrt">${esc(r.title)}</div><div class="cbrd">${d.map(cbDie).join('')}${r.dms.map(x=>`<span class="cbdm">${CB.sgn(x[1])} ${esc(x[0])}</span>`).join('')}<span class="cbtot">= ${r.total}</span>${r.target!=null?`<span class="cbtg">${r.target}+ ${r.ok?'success':'failure'}</span>`:''}</div>${r.rr?`<div class="muted small">Rerolled for ${r.cost} point${r.cost>1?'s':''}: first ${r.d.join('+')}, then ${r.rr.join('+')}. Kept the ${r.use===1?'second':'first'}.</div>`:''}${S?cbMeant(S,S.rolls.indexOf(r)):''}${S&&c?cbNoteBox(c,r):''}${gmRev}</div>`}
 function cbMeant(S,ri){const L=cbAfter(S,ri);if(!L.length)return '';const g=cbGloss(L.join(' '));return `<div class="cbmeant"><b>What it means</b><ul>${L.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>${g.length?`<p class="muted small">${g.map(esc).join('<br>')}</p>`:''}</div>`}
 function cbOpt(o,dis,sel){const d=dis||o.disabled;return `<button class="cbopt${sel?' sel':''}" data-act="cbSel" data-v="${esc(JSON.stringify(o.v))}" ${d?'disabled':''}><b>${esc(o.label)}</b>${o.desc?`<span>${esc(o.desc)}</span>`:''}${o.disabled&&o.why?`<em>${esc(o.why)}</em>`:''}</button>`}
 function cbPromptHTML(c,st){const p=st.prompt,S=st.S,can=cbCan(c);if(!p)return `<div class="frame cbp"><p class="err">${esc(st.err||'Nothing to do.')}</p></div>`;
@@ -120,7 +120,7 @@ function cbPromptHTML(c,st){const p=st.prompt,S=st.S,can=cbCan(c);if(!p)return `
   body=`${p.banner?`<div class="cbbanner">${esc(p.banner)}</div>`:''}<h3>${esc(p.title)}</h3>${p.text?`<p class="muted">${esc(p.text)}</p>`:''}${p.text?cbGloss(p.text).map(x=>`<p class="muted small">${esc(x)}</p>`).join(''):''}${Object.entries(groups).map(([g,os])=>`${g?`<h4 class="cbg">${esc(g)}</h4>`:''}<div class="cbopts${p.kind==='table'?' wide':''}">${os.map(o=>cbOpt(o,!can,so===o)).join('')}</div>`).join('')}${conf}${p.custom&&can?`<div class="row"><input id="cbCustom" placeholder="Type your own"><button class="btn small" data-act="cbCustom">Use it</button></div>`:''}`}
  else if(p.k==='form')body=cbFormHTML(c,p,S,can);
  else if(p.k==='wait')body=p.gate==='species'?cbGateHTML(c,S,can):p.gate==='badluck'?cbBadHTML(c,S,can):cbPkgHTML(c,S,can);
- else if(p.k==='done')body=`<h3>Finished</h3><p>${esc(S.name)} is ready for the Battle of Teyara.</p><button class="btn alt" data-act="cbView" data-v="sheet">Open the character sheet</button>`;
+ else if(p.k==='done')body=`<h3>Finished</h3><p>${esc(S.name)} is ready for the Battle of Teyara.</p><button class="btn alt" data-act="cbView" data-v="sheet">Open the character sheet and story</button>`;
  return `<div class="frame cbp">${watch}${body}${can&&cbBackable(c)?`<p class="cbback"><button class="btn small alt" data-act="cbBack">\u2190 Back: undo my last choice</button></p>`:''}</div>`}
 function cbBackable(c){for(let i=c.A.length-1;i>=0;i--){const a=c.A[i];if(CB.FLOAT.has(a.t))continue;return a.t==='pick'||a.t==='form'}return false}
 function cbGateHTML(c,S,can){const G=cbGroup(c);const rows=G.map(x=>{const s=x.missing?null:cbRun(x).S;return `<tr><td>${esc(x.missing?cbPlayerName(x.player):cbName(x))}</td><td>${s&&s.species?esc(s.species):'<span class="muted">choosing\u2026</span>'}</td></tr>`}).join('');
@@ -204,7 +204,7 @@ function cbSummary(c,S){const sk=Object.entries(S.skills).filter(([k,v])=>!(CB_T
  ${gm()&&S.gmItems.filter(x=>!x.done).length?`<h4>For the GM</h4><ul class="small">${S.gmItems.filter(x=>!x.done).map(x=>`<li>${esc(x.text)} <button class="btn small alt" data-act="cbResolve" data-id="${x.id}">Done</button></li>`).join('')}</ul>`:''}
  </div>`}
 function cbHistHTML(c,S){const own=cbCan(c)||gm();const H=S.hist.filter(Boolean);if(!H.length)return '';
- return `<details class="frame cbhist" open><summary class="ptitle">History <i class="chev"></i></summary>${H.slice().reverse().map(h=>`<div class="cbterm"><h4>${esc(h.title)}</h4><ul>${h.lines.map(l=>{if(l.secret&&!own)return '';const r=l.roll!=null?S.rolls[l.roll]:null;return `<li class="${l.gm?'gmline':''}">${esc(l.secret&&own?l.text+' '+l.secret:l.text)}${r&&gm()&&r.ai!=null?` <button class="lnk" data-act="cbRev" data-ai="${r.ai}" title="Reverse this roll and everything after it">\u21b6</button>`:''}</li>`}).join('')}</ul></div>`).join('')}</details>`}
+ return `<details class="frame cbhist" open><summary class="ptitle">History <i class="chev"></i></summary>${H.slice().reverse().map(h=>`<div class="cbterm"><h4>${esc(h.title)}</h4><ul>${h.lines.map(l=>{if(l.secret&&!own)return '';const r=l.roll!=null?S.rolls[l.roll]:null;const nk=r&&cbMajor(r)?cbNoteKey(r):null,nt=nk&&(c.story||{})[nk];return `<li class="${l.gm?'gmline':''}">${esc(l.secret&&own?l.text+' '+l.secret:l.text)}${r&&gm()&&r.ai!=null?` <button class="lnk" data-act="cbRev" data-ai="${r.ai}" title="Reverse this roll and everything after it">\u21b6</button>`:''}${nk&&cbCan(c)?` <button class="lnk" data-act="cbNoteEd" data-k="${esc(nk)}" title="Write or edit a story note">\u270e</button>`:''}${nt?`<div class="cbnote">\u270e ${esc(nt)}</div>`:''}</li>`}).join('')}</ul></div>`).join('')}</details>`}
 function cbConnHTML(c,S){if(c.test||!['terms','close','leftover','package','perks','equip','goal','done'].includes(S.step))return '';const can=cbCan(c);
  const out=(c.conn||[]).map(q=>{const o=cbGet(q.to);const r=o&&o.resp&&o.resp[q.id];const done=c.A.some(a=>a.t==='conn'&&a.id===q.id);
   return `<li><b>${esc(o?cbName(o):q.to)}</b>: ${esc(r&&r.st==='changed'?r.desc:q.desc)} <span class="muted small">(you gain ${esc(q.skill)})</span> \u2014 ${done?'<span class="good">linked</span>':r?r.st==='declined'?'<span class="bad">declined</span>':r.st==='changed'?(q.status==='agreed'?'agreed':`they suggested changes ${can?`<button class="btn small" data-act="cbConnAgree" data-id="${q.id}">Agree</button>`:''}`):'accepted':'waiting for them'}</li>`}).join('');
@@ -243,7 +243,7 @@ function renderBuilder(){const tabs=cbTabs();if(!CBV.tab||!tabs.some(t=>t.id===C
   const rr=lastR&&lastR.ai===lastA&&c.A[lastA]&&c.A[lastA].t==='roll'&&!c.A[lastA].rr&&lastR.rrCost&&cbCan(c)&&S.step!=='done'?`<button class="btn small alt" data-act="cbReroll" ${S.rp<lastR.rrCost?'disabled':''}>Reroll for ${lastR.rrCost} Reroll Point${lastR.rrCost>1?'s':''} (${S.rp} left)</button>`:'';
   const helpB=cbCan(c)&&!gm()?`<button class="btn small alt" data-act="cbHelp">${c.help&&!c.help.done?'Help requested\u2026':'Ask the GM for help'}</button>`:gm()&&c.help&&!c.help.done?`<button class="btn small" data-act="cbHelpDone">Help request: mark done</button>`:'';
   const views=S.done?`<div class="cbtabs"><button class="chip" aria-pressed="${CBV.view!=='sheet'}" data-act="cbView" data-v="build">Builder</button><button class="chip" aria-pressed="${CBV.view==='sheet'}" data-act="cbView" data-v="sheet">Character sheet</button></div>`:'';
-  if(S.done&&CBV.view==='sheet')body=pre+views+cbSheetHTML(c,S);
+  if(S.done&&CBV.view==='sheet')body=pre+views+cbSheetHTML(c,S)+cbStoryHTML(c,S);
   else body=`${pre}${views}<div class="cbwrap"><aside><div class="cbrp"><b>${S.rp}</b><span>Reroll Points left</span><em>1D roll: 1 point \u00b7 2D roll: 2 points</em></div>${cbRail(S)}${helpB?`<p>${helpB}</p>`:''}</aside><main>${st.err?`<p class="err">${esc(st.err)}</p>`:''}${lastR&&S.step!=='done'?cbRollHTML(lastR,c,lastR.ai===lastA,S)+(rr?`<p>${rr}</p>`:''):''}${cbPromptHTML(c,st)}${cbConnHTML(c,S)}${cbHistHTML(c,S)}</main><aside>${cbSummary(c,S)}</aside></div>`}
  view('builder',head('Character builder','Build your Traveller term by term. Watch anyone else\u2019s build from their tab.')+tabH+gmTools+body);
  if(c){const st=cbRun(c);if(st.prompt&&st.prompt.k==='form'&&st.prompt.f==='leftover')cbLoDraw(st.S)}}
@@ -252,6 +252,7 @@ function cbLoDraw(S){const L=$('cbLoList');if(!L)return;const spent=cbLo.reduce(
 page('builder','Builder',renderBuilder,{acts:{
  cbTab:el=>{CBV.tab=el.dataset.v;CBV.view='build';render()},
  cbView:el=>{CBV.view=el.dataset.v;render()},
+ cbNoteEd:async el=>{const c=cbGet(CBV.tab);if(!cbCan(c))return;const k=el.dataset.k;const v=await textDlg('Story note','What happened, in your own words',(c.story||{})[k]||'');if(v===null)return;c.story=c.story||{};if(v.trim())c.story[k]=v.trim();else delete c.story[k];cbSave();render()},
  cbStart:()=>{if(!cbOwn(CBV.tab))return;if(DB.locked&&!gm())return toast('The hub is locked.');cbNew(CBV.tab);cbLo=[];cbSave();render()},
  cbRoll:()=>cbRoll(cbGet(CBV.tab)),
  cbBad:el=>{if(gm())cbBadAnswer(cbGet(CBV.tab),el.dataset.v)},
@@ -365,3 +366,20 @@ function cbInfoHTML(v,S,p){if(typeof v!=='string')return '';const awk=p&&/^Awake
  return ''}
 function cbQualPreview(S,id){const c=CB.CAR[id],d=[];if(c.flags.qualDmPrev){const n=S.prev.filter(x=>x!==id).length;if(n)d.push(['previous careers',-n])}
  if(c.flags.ageDm&&S.age>=c.flags.ageDm[0])d.push([`aged ${c.flags.ageDm[0]}+`,c.flags.ageDm[1]]);if(S.edu.uni&&S.edu.uni.grad&&c.flags.uniBonus)d.push(['university',S.edu.uni.hon?2:1]);if(S.dms.qual)d.push(['event',S.dms.qual]);return d}
+
+/* ---------- story notes: a line or two after each big moment, gathered into a story at the end ---------- */
+const cbMajor=r=>r&&r.dice!=='chars'&&/event|mishap|life event|unusual|injury|qualify|graduation|draft|entry|survival|advancement|commission/i.test(r.title||'');
+const cbNoteKey=r=>`${r.ai}:${(r.d||[]).join('')}`;
+function cbNoteBox(c,r){if(!cbMajor(r))return '';const k=cbNoteKey(r),t=(c.story||{})[k]||'';
+ if(!cbCan(c))return t?`<div class="cbnote">\u270e ${esc(t)}</div>`:'';
+ return `<label class="cbnotein"><span>Story note <span class="muted small">(optional: what happened, in your own words)</span></span><textarea class="cbNoteIn" data-k="${esc(k)}" rows="2" placeholder="What was this moment like for your character?">${esc(t)}</textarea></label>`}
+let cbNoteT=null;
+document.addEventListener('input',e=>{const el=e.target;if(!el.classList||!el.classList.contains('cbNoteIn'))return;const c=cbGet(CBV.tab);if(!cbCan(c))return;c.story=c.story||{};const v=el.value;if(v.trim())c.story[el.dataset.k]=v;else delete c.story[el.dataset.k];clearTimeout(cbNoteT);cbNoteT=setTimeout(()=>{persist();if(typeof schedulePush==='function')schedulePush(300)},600)});
+/* the notes in order, term by term */
+function cbStory(c,S){const st=c.story||{};const out=[];
+ for(const h of S.hist){if(!h)continue;const notes=[];for(const l of h.lines){if(l.roll==null)continue;const r=S.rolls[l.roll];if(!r)continue;const t=st[cbNoteKey(r)];if(t)notes.push({t,title:r.title})}
+  if(!notes.length)continue;const tl=(S.tl||[]).find(x=>x.n===h.term);const B=cbBirthYear(S);const yrs=B&&typeof h.term==='number'&&h.term>0?` (${B+18+4*(h.term-1)}\u2013${B+22+4*(h.term-1)})`:'';
+  out.push({head:`${h.title}${tl?': '+tl.label:''}${yrs}`,notes})}
+ return out}
+function cbStoryHTML(c,S){const s=cbStory(c,S);if(!s.length&&!S.goal)return '';
+ return `<div class="frame cbstory"><h3>${esc(S.name)}'s story</h3>${s.map(x=>`<h4>${esc(x.head)}</h4>${x.notes.map(n=>`<p>${esc(n.t)}</p>`).join('')}`).join('')}${S.goal?`<h4>Answering the Call</h4><p>${esc(S.goal)}</p>`:''}${cbCan(c)?`<p class="muted small">Edit a note from its roll in the History.</p>`:''}</div>`}
