@@ -5,6 +5,7 @@ const CB=(()=>{
 const CAR={};for(const c of CB_CAREERS)CAR[c.id]=c;
 const SK=CB_T.skills,CHS=['STR','DEX','END','INT','EDU','SOC'],PHYS=['STR','DEX','END'],MENT=['INT','EDU','SOC'];
 const CALL={y:2264,m:5,d:3};
+const BADLUCK=37; /* array totals at or below this are the unluckiest 10% */
 const dm=v=>v<=0?-3:v<=2?-2:v<=5?-1:v<=8?0:v<=11?1:v<=14?2:3;
 const sgn=n=>(n>=0?'+':'\u2212')+Math.abs(n);
 const TALENTS=Object.fromEntries(CB_T.talents);
@@ -404,12 +405,16 @@ function* flow(S,C){
  S.step='gate';
  while(true){const g=yield {k:'wait',gate:'species',title:'Waiting for everyone to choose a species'};if(g.t==='gate')break;if(g.v&&g.v.species){S.species=g.v.species;S.name=g.v.name||S.name;log(S,`Changed species to ${S.species}.`)}}
  S.step='chars';
- const r=yield rollP('Characteristic rolls','chars',{rr:0,dms:[],text:'Six rolls: two with a Boon (3D, keep the highest two) and four at 2D.'});
- S.charRolls=r.d.map((d,i)=>i<2?d.slice().sort((x,y)=>y-x).slice(0,2).reduce((x,y)=>x+y,0):d.reduce((x,y)=>x+y,0));S.charDice=r.d;S.rolls.push({ai:S._ai,title:'Characteristic rolls',dice:'chars',d:r.d,total:null,term:0,vals:S.charRolls});log(S,`Characteristic rolls: ${S.charRolls.join(', ')}.`,{roll:S.rolls.length-1});
+ const charRoll=function*(title){const r=yield rollP(title,'chars',{rr:0,dms:[],text:'Six rolls: two with a Boon (3D, keep the highest two) and four at 2D.'});
+  S.charRolls=r.d.map((d,i)=>i<2?d.slice().sort((x,y)=>y-x).slice(0,2).reduce((x,y)=>x+y,0):d.reduce((x,y)=>x+y,0));S.charDice=r.d;const tot=S.charRolls.reduce((a,b)=>a+b,0);S.rolls.push({ai:S._ai,title,dice:'chars',d:r.d,total:tot,term:0,vals:S.charRolls});log(S,`${title}: ${S.charRolls.join(', ')} (total ${tot}).`,{roll:S.rolls.length-1});return tot};
+ let ctot=yield* charRoll('Characteristic rolls');
+ if(ctot<=BADLUCK){const v=yield choice('Bad luck: ask for a reroll?',[{v:'keep',label:'Keep these rolls'},{v:'ask',label:'Ask the GM for a bad-luck reroll',desc:'You must take the new rolls, and start with 2 fewer Reroll Points'}],{text:`A total of ${ctot} is in the unluckiest 10% of arrays (${BADLUCK} or less; the average is about 45).`});
+  if(v==='ask'){const g=yield {k:'wait',gate:'badluck',title:'Waiting for the GM to approve the bad-luck reroll'};
+   if(g.v&&g.v.ok){S.badLuck=true;log(S,'The GM approved a bad-luck reroll: the new rolls must be taken, and you start with 2 fewer Reroll Points.');ctot=yield* charRoll('Bad-luck reroll')}else log(S,'The GM declined the bad-luck reroll.')}}
  const as=yield formP('assign','Assign your characteristics',{vals:S.charRolls,species:S.species});
  for(const c of CHS)S.chars[c]=S.charRolls[as[c]];const mods=CB_T.species[S.species].mods;for(const [c,n] of Object.entries(mods)){S.chars[c]=Math.max(1,S.chars[c]+n);log(S,`${S.species}: ${c} ${sgn(n)}.`)}
  log(S,'Characteristics: '+CHS.map(c=>c+' '+S.chars[c]).join(', ')+'.');
- S.rpStart=rpFor(S,S.chars.SOC);S.rpBracket=S.rpStart;S.rp=S.rpStart;log(S,`Reroll Points: ${S.rp}.`);
+ S.rpBracket=rpFor(S,S.chars.SOC);S.rpStart=Math.max(1,S.rpBracket-(S.badLuck?2:0));S.rp=S.rpStart;log(S,`Reroll Points: ${S.rp}${S.badLuck?' (2 fewer after the bad-luck reroll)':''}.`);
  S.step='bg';const nb=Math.max(0,dm(S.chars.EDU)+3)+(S.species==='Human'?1:0);
  const bg=yield formP('background',`Background skills: choose ${nb} at level 0`,{n:nb,opts:CB_T.background});for(const s of bg)yield* gainSkill(S,s,0);
  S.step='terms';
@@ -518,4 +523,4 @@ function replay(actions,ctx={}){const S=fresh();const g=flow(S,ctx);let i=0,res;
  return {S,prompt:null,at:i}}
 function diceFor(p){const R=n=>1+Math.floor(Math.random()*n);
  if(p.dice==='chars')return [0,1,2,3,4,5].map(i=>i<2?[R(6),R(6),R(6)]:[R(6),R(6)]);const [n,s]=DICE[p.dice]||[2,6];return Array.from({length:n},()=>R(s))}
-return {replay,diceFor,CAR,dm,sgn,CHS,PHYS,MENT,TALENTS,benRolls,rankTitle,rankOf,lvl,describe,perkPoints,totalSkill,skillCap,CALL,FLOAT,topSplit}})();
+return {BADLUCK,replay,diceFor,CAR,dm,sgn,CHS,PHYS,MENT,TALENTS,benRolls,rankTitle,rankOf,lvl,describe,perkPoints,totalSkill,skillCap,CALL,FLOAT,topSplit}})();

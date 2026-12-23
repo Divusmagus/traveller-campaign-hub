@@ -81,6 +81,7 @@ function cbPkg(c){const G=cbGroup(c).filter(x=>!x.missing),all=cbGroup(c);const 
 function cbAuto(){if(CBV.busy)return;CBV.busy=true;try{
  for(const c of cbList()){if(c.player!==cbMyId())continue;const st=cbRun(c);const p=st.prompt;
   if(p&&p.k==='wait'&&p.gate==='species'&&cbGateOpen(c)){c.A.push({t:'gate',at:Date.now()});cbSave();continue}
+  if(p&&p.k==='wait'&&p.gate==='badluck'&&c.badLuck&&c.badLuck.ans){c.A.push({t:'gate',v:{ok:c.badLuck.ans==='yes'},at:Date.now()});c.badLuck.done=true;cbSave();continue}
   if(p&&p.k==='wait'&&p.gate==='package'){const P=cbPkg(c);if(P.stage==='done'&&P.got[c.id]){c.A.push({t:'gate',v:{name:P.winner,...P.got[c.id]},at:Date.now()});cbSave();continue}}
   // connections: apply our side once both agree
   for(const q of c.conn||[]){const o=cbGet(q.to);const r=o&&o.resp&&o.resp[q.id];if(!r)continue;const done=c.A.some(a=>a.t==='conn'&&a.id===q.id);
@@ -110,7 +111,7 @@ function cbPromptHTML(c,st){const p=st.prompt,S=st.S,can=cbCan(c);if(!p)return `
  else if(p.k==='pick'){const groups={};for(const o of p.opts){const g=o.group||'';(groups[g]=groups[g]||[]).push(o)}
   body=`<h3>${esc(p.title)}</h3>${p.text?`<p class="muted">${esc(p.text)}</p>`:''}${Object.entries(groups).map(([g,os])=>`${g?`<h4 class="cbg">${esc(g)}</h4>`:''}<div class="cbopts${p.kind==='table'?' wide':''}">${os.map(o=>cbOpt(o,!can)).join('')}</div>`).join('')}${p.custom&&can?`<div class="row"><input id="cbCustom" placeholder="Type your own"><button class="btn small" data-act="cbCustom">Use it</button></div>`:''}`}
  else if(p.k==='form')body=cbFormHTML(c,p,S,can);
- else if(p.k==='wait')body=p.gate==='species'?cbGateHTML(c,S,can):cbPkgHTML(c,S,can);
+ else if(p.k==='wait')body=p.gate==='species'?cbGateHTML(c,S,can):p.gate==='badluck'?cbBadHTML(c,S,can):cbPkgHTML(c,S,can);
  else if(p.k==='done')body=`<h3>Finished</h3><p>${esc(S.name)} is ready for the Battle of Teyara.</p><button class="btn alt" data-act="cbView" data-v="sheet">Open the character sheet</button>`;
  return `<div class="frame cbp">${watch}${body}</div>`}
 function cbGateHTML(c,S,can){const G=cbGroup(c);const rows=G.map(x=>{const s=x.missing?null:cbRun(x).S;return `<tr><td>${esc(x.missing?cbPlayerName(x.player):cbName(x))}</td><td>${s&&s.species?esc(s.species):'<span class="muted">choosing\u2026</span>'}</td></tr>`}).join('');
@@ -239,6 +240,7 @@ page('builder','Builder',renderBuilder,{acts:{
  cbView:el=>{CBV.view=el.dataset.v;render()},
  cbStart:()=>{if(!cbOwn(CBV.tab))return;if(DB.locked&&!gm())return toast('The hub is locked.');cbNew(CBV.tab);cbLo=[];cbSave();render()},
  cbRoll:()=>cbRoll(cbGet(CBV.tab)),
+ cbBad:el=>{if(gm())cbBadAnswer(cbGet(CBV.tab),el.dataset.v)},
  cbDice:()=>{const c=cbGet(CBV.tab),st=cbRun(c),p=st.prompt;if(!gm()||!p||p.k!=='roll')return;const raw=$('cbDice').value.trim();let d;
   if(p.dice==='chars'){d=raw.split('/').map(g=>g.split(/[ ,]+/).filter(Boolean).map(Number));if(d.length!==6||d.some((g,i)=>g.length!==(i<2?3:2)))return toast('Six groups: two of three dice, then four of two, separated by /.')}
   else{d=raw.split(/[ ,]+/).filter(Boolean).map(Number);const need=p.dice==='1D'||p.dice==='D3'?1:p.dice==='3Dk2'?3:2;if(d.length!==need)return toast(`Enter ${need} dice.`)}
@@ -301,3 +303,10 @@ function cbSong(sp){if(cbSet().noMusic||typeof musicList!=='function')return;con
  const all=DB.music||[],hits=(CB_SONGS[sp]||[]).map(t=>all.find(s=>norm(s.title)===norm(t)||norm(decodeURIComponent(String(s.path||'').split('/').pop()).replace(/\.mp3$/i,''))===norm(t))).filter(s=>s&&s.path);if(!hits.length)return;
  const s=hits[Math.floor(Math.random()*hits.length)],k=musicList().indexOf(s);
  try{if(k>=0)musicGo(k,true);else{const a=aud();a.src=new URL(musicSrc(s.path),location.href).href;a.play().catch(()=>{})}toast(`Now playing: ${s.title}`)}catch(e){}}
+
+/* bad-luck reroll: the player asks, the GM approves or declines */
+function cbBadHTML(c,S,can){const tot=S.charRolls.reduce((a,b)=>a+b,0);
+ return `<h3>Bad-luck reroll requested</h3><p>${esc(S.name)}'s rolls (${S.charRolls.join(', ')}, total ${tot}) are in the unluckiest 10%. If the GM approves, the new rolls must be taken and the starting Reroll Points drop by 2.</p>${gm()?`<button class="btn" data-act="cbBad" data-v="yes">Approve the reroll</button> <button class="btn alt" data-act="cbBad" data-v="no">Decline</button>`:'<p class="muted">Waiting for the GM\u2026</p>'}`}
+function cbBadAnswer(c,v){c.badLuck={...(c.badLuck||{}),ans:v,at:Date.now()};cbSave();render()}
+setInterval(()=>{if(typeof DB==='undefined'||!DB||!gm()||!DB.chars||!$('dlg').hidden)return;for(const c of cbList()){const st=cbRun(c);if(!(st.prompt&&st.prompt.k==='wait'&&st.prompt.gate==='badluck')||(c.badLuck&&c.badLuck.ans))continue;const key='bad:'+c.id+':'+c.A.length;if(CBV.seenHelp[key])continue;CBV.seenHelp[key]=1;
+ const S=st.S;dialog('Bad-luck reroll',`<p><b>${esc(S.name)}</b> (${esc(cbPlayerName(c.player))}) rolled ${S.charRolls.join(', ')}, a total of ${S.charRolls.reduce((a,b)=>a+b,0)}, and asks for a bad-luck reroll. They must take the new rolls and start with 2 fewer Reroll Points.</p>`,[{label:'Decide later',cls:'alt',value:null},{label:'Decline',cls:'alt',value:'no'},{label:'Approve',value:'yes'}]).then(v=>{if(v)cbBadAnswer(cbGet(c.id),v)});break}},1500);
