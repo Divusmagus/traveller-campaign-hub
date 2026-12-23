@@ -479,7 +479,7 @@ function* flow(S,C){
  if(S.debt){const pay=Math.min(S.cash,S.debt);S.cash-=pay;S.debt-=pay;log(S,`Paid Cr${pay.toLocaleString('en-US')} of your bills from cash${S.debt?`; Cr${S.debt.toLocaleString('en-US')} remains as debt`:''}.`)}
  S.step='leftover';
  if(S.rp>0){const v=yield formP('leftover','Spend leftover Reroll Points',{rp:S.rp});
-  for(const p of v){if(p.t==='skill'){S.rp-=p.cost;yield* gainSkill(S,p.skill,p.to,{cap:3})}else if(p.t==='psi'){S.rp-=2;setChar(S,'PSI',S.psi.psi+1,'Reroll Points');S.psiBought++}else if(p.t==='perk'){S.rp-=2;S.perkBought=(S.perkBought||0)+1;log(S,'+1 perk point.')}else if(p.t==='ben'){S.rp-=p.row+2;S.leftoverBuy=true;log(S,`Extra ${CAR[p.career].name} benefit (row ${p.row+1}).`);yield* benefit(S,p.career,p.row,CAR[p.career].muster.ben[p.row])}}
+  for(const p of v){if(p.t==='skill'){S.rp-=p.cost;yield* gainSkill(S,p.skill,p.to,{cap:3})}else if(p.t==='psi'){S.rp-=2;setChar(S,'PSI',S.psi.psi+1,'Reroll Points');S.psiBought++}else if(p.t==='perk'){S.rp-=2;S.perkBought=(S.perkBought||0)+1;log(S,'+1 perk point.')}else if(p.t==='one'){S.rp-=1;if(p.pick==='contact')addAssoc(S,'Contact',1,'from a leftover Reroll Point');else{S.cash+=5000;log(S,'Leftover Reroll Point: +Cr5,000.')}}else if(p.t==='ben'){S.rp-=p.row+2;S.leftoverBuy=true;log(S,`Extra ${CAR[p.career].name} benefit (row ${p.row+1}).`);yield* benefit(S,p.career,p.row,CAR[p.career].muster.ben[p.row])}}
   if(S.rp>0)log(S,`${S.rp} Reroll Point${S.rp>1?'s':''} unspent and lost.`);S.rp=0}
  S.step='package';
  while(true){const g=yield {k:'wait',gate:'package',title:'Skill package'};if(g.t==='gate'){S.pkg=g.v;break}}
