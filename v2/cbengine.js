@@ -260,6 +260,7 @@ function* enterCareer(S,cid,o={}){const c=CAR[cid];
  return true}
 function* draft(S){S.flags.draftUsed=true;const r=yield* roll(S,'The Draft','1D');const d=CB_T.draft[r.total-1];let cid=d.career,asg=d.asg;
  if(S.species==='Avari'&&['navy','army','marine'].includes(cid)){cid='avari_defence_fleet';asg=null;log(S,'As an Avari you are drafted into the Avari Defence Fleet.')}
+ if(S.species==='Hocek'&&['navy','army','marine'].includes(cid)){cid='pact_auxiliary';asg=null;log(S,'As a Hocek you are drafted into the Pact Auxiliary.')}
  log(S,`Drafted: ${CAR[cid].name}${asg?' ('+CAR[cid].assignments.find(a=>a.id===asg).name+')':''}.`);return yield* enterCareer(S,cid,{asg,auto:true,drafted:true})}
 function* commissionRoll(S,c,cr,pre){const dms=[[c.commission.c,dm(S.chars[c.commission.c])]];
  const after=cr.terms-(pre?0:0);if(!pre&&cr.terms>0)dms.push(['terms after the first',-cr.terms]);if(S.dms.adv)dms.push(['event',S.dms.adv]);
@@ -487,8 +488,19 @@ function applyFloat(S,a){
  if(a.t==='gmnote'){log(S,'GM: '+a.text,{gm:true});return}
  if(a.t==='gmrp'){S.rp+=a.n;log(S,`The GM ${a.n>0?'gave':'took'} ${Math.abs(a.n)} Reroll Point${Math.abs(a.n)>1?'s':''}.`);return}
  if(a.t==='resolve'){const g=S.gmItems.find(x=>x.id===a.id);if(g)g.done=true;return}
+ if(a.t==='gmset'){gmSet(S,a);return}
  if(a.t==='release'){S.release=true;log(S,'The GM ends your prison sentence at the end of this term.',{gm:true});return}}
-const FLOAT=new Set(['conn','unlock','gmnote','gmrp','resolve','release']);
+const FLOAT=new Set(['conn','unlock','gmnote','gmrp','resolve','release','gmset']);
+/* the GM's manual corrections */
+function gmSet(S,a){const v=a.v,k=a.key;let txt='';
+ if(a.what==='char'){if(k==='PSI'){S.psi.psi=+v;if(!S.psi.awake&&+v>0){S.psi.awake=true;S.psi.type=S.psi.type||'registered'}}else S.chars[k]=+v;txt=`${k} set to ${v}`}
+ else if(a.what==='skill'){if(v===''||v==null){delete S.skills[k];txt=`${k} removed`}else{S.skills[k]=+v;const b=k.replace(/\s*\(.*$/,'');if(SK[b]&&b!==k&&!has(S,b))S.skills[b]=0;txt=`${k} set to ${v}`}}
+ else if(a.what==='talent'){if(v===''||v==null){delete S.talents[k];txt=`${k} removed`}else{S.talents[k]=+v;txt=`${k} set to ${v}`}}
+ else if(['rp','cash','chits','debt','age','perkPts','pension'].includes(a.what)){S[a.what]=+v;txt=`${{rp:'Reroll Points',cash:'Cash',chits:'Requisition Chits',debt:'Debt',age:'Age',perkPts:'Perk points',pension:'Pension'}[a.what]} set to ${v}`}
+ else if(a.what==='assoc'){S.assoc.push({id:'a'+S.assoc.length,type:k,note:v||'',term:S.term});txt=`added ${k==='Ally'?'an':'a'} ${k}${v?' ('+v+')':''}`}
+ else if(a.what==='item'){S.items.push({name:v,note:'Added by the GM'});txt=`added ${v}`}
+ else if(a.what==='rank'&&S.cur){const cr=S.careers[S.cur.career];if(cr.officer)cr.oRank=+v;else cr.rank=+v;cr.maxRank=Math.max(cr.maxRank,+v);txt=`rank set to ${v}`}
+ log(S,'GM correction: '+txt+'.',{gm:true})}
 
 /* replay the action list; returns the state, the prompt waiting for input and the index it needs */
 function replay(actions,ctx={}){const S=fresh();const g=flow(S,ctx);let i=0,res;
