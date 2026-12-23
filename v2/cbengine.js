@@ -68,7 +68,7 @@ function* pickSpec(S,base,given){const list=SK[base];let opts=list;
 function* gainSkill(S,name,lv,o={}){const base=name.replace(/\s*\(.*$/,''),m=/\((.+)\)/.exec(name),cap=o.cap||4;
  let key=base;
  if(SK[base]&&!(lv===0)){const sp=yield* pickSpec(S,base,m&&m[1]);key=base+' ('+sp+')';if(!has(S,base))S.skills[base]=0}
- if(SK[base]&&lv===0){if(!has(S,base)){S.skills[base]=0;log(S,`Gained ${base} 0.`)}return key}
+ if(SK[base]&&lv===0){if(!has(S,base)){S.skills[base]=0;log(S,`${base} gained at 0.`)}return key}
  const cur=S.skills[key];let next=lv==null?(cur===undefined?1:cur+1):Math.max(cur===undefined?-1:cur,lv);
  if(cur!==undefined&&next<=cur){if(lv!=null)log(S,`${key} ${lv}: no effect, you already have ${cur}.`);return key}
  if(next>cap){log(S,`${key} cannot go above ${cap}${cap===4?' during creation':' with this'}; the increase is lost.`);return key}
@@ -82,7 +82,7 @@ function* gainTalent(S,t,lv){if(!S.psi.awake){log(S,`${t}: not awakened, so no e
 /* ---------- rolls ---------- */
 const DICE={'1D':[1,6],'2D':[2,6],'D3':[1,3],'3Dk2':[3,6]};
 function* roll(S,title,dice,o={}){
- const p=rollP(title,dice,{dms:o.dms||[],target:o.target,rr:o.rr===undefined?(dice==='1D'||dice==='D3'?1:2):o.rr,kind:o.kind||'',hint:o.hint||'',boon:o.boon});
+ const p=rollP(title,dice,{text:o.hint||'',dms:o.dms||[],target:o.target,rr:o.rr===undefined?(dice==='1D'||dice==='D3'?1:2):o.rr,kind:o.kind||'',hint:o.hint||'',boon:o.boon});
  const a=yield p;let d=a.use===1&&a.rr?a.rr:a.d;
  if(a.rr){S.rp-=p.rr;S.rpSpent+=p.rr}
  const raw=dice==='3Dk2'?d.slice().sort((x,y)=>y-x).slice(0,2).reduce((x,y)=>x+y,0):d.reduce((x,y)=>x+y,0);
@@ -137,7 +137,7 @@ function* step(S,st,ctx){const c=S.cur&&CAR[S.cur.career],cr=S.cur&&S.careers[S.
  if((m=/^ch (.+)$/.exec(st))){const opts=m[1].split('|');let v=opts[0];if(opts.length>1)v=yield choice('Which characteristic?',opts.map(x=>({v:x,label:x})));const mm=/^(\w+)([+-])(\d)$/.exec(v);const c2=mm[1],n=(mm[2]==='+'?1:-1)*+mm[3];
   if(c2==='PSI'){if(!S.psi.awake){log(S,'Not awakened: no PSI change.');return}setChar(S,'PSI',S.psi.psi+n,'event');return}
   setChar(S,c2,Math.max(0,(S.chars[c2]||0)+n),'event');if(n<0)yield* crisisCheck(S);return}
- if(st==='phys-1'){const v=yield choice('Reduce one physical characteristic by 1',PHYS.map(x=>({v:x,label:`${x} ${S.chars[x]} \u2192 ${S.chars[x]-1}`})));setChar(S,v,S.chars[v]-1,'injury');injPts(S,1);yield* crisisCheck(S);return}
+ if(st==='phys-1'){const v=yield choice('Reduce one physical characteristic by 1',PHYS.map(x=>({v:x,label:`${x} ${S.chars[x]} \u2192 ${S.chars[x]-1}`})));setChar(S,v,S.chars[v]-1,'injury');injPts(S,1,v);yield* crisisCheck(S);return}
  if(st==='burnout'){if(S.psi.awake){setChar(S,'PSI',S.psi.psi-1,'psychic burnout')}else setChar(S,'INT',S.chars.INT-1,'psychic burnout');yield* crisisCheck(S);return}
  if((m=/^chk (.+?) (\d+)(?: \{|$)/.exec(st))){let opts=topSplit(m[1],'|');if(opts.length===1&&opts[0]==='@')opts=[S.lastSkill||'Persuade'];const b=blocks(st);const r=yield* check(S,opts,+m[2]);
   if(b[2]!==undefined&&r.raw===2){yield* run(S,b[2],ctx);if(b[1])yield* run(S,b[1],ctx);return}
@@ -187,11 +187,11 @@ function describe(s){if(!s)return 'No effect';return parseSteps(s).map(x=>{const
  if((m=/^ch (.+)/.exec(h)))return m[1].split('|').join(' or ');if((m=/^chk (.+?) (\d+)/.exec(h)))return `roll ${m[1].split('|').join(' or ')} ${m[2]}+`;if(h.startsWith('note'))return h.slice(5);if(h.startsWith('secret'))return 'the GM notes a secret';if((m=/^ene\*/.exec(h)))return 'Enemies';return h}).join('; ')}
 
 /* ---------- injuries, ageing ---------- */
-function injPts(S,n){S.injuries.push({term:S.term,career:S.cur&&S.cur.career,rank:S.cur?rankOf(S,S.cur.career):0,pts:n})}
-function* injury(S,kind){let r=yield* roll(S,kind==='sev'?'Injury (severe: twice, take the lower)':kind==='injhi'?'Injury (twice, take the higher)':'Injury','1D');let res=r.total;
- if(kind!=='inj'){const r2=yield* roll(S,'Injury (second roll)','1D');res=kind==='sev'?Math.min(res,r2.total):Math.max(res,r2.total)}
+function injPts(S,n,c){S.injuries.push({c,term:S.term,career:S.cur&&S.cur.career,rank:S.cur?rankOf(S,S.cur.career):0,pts:n})}
+function* injury(S,kind){const INJ='Injury table: '+CB_T.injury.map((x,i)=>`${i+1}: ${x}`).join(' \u00b7 ');let r=yield* roll(S,kind==='sev'?'Injury (severe: twice, take the lower)':kind==='injhi'?'Injury (twice, take the higher)':'Injury','1D',{hint:(kind==='sev'?'Severely injured: you roll twice on the Injury table and the LOWER (worse) result counts. ':kind==='injhi'?'You roll twice and the higher (better) result counts. ':'')+INJ});let res=r.total;
+ if(kind!=='inj'){const r2=yield* roll(S,'Injury (second roll)','1D',{hint:INJ});res=kind==='sev'?Math.min(res,r2.total):Math.max(res,r2.total)}
  log(S,'Injury: '+CB_T.injury[res-1]+'.');
- const red=(c,n)=>{setChar(S,c,S.chars[c]-n,'injury');injPts(S,n)};
+ const red=(c,n)=>{const was=S.chars[c];setChar(S,c,S.chars[c]-n,'injury');injPts(S,Math.min(n,was),c)};
  const pickPhys=function*(t,ex=[]){return yield choice(t,PHYS.filter(x=>!ex.includes(x)).map(x=>({v:x,label:`${x} (${S.chars[x]})`})))};
  if(res===1){const c=yield* pickPhys('Nearly killed: which characteristic loses 1D?');const d=yield* roll(S,`${c} loss`,'1D',{rr:1});red(c,d.total);for(const o of PHYS.filter(x=>x!==c))red(o,2)}
  else if(res===2){const c=yield* pickPhys('Severely injured: which characteristic loses 1D?');const d=yield* roll(S,`${c} loss`,'1D',{rr:1});red(c,d.total)}
@@ -208,9 +208,9 @@ function* ageing(S){const dms=[['terms',-S.term]];if(S.flags.anaTerms)dms.push([
  for(const x of v.phys||[])setChar(S,x.c,S.chars[x.c]-x.n,'ageing');for(const x of v.ment||[])setChar(S,x.c,S.chars[x.c]-x.n,'ageing');yield* crisisCheck(S)}
 
 /* ---------- life events, mishaps, events ---------- */
-function* lifeEvent(S){const r=yield* roll(S,'Life Event','2D');log(S,'Life Event: '+CB_T.lifeEvents[r.total-2]);yield* run(S,CB_DSL.life[r.total-2],{life:true,title:'Life Event'})}
+function* lifeEvent(S){const r=yield* roll(S,'Life Event','2D',{hint:'Something in your personal life: the number picks what.'});log(S,'Life Event: '+CB_T.lifeEvents[r.total-2]);yield* run(S,CB_DSL.life[r.total-2],{life:true,title:'Life Event'})}
 function* unusual(S){const r=yield* roll(S,'Unusual Event','1D');log(S,'Unusual Event: '+CB_T.unusual[r.total-1]);yield* run(S,CB_DSL.unusual[r.total-1],{life:true,title:'Unusual Event'})}
-function* mishap(S,stay){const c=CAR[S.cur.career];const r=yield* roll(S,`${c.name} mishap`,'1D');log(S,'Mishap: '+c.mishaps[r.total-1]);S.T.mishap=!stay||S.T.mishap;
+function* mishap(S,stay){const c=CAR[S.cur.career];const r=yield* roll(S,`${c.name} mishap (what went wrong)`,'1D',{hint:'The number picks what went wrong: '+c.mishaps.map((x,i)=>`${i+1}: ${x.split('.')[0]}`).join(' \u00b7 ')});log(S,'Mishap: '+c.mishaps[r.total-1]);S.T.mishap=!stay||S.T.mishap;
  const before=S.T.stay;S.T.stay=false;yield* run(S,CB_DSL.careers[c.id].m[r.total-1],{title:`Mishap ${r.total}`});
  if(!stay&&!S.T.stay)S.T.mishapLeave=true;if(stay)S.T.stay=before}
 
@@ -243,7 +243,6 @@ function* enterCareer(S,cid,o={}){const c=CAR[cid];
  // assignment first (some qualification bonuses depend on it)
  let asg=o.asg;const asgs=c.assignments.filter(a=>!a.species||a.species.includes(S.species));
  if(!asg)asg=yield choice(`Choose your ${c.name} assignment`,asgs.map(a=>({v:a.id,label:a.name,desc:`Survival ${a.surv.c} ${a.surv.t}+ \u00b7 Advancement ${a.adv.c} ${a.adv.t}+${a.desc?' \u00b7 '+a.desc:''}`})));
- if(c.id==='elite'&&!S.house){const h=c.houses[S.species]||c.houses.Human;const v=yield choice('Choose your house',h.map((x,i)=>({v:i,label:x.name,desc:`${x.outlook||x.ideals||''}${x.outlook||x.ideals?' \u00b7 ':''}House skill: ${x.skill}`})),{text:S.species==='Human'?'Human financial dynasties: you will name the dynasty on your sheet.':''});S.house=h[v];log(S,`House: ${S.house.name}.`);yield* gainSkill(S,S.house.skill,0)}
  let auto=o.auto||c.flags.auto||c.flags.noEnter||!c.qual.length||(c.flags.eliteAuto&&S.chars.SOC>=10)||S.freeQ===cid||(S.edu.acad&&S.edu.acad.career===cid&&S.edu.acad.entry&&!S.prev.length);
  if(S.freeQ===cid)S.freeQ=null;
  if(!auto){const q=c.qual;let qc=q[0];if(q.length>1){qc=yield choice('Qualify with which characteristic?',q.map(x=>({v:x.c,label:`${x.c} ${x.t}+`,desc:`DM ${sgn(dm(S.chars[x.c]))}`})));qc=q.find(x=>x.c===qc)}
@@ -257,6 +256,7 @@ function* enterCareer(S,cid,o={}){const c=CAR[cid];
  const cr=S.careers[cid];cr.asg=asg;cr.left=false;if(!S.prev.includes(cid))S.prev.push(cid);
  if(o.asCareerKey)cr.key=o.asCareerKey;
  S.cur={career:cid,asg,fresh:true};log(S,`Entered the ${c.name} career (${c.assignments.find(a=>a.id===asg).name}).`);
+ if(c.id==='elite'&&!S.house){const h=c.houses[S.species]||c.houses.Human;const v=yield choice('Choose your house',h.map((x,i)=>({v:i,label:x.name,desc:`${x.outlook||x.ideals||''}${x.outlook||x.ideals?' \u00b7 ':''}House skill: ${x.skill}`})),{text:S.species==='Human'?'Human financial dynasties: you will name the dynasty on your sheet.':''});S.house=h[v];log(S,`House: ${S.house.name}.`);yield* gainSkill(S,S.house.skill,0)}
  if(cid==='prisoner'&&!cr.parole){const r=yield* roll(S,'Parole Threshold (1D+4)','1D',{rr:1});cr.parole=Math.min(12,r.total+4);log(S,`Parole Threshold: ${cr.parole}.`)}
  return true}
 function* draft(S){S.flags.draftUsed=true;const r=yield* roll(S,'The Draft','1D');const d=CB_T.draft[r.total-1];let cid=d.career,asg=d.asg;
@@ -288,7 +288,7 @@ function* careerTerm(S,C){const cid=S.cur.career,c=CAR[cid],cr=S.careers[cid],as
  let sr=yield* roll(S,'Survival','2D',{dms:sdms,target:asg.surv.t,nat2fail:true});S.dms.surv=0;
  if(sr.ok&&S.flags.ana){const s2=yield* roll(S,'Survival (anagathics: second roll)','2D',{dms:sdms,target:asg.surv.t,nat2fail:true});if(!s2.ok)sr=s2}
  if(!sr.ok){yield* mishap(S,false)}
- else{const er=yield* roll(S,`${c.name} event`,'2D');log(S,'Event: '+c.events[er.total-2]);yield* run(S,CB_DSL.careers[cid].e[er.total-2],{title:`Event ${er.total}`,event:true})}
+ else{const er=yield* roll(S,`${c.name} event (what happens this term)`,'2D',{hint:'Not a pass or fail: the number picks what happened this term. 7 is a Life Event.'});log(S,'Event: '+c.events[er.total-2]);yield* run(S,CB_DSL.careers[cid].e[er.total-2],{title:`Event ${er.total}`,event:true})}
  const left=S.T.mishapLeave;
  // commission or advancement
  if(!left){
@@ -315,7 +315,7 @@ function* university(S){const dms=[['EDU',dm(S.chars.EDU)]];if(S.term===2)dms.pu
  const r=yield* roll(S,'University entry','2D',{dms,target:7});if(!r.ok)return false;
  S.T={learned:[],nograd:false};const v=yield formP('uni','University: choose one skill at level 0 and one at level 1',{opts:CB_T.uniSkills});
  const k0=yield* gainSkill(S,v.l0,0),k1=yield* gainSkill(S,v.l1,1);setChar(S,'EDU',S.chars.EDU+1,'university');
- const er=yield* roll(S,'Education event','2D');log(S,'Event: '+CB_T.preEvents[er.total-2]);yield* run(S,CB_DSL.pre[er.total-2],{title:'Education event'});
+ const er=yield* roll(S,'Education event (what happens this term)','2D',{hint:'Not a pass or fail: the number picks what happened to you while studying.'});log(S,'Event: '+CB_T.preEvents[er.total-2]);yield* run(S,CB_DSL.pre[er.total-2],{title:'Education event'});
  S.edu.uni={grad:false,hon:false};
  if(!S.T.nograd){const g=yield* roll(S,'Graduation','2D',{dms:[['INT',dm(S.chars.INT)]],target:7});if(g.ok){S.edu.uni={grad:true,hon:g.total>=11};log(S,`Graduated${S.edu.uni.hon?' with honours':''}.`);
   yield* gainSkill(S,v.l0,1);yield* gainSkill(S,k1.replace(/ \(.*/,'')===k1?v.l1:k1,2);setChar(S,'EDU',S.chars.EDU+2,'graduation')}}
@@ -323,7 +323,7 @@ function* university(S){const dms=[['EDU',dm(S.chars.EDU)]];if(S.term===2)dms.pu
 function* academy(S,a){const c=CAR[a.id];const dms=[[a.entry.c,dm(S.chars[a.entry.c])]];if(S.term===2)dms.push(['term 2',-2]);if(S.term===3)dms.push(['term 3',-4]);
  const r=yield* roll(S,`${a.name} entry`,'2D',{dms,target:a.entry.t});if(!r.ok)return false;
  S.T={learned:[],nograd:false};log(S,`All ${c.name} Service Skills at level 0.`);for(const x of c.service)yield* gain(S,topSplit(x,' or ')[0].replace(/\s*\d$/,'')+' 0');
- const er=yield* roll(S,'Education event','2D');log(S,'Event: '+CB_T.preEvents[er.total-2]);yield* run(S,CB_DSL.pre[er.total-2],{title:'Education event'});
+ const er=yield* roll(S,'Education event (what happens this term)','2D',{hint:'Not a pass or fail: the number picks what happened to you while studying.'});log(S,'Event: '+CB_T.preEvents[er.total-2]);yield* run(S,CB_DSL.pre[er.total-2],{title:'Education event'});
  S.edu.acad={career:a.id,grad:false,hon:false,entry:true};
  if(!S.T.nograd){const gd=[['INT',dm(S.chars.INT)]];if(S.chars.END>=8)gd.push(['END 8+',1]);if(S.chars.SOC>=8)gd.push(['SOC 8+',1]);const g=yield* roll(S,'Graduation','2D',{dms:gd,target:8});
   if(g.ok){S.edu.acad={career:a.id,grad:true,hon:g.total>=11,entry:true};setChar(S,'EDU',S.chars.EDU+1,'graduation');if(S.edu.acad.hon)setChar(S,'SOC',S.chars.SOC+1,'honours');log(S,`Graduated${S.edu.acad.hon?' with honours':''}: automatic entry to the ${c.name}.`)}
@@ -469,7 +469,7 @@ function* flow(S,C){
  const inj=S.injuries.reduce((a,b)=>a+b.pts,0);
  if(inj){const v=yield choice(`Medical care: restore ${inj} lost characteristic point${inj>1?'s':''}?`,[{v:1,label:'Pay for medical care',desc:`Cr5,000 per point; your careers may pay part of it`},{v:0,label:'Leave the injuries as they are'}]);
   if(v){let owe=0;for(const j of S.injuries){const cost=j.pts*5000;let pct=0;const c=j.career&&CAR[j.career];if(c){const r=yield* roll(S,`${c.name} pays medical bills (2D + rank)`,'2D',{dms:[['rank',j.rank]],rr:2});const row=CB_T.medical[c.medical];pct=r.total>=12?row[2]:r.total>=8?row[1]:r.total>=4?row[0]:0}const pay=Math.round(cost*(100-pct)/100);owe+=pay;log(S,`${j.pts} point${j.pts>1?'s':''}: Cr${cost.toLocaleString('en-US')}, career pays ${pct}%, you pay Cr${pay.toLocaleString('en-US')}.`)}
-   const v2=yield formP('restore','Restore characteristics',{pts:inj,chars:{...S.chars}});for(const [c,n] of Object.entries(v2))setChar(S,c,S.chars[c]+n,'medical care');S.debt+=owe}}
+   const lost={};for(const j of S.injuries)if(j.c)lost[j.c]=(lost[j.c]||0)+j.pts;const v2=yield formP('restore','Restore characteristics',{pts:inj,lost,chars:{...S.chars}});for(const [c,n] of Object.entries(v2))if(n>0)setChar(S,c,S.chars[c]+Math.min(n,lost[c]||0),'medical care');S.debt+=owe}}
  if(S.debt){const pay=Math.min(S.cash,S.debt);S.cash-=pay;S.debt-=pay;log(S,`Paid Cr${pay.toLocaleString('en-US')} of your bills from cash${S.debt?`; Cr${S.debt.toLocaleString('en-US')} remains as debt`:''}.`)}
  S.step='leftover';
  if(S.rp>0){const v=yield formP('leftover','Spend leftover Reroll Points',{rp:S.rp});
