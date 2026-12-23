@@ -177,7 +177,7 @@ function* step(S,st,ctx){const c=S.cur&&CAR[S.cur.career],cr=S.cur&&S.careers[S.
  if(st==='tutor'){const L=[...new Set(S.T.learned||[])];if(!L.length){log(S,'You learned no skills this term, so nothing happens.');return}const v=yield choice('Which skill do you roll?',L.map(x=>({v:x,label:x+' 9+'})));const r=yield* roll(S,`${v} 9+`,'2D',{dms:checkDMs(S,v),target:9});if(r.ok){yield* gainSkill(S,v,null);addAssoc(S,'Rival',1,'the tutor')}return}
  if((m=/^gamble(\+?) (.+)$/.exec(st))){const n0=benRolls(S,S.cur.career);const opts=[];for(let i=0;i<=n0;i++)opts.push({v:i,label:i?`Wager ${i}`:'Wager nothing',desc:i?`Win: +${Math.ceil(i/2)} Benefit rolls. Lose: \u2212${i}.`:''});
   const n=yield choice('How many Benefit rolls do you wager?',opts,{text:`You have ${n0} Benefit roll${n0===1?'':'s'} in this career so far.`});if(!n){log(S,'You do not gamble.');return}
-  const r=yield* check(S,topSplit(m[2],'|'),8);cr.benAdj=(cr.benAdj||0)+(r.ok?Math.ceil(n/2):-n);log(S,r.ok?`You win ${Math.ceil(n/2)} extra Benefit rolls.`:`You lose ${n} Benefit rolls.`);if(m[1])yield* gainSkill(S,S.lastCheck,null);return}
+  const r=yield* check(S,topSplit(m[2],'|'),8);cr.benAdj=(cr.benAdj||0)+(r.ok?Math.ceil(n/2):-n);log(S,r.ok?`You win ${Math.ceil(n/2)} extra Benefit roll${Math.ceil(n/2)>1?'s':''}.`:`You lose ${n} Benefit roll${n>1?'s':''}.`);if(m[1])yield* gainSkill(S,S.lastCheck,null);return}
  log(S,'(Unhandled effect: '+st+')');S.gmItems.push({term:S.term,text:'Unhandled effect: '+st,id:'g'+S.gmItems.length})}
 /* a short plain description of a script, for option buttons */
 function describe(s){if(!s)return 'No effect';return parseSteps(s).map(x=>{const h=head(x);
@@ -307,7 +307,6 @@ function* careerTerm(S,C){const cid=S.cur.career,c=CAR[cid],cr=S.careers[cid],as
     else if(r.total<=cr.terms+1&&cid!=='prisoner'&&r.total<99){S.T.leave=true;log(S,`Advancement roll ${r.total} is not above your ${cr.terms+1} term${cr.terms?'s':''} here: you must leave after this term.`)}}}
  }
  cr.terms++;S.careerTerms++;S.tl=S.tl||[];S.tl.push({n:S.term,career:cid,label:`${c.name} (${asg.name})`,rank:rankTitle(S,cid),mishap:!!S.T.mishap,events:H(S).lines.filter(l=>/^(Event|Mishap|Life Event|Unusual Event):/.test(l.text)).map(l=>l.text)});if(!S.T.mishap||S.T.keepBen)cr.ben++;else log(S,'This term\u2019s Benefit roll is lost.');
- if(S.T.mishap&&!S.T.keepBen&&S.T.stay)cr.ben++;
  if(cid==='prisoner'&&S.T.mishapLeave){S.T.mishapLeave=false}
  return {left:S.T.mishapLeave||(S.T.leave&&!S.T.mustStay),mustStay:S.T.mustStay&&!S.T.mishapLeave}}
 /* ---------- education ---------- */
