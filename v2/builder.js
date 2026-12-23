@@ -419,7 +419,7 @@ function cbExportText(c,S){const L=[];const B=cbBirthYear(S),st=c.story||{},W=c.
  if(Object.keys(S.chars).length)L.push(CB.CHS.map(x=>`${x} ${S.chars[x]}`).join('  ')+(S.psi.awake?`  PSI ${S.psi.psi}`:''),'');
  L.push('SKILLS',cbSkillList(S).map(([k,v])=>`${k} ${v}`).join(', ')||'None','');
  if(Object.keys(S.talents).length)L.push('TALENTS',Object.entries(S.talents).map(([k,v])=>`${k} ${v}`).join(', '),'');
- const car=Object.values(S.careers).concat(S.stints||[]);if(car.length)L.push('CAREERS',...car.map(r=>`${CB.CAR[r.id].name} (${(CB.CAR[r.id].assignments.find(a=>a.id===r.asg)||{}).name||''}): ${r.terms} terms, ${r.officer?'officer rank '+r.oRank:'rank '+r.rank}`),'');
+ const car=Object.values(S.careers).concat(S.stints||[]);if(car.length)L.push('CAREERS',...car.map(r=>`${CB.CAR[r.id].name} (${(CB.CAR[r.id].assignments.find(a=>a.id===r.asg)||{}).name||''}): ${r.terms} term${r.terms===1?'':'s'}, ${r.officer?'officer rank '+r.oRank:'rank '+r.rank}`),'');
  if(S.perks.length)L.push('PERKS',S.perks.join(', ')+` (${S.perkPts} unspent)`,'');
  if(S.assoc.length)L.push('CONTACTS, ALLIES, RIVALS AND ENEMIES',...S.assoc.map(a=>`${a.type}${W[cbAsKey(a)]?': '+W[cbAsKey(a)]:''} (term ${a.term})`),'');
  L.push('MONEY AND GEAR',`Cash Cr${S.cash.toLocaleString('en-US')}, Requisition Chits ${S.chits}${S.debt?`, debt Cr${S.debt.toLocaleString('en-US')}`:''}${S.pension?`, pension Cr${S.pension.toLocaleString('en-US')}/yr`:''}`,S.items.map(i=>i.name).concat(S.equip.map(e=>e.name)).concat(S.holdings.map(h=>`Holding (${h.name})`)).join(', ')||'No gear','');
