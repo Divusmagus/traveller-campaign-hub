@@ -265,7 +265,7 @@ function* draft(S){S.flags.draftUsed=true;const r=yield* roll(S,'The Draft','1D'
  log(S,`Drafted: ${CAR[cid].name}${asg?' ('+CAR[cid].assignments.find(a=>a.id===asg).name+')':''}.`);return yield* enterCareer(S,cid,{asg,auto:true,drafted:true})}
 function* commissionRoll(S,c,cr,pre){const dms=[[c.commission.c,dm(S.chars[c.commission.c])]];
  const after=cr.terms-(pre?0:0);if(!pre&&cr.terms>0)dms.push(['terms after the first',-cr.terms]);if(S.dms.adv)dms.push(['event',S.dms.adv]);
- if(pre==='acad')dms.push(['academy graduate',2]);if(pre==='uni'&&S.edu.uni.hon)dms.push(['university honours',2]);
+ if(pre==='acad')dms.push(['academy graduate',2]);if(!pre&&S.trainPen&&!['psion','covenant_order'].includes(c.id))dms.push(['psionic training',-1]);if(pre==='uni'&&S.edu.uni.hon)dms.push(['university honours',2]);
  let ok;if(pre==='acadHon'||S.dms.autoPass){log(S,'Commission: passed automatically.');ok=true;S.dms.autoPass=false}
  else{const r=yield* roll(S,`${c.name} commission`,'2D',{dms,target:c.commission.t});ok=r.ok}
  S.dms.adv=0;if(ok){cr.eRankAtComm=cr.rank;cr.officer=true;cr.oRank=1;cr.maxRank=Math.max(cr.maxRank,rankOf(S,c.id));log(S,'Commissioned: you are now an officer.');yield* rankBonus(S,c.id)}return ok}
@@ -284,7 +284,7 @@ function* careerTerm(S,C){const cid=S.cur.career,c=CAR[cid],cr=S.careers[cid],as
   else{const v=yield choice('Basic training: choose one skill at level 0',[...new Set(tbl)].map(x=>({v:x,label:x})));yield* gain(S,v.replace(/\s*\d$/,'').replace(/ or .*/,'')+' 0')}
  } else yield* skillRoll(S,'Choose a skill table for this term');
  // survival
- const sdms=[[asg.surv.c,dm(S.chars[asg.surv.c])]];if(S.dms.surv)sdms.push(['event',S.dms.surv]);if(cr.survc)sdms.push(['career',cr.survc]);
+ const sdms=[[asg.surv.c,dm(S.chars[asg.surv.c])]];if(S.awkPen)sdms.push(['natural awakening attempt',-1]);if(S.dms.surv)sdms.push(['event',S.dms.surv]);if(cr.survc)sdms.push(['career',cr.survc]);
  let sr=yield* roll(S,'Survival','2D',{dms:sdms,target:asg.surv.t,nat2fail:true,hint:'Fail (or roll a natural 2) and you suffer a mishap: usually you leave the career and lose this term\u2019s Benefit roll. Succeed and you roll for an event.'});S.dms.surv=0;
  if(sr.ok&&S.flags.ana){const s2=yield* roll(S,'Survival (anagathics: second roll)','2D',{dms:sdms,target:asg.surv.t,nat2fail:true});if(!s2.ok)sr=s2}
  if(!sr.ok){yield* mishap(S,false)}
@@ -298,7 +298,7 @@ function* careerTerm(S,C){const cid=S.cur.career,c=CAR[cid],cr=S.careers[cid],as
    if(v){if(S.T.autoPromote){S.dms.autoPass=true;S.T.autoPromote=false}commed=yield* commissionRoll(S,c,cr,false)}}
   if(!commed){
    if(S.T.autoPromote){log(S,'Promoted automatically.');if(cr.officer)cr.oRank=Math.min(6,cr.oRank+1);else cr.rank=Math.min(6,cr.rank+1);cr.maxRank=Math.max(cr.maxRank,rankOf(S,cid));yield* rankBonus(S,cid);yield* skillRoll(S,'Promotion: an extra roll on any skill table')}
-   else{const adms=[[asg.adv.c,dm(S.chars[asg.adv.c])]];if(S.dms.adv)adms.push(['event',S.dms.adv]);
+   else{const adms=[[asg.adv.c,dm(S.chars[asg.adv.c])]];if(S.trainPen&&!['psion','covenant_order'].includes(cid))adms.push(['psionic training',-1]);if(S.dms.adv)adms.push(['event',S.dms.adv]);
     let r;if(S.dms.autoPass){log(S,'Advancement: passed automatically.');S.dms.autoPass=false;r={ok:true,raw:7,total:99}}
     else r=yield* roll(S,'Advancement','2D',{dms:adms,target:asg.adv.t,hint:`Success: promotion, the new rank\u2019s bonus and an extra skill roll. A total of ${cr.terms+1} or less means you must leave after this term; a natural 12 means you must stay.`});S.dms.adv=0;
     if(cid==='prisoner'){if(S.release){S.release=false;S.T.leave=true;log(S,'Released by the GM.')}else if(r.total>cr.parole){log(S,`Advancement ${r.total} beats your Parole Threshold of ${cr.parole}: your sentence ends.`);S.T.leave=true}else{log(S,`Parole Threshold ${cr.parole} not beaten: you must stay next term.`);S.T.mustStay=true}}
@@ -316,7 +316,7 @@ function* university(S){const dms=[['EDU',dm(S.chars.EDU)]];if(S.term===2)dms.pu
  const k0=yield* gainSkill(S,v.l0,0),k1=yield* gainSkill(S,v.l1,1);setChar(S,'EDU',S.chars.EDU+1,'university');
  const er=yield* roll(S,'Education event (what happens this term)','2D',{hint:'Not a pass or fail: the number picks what happened to you while studying.'});log(S,'Event: '+CB_T.preEvents[er.total-2]);yield* run(S,CB_DSL.pre[er.total-2],{title:'Education event'});
  S.edu.uni={grad:false,hon:false};
- if(!S.T.nograd){const g=yield* roll(S,'Graduation','2D',{dms:[['INT',dm(S.chars.INT)]],target:7,hint:'Graduate: your university skills rise to 1 and 2, EDU +2, and DM+1 to qualify for several careers. 11+ is honours (DM+2).'});if(g.ok){S.edu.uni={grad:true,hon:g.total>=11};log(S,`Graduated${S.edu.uni.hon?' with honours':''}.`);
+ if(!S.T.nograd){const gd0=[['INT',dm(S.chars.INT)]];if(S.awkPen)gd0.push(['natural awakening attempt',-1]);if(S.trainPen)gd0.push(['psionic training',-1]);const g=yield* roll(S,'Graduation','2D',{dms:gd0,target:7,hint:'Graduate: your university skills rise to 1 and 2, EDU +2, and DM+1 to qualify for several careers. 11+ is honours (DM+2).'});if(g.ok){S.edu.uni={grad:true,hon:g.total>=11};log(S,`Graduated${S.edu.uni.hon?' with honours':''}.`);
   yield* gainSkill(S,v.l0,1);yield* gainSkill(S,k1.replace(/ \(.*/,'')===k1?v.l1:k1,2);setChar(S,'EDU',S.chars.EDU+2,'graduation')}}
  return true}
 function* academy(S,a){const c=CAR[a.id];const dms=[[a.entry.c,dm(S.chars[a.entry.c])]];if(S.term===2)dms.push(['term 2',-2]);if(S.term===3)dms.push(['term 3',-4]);
@@ -324,7 +324,7 @@ function* academy(S,a){const c=CAR[a.id];const dms=[[a.entry.c,dm(S.chars[a.entr
  S.T={learned:[],nograd:false};log(S,`All ${c.name} Service Skills at level 0.`);for(const x of c.service)yield* gain(S,topSplit(x,' or ')[0].replace(/\s*\d$/,'')+' 0');
  const er=yield* roll(S,'Education event (what happens this term)','2D',{hint:'Not a pass or fail: the number picks what happened to you while studying.'});log(S,'Event: '+CB_T.preEvents[er.total-2]);yield* run(S,CB_DSL.pre[er.total-2],{title:'Education event'});
  S.edu.acad={career:a.id,grad:false,hon:false,entry:true};
- if(!S.T.nograd){const gd=[['INT',dm(S.chars.INT)]];if(S.chars.END>=8)gd.push(['END 8+',1]);if(S.chars.SOC>=8)gd.push(['SOC 8+',1]);const g=yield* roll(S,'Graduation','2D',{dms:gd,target:8});
+ if(!S.T.nograd){const gd=[['INT',dm(S.chars.INT)]];if(S.chars.END>=8)gd.push(['END 8+',1]);if(S.chars.SOC>=8)gd.push(['SOC 8+',1]);if(S.awkPen)gd.push(['natural awakening attempt',-1]);if(S.trainPen)gd.push(['psionic training',-1]);const g=yield* roll(S,'Graduation','2D',{dms:gd,target:8});
   if(g.ok){S.edu.acad={career:a.id,grad:true,hon:g.total>=11,entry:true};setChar(S,'EDU',S.chars.EDU+1,'graduation');if(S.edu.acad.hon)setChar(S,'SOC',S.chars.SOC+1,'honours');log(S,`Graduated${S.edu.acad.hon?' with honours':''}: automatic entry to the ${c.name}.`)}
   else if(g.raw<=2){S.edu.acad.entry=false;log(S,'Failed badly: no automatic entry.')}else log(S,`Did not graduate, but may still enter the ${c.name} (no first-term commission).`)}
  return true}
@@ -343,10 +343,12 @@ function* awaken(S,method){
  if(S.psi.awake||S.psi.never)return;let ok=false,type='registered';
  if(method==='free'||method==='covenant'){ok=true;log(S,method==='covenant'?'Covenant Order: awakened by a sanctioned device, no roll needed.':'Free sanctioned awakening.');if(method==='free')S.flags.awakeFree=false}
  else if(method==='natural'){const d=[['INT',dm(S.chars.INT)]];if(S.edu.uni&&S.edu.uni.grad)d.push([S.edu.uni.hon?'university honours':'university graduate',S.edu.uni.hon?2:1]);if(S.species==='Hocek')d.push(['Hocek affinity',2]);if(S.psi.natFails)d.push(['earlier attempts',S.psi.natFails]);if(S.cur&&S.cur.career==='covenant_order')d.push(['Covenant Order',2]);
-  const r=yield* roll(S,'Natural awakening','2D',{dms:d,target:10});ok=r.ok;type='undocumented';if(!ok)S.psi.natFails++}
+  S.awkPen=true;const r=yield* roll(S,'Natural awakening','2D',{dms:d,target:10,hint:'Win or lose, the attempt gives DM\u22121 to this term\u2019s survival or graduation roll.'});ok=r.ok;type='undocumented';if(!ok)S.psi.natFails++}
  else if(method==='sanctioned'){const d=[['SOC',dm(S.chars.SOC)]];if(S.cur&&S.careers[S.cur.career]&&S.careers[S.cur.career].officer)d.push(['commissioned officer',2]);const r=yield* roll(S,'Sanctioned awakening','2D',{dms:d,target:8});ok=r.ok}
  else if(method==='unsanctioned'){const c=yield choice('Roll SOC or INT?',['SOC','INT'].map(x=>({v:x,label:`${x} 6+`,desc:`DM ${sgn(dm(S.chars[x]))}`})));const r=yield* roll(S,'Unsanctioned awakening','2D',{dms:[[c,dm(S.chars[c])]],target:6});ok=r.ok;type='undocumented'}
  if(!ok){log(S,'The awakening attempt fails. You may try again at the start of a later term.');return}
+ if(method==='sanctioned'||method==='unsanctioned'){const T=CB_T.deviceCost[method];const r=yield* roll(S,`${method==='sanctioned'?'Sanctioned':'Unsanctioned'} device cost`,'1D',{rr:1,hint:T.map((x,i)=>`${i+1}: ${x.text}`).join(' \u00b7 ')});const e=T[r.total-1];
+  S.psiCost=(S.psiCost||0)+e.cost;log(S,`Device cost: ${e.text}.`);if(e.assoc)addAssoc(S,e.assoc,1,e.note)}
  const pd=[['career terms before this one',-S.careerTerms]];const pr=yield* roll(S,'PSI'+(S.species==='Hocek'?' (Hocek: Boon)':''),S.species==='Hocek'?'3Dk2':'2D',{dms:pd,rr:0});
  if(pr.total<=0){S.psi.never=true;log(S,'PSI 0 or less: you have aged past the point of awakening and can never be awakened.');return}
  S.psi={...S.psi,awake:true,type,psi:pr.total,natural:method==='natural',awakeTerm:S.term,lastTrain:S.term};log(S,`Awakened (${type==='registered'?'Registered Psion':'Undocumented Psion'}) with PSI ${pr.total}.`);
@@ -355,8 +357,9 @@ function* awaken(S,method){
  yield* learnTalents(S,true)}
 function* psiTraining(S){if(!S.psi.awake||S.psi.awakeTerm===S.term)return;
  if(S.psi.type==='undocumented'&&(S.term-S.psi.awakeTerm)%2!==0){log(S,'Undocumented psions train only every other term: no training roll this term.');return}
- const known=Object.keys(S.talents);const opts=[{v:'learn',label:'Learn a new talent',desc:'PSI 8+ with the talent\u2019s learning DM'}];for(const t of known)opts.push({v:'imp:'+t,label:`Improve ${t} (${S.talents[t]} \u2192 ${S.talents[t]+1})`,disabled:S.talents[t]>=2,why:'Maximum 2 during creation'});opts.push({v:'',label:'Skip training this term'});
- const v=yield choice('Psionic training this term',opts);if(!v)return;if(v==='learn'){yield* learnTalents(S,false);return}const t=v.slice(4);S.talents[t]++;log(S,`${t} rises to ${S.talents[t]}.`)}
+ const known=Object.keys(S.talents);const opts=[{v:'learn',label:'Learn a new talent',desc:'PSI 8+ with the talent\u2019s learning DM \u00b7 DM\u22121 to advancement'}];for(const t of known)opts.push({v:'imp:'+t,label:`Improve ${t} (${S.talents[t]} \u2192 ${S.talents[t]+1})`,desc:'PSI 6+ \u00b7 DM\u22121 to advancement',disabled:S.talents[t]>=2,why:'Maximum 2 during creation'});opts.push({v:'',label:'Skip training this term'});
+ const v=yield choice('Psionic training this term',opts,{text:'Training gives DM\u22121 to this term\u2019s advancement (or commission, or graduation) roll, except in the Psion and Covenant Order careers.'});if(!v)return;S.trainPen=true;if(v==='learn'){yield* learnTalents(S,false);return}const t=v.slice(4);
+ const r=yield* roll(S,`Train ${t} (PSI 6+)`,'2D',{dms:[['PSI',dm(S.psi.psi)]],target:6,rr:2});if(r.ok){S.talents[t]++;log(S,`${t} rises to ${S.talents[t]}.`)}else log(S,`${t} does not improve this term.`)}
 
 /* ---------- mustering out ---------- */
 function holdingFor(c,row){return Math.round(c.muster.cash[row]*0.04/100)*100}
@@ -432,7 +435,7 @@ function* flow(S,C){
   if(path==='finish')break;
   if(path==='cont'&&S.cur&&S.careers[S.cur.career].asg){const c=CAR[S.cur.career];if(c.flags.changeAsg==='same'&&c.assignments.length>1){const v=yield choice('Change assignment?',[{v:'',label:'Stay in '+c.assignments.find(x=>x.id===S.careers[c.id].asg).name},...c.assignments.filter(x=>x.id!==S.careers[c.id].asg&&(!x.species||x.species.includes(S.species))).map(x=>({v:x.id,label:'Try for '+x.name,desc:'Qualification roll; keep your rank'}))]);
    if(v){const q=c.qual[0];const rr=yield* roll(S,`Change to ${c.assignments.find(x=>x.id===v).name}`,'2D',{dms:[[q.c,dm(S.chars[q.c])]],target:q.t});if(rr.ok){S.careers[c.id].asg=v;S.cur.asg=v;log(S,'Assignment changed.')}}}}
-  S.term++;S.cur&&(S.cur.fresh=false);H(S).title=`Term ${S.term}`;S.eduTriedThisTerm=false;
+  S.term++;S.awkPen=false;S.trainPen=false;S.cur&&(S.cur.fresh=false);H(S).title=`Term ${S.term}`;S.eduTriedThisTerm=false;
   // anagathics
   if(S.age>=30&&path!=='car:prisoner'){const v=yield choice('Anagathics this term?',[{v:S.flags.ana?'keep':'no',label:S.flags.ana?'Keep taking them':'No'},S.flags.ana?{v:'stop',label:'Stop taking them',desc:'Immediate ageing roll'}:{v:'start',label:'Try to start (SOC 10+)',desc:'Slows ageing; two survival rolls and 1D \u00d7 Cr200,000 per term'}]);
    if(v==='start'){const rr=yield* roll(S,'Obtain anagathics','2D',{dms:[['SOC',dm(S.chars.SOC)]],target:10});if(rr.raw===2){S.next=null;path='car:prisoner';log(S,'Caught: you go straight to prison.')}else if(rr.ok){S.flags.ana=true;log(S,'You start taking anagathics.')}}
@@ -441,8 +444,8 @@ function* flow(S,C){
   // awakening and training
   if(!S.psi.awake&&!S.psi.never){const inCov=(path==='cont'&&S.cur&&S.cur.career==='covenant_order')||path==='car:covenant_order';
    const o=[{v:'',label:'No awakening attempt'}];if(S.flags.awakeFree)o.push({v:'free',label:'Free sanctioned awakening',desc:'From an earlier event: no roll'});if(inCov&&path==='cont')o.push({v:'covenant',label:'Covenant Order: sanctioned device',desc:'No roll needed'});
-   o.push({v:'natural',label:'Natural awakening',desc:'INT 10+ \u00b7 Undocumented \u00b7 DM+2 to all talent learning'},{v:'sanctioned',label:'Sanctioned device',desc:'SOC 8+ \u00b7 Registered Psion'},{v:'unsanctioned',label:'Unsanctioned device',desc:'SOC 6+ or INT 6+ \u00b7 Undocumented \u00b7 side-effect roll'});
-   const v=yield choice('Awakening attempt this term?',o,{text:'One attempt per term, before qualifying. PSI is 2D minus career terms already served, so earlier is better.'});if(v)yield* awaken(S,v)}
+   o[0].desc=(S.skipRP||0)<4?`+1 Reroll Point (${S.skipRP||0} of 4 earned)`:'No more Reroll Points for skipping (4 earned)';o.push({v:'natural',label:'Natural awakening',desc:'INT 10+ \u00b7 Undocumented \u00b7 DM+2 to all talent learning \u00b7 DM\u22121 to this term\u2019s survival or graduation'},{v:'sanctioned',label:'Sanctioned device',desc:'SOC 8+ \u00b7 Registered Psion \u00b7 costs Cr0\u201320,000'},{v:'unsanctioned',label:'Unsanctioned device',desc:'SOC 6+ or INT 6+ \u00b7 Undocumented \u00b7 costs Cr25,000\u201360,000 \u00b7 side-effect roll'});
+   const v=yield choice('Awakening attempt this term?',o,{text:'One attempt per term, before qualifying. PSI is 2D minus career terms already served, so earlier is better. Not trying earns 1 Reroll Point.'});if(v)yield* awaken(S,v);else if((S.skipRP||0)<4){S.skipRP=(S.skipRP||0)+1;S.rp+=1;log(S,`No awakening attempt this term: +1 Reroll Point (${S.skipRP} of 4).`)}}
   else yield* psiTraining(S);
   // the term itself
   let res=null;
@@ -464,6 +467,7 @@ function* flow(S,C){
   S.termsDone++}
  // close out
  S.step='close';H(S);S.term=S.term;S.hist.push({term:'end',title:'Finishing',lines:[]});const T0=S.term;S.term=S.hist.length-1;
+ if(S.psiCost){S.debt+=S.psiCost;log(S,`Awakening device: Cr${S.psiCost.toLocaleString('en-US')} owed.`)}
  if(S.flags.anaCost){S.debt+=S.flags.anaCost;log(S,`Anagathics: Cr${S.flags.anaCost.toLocaleString('en-US')} owed.`)}
  const inj=S.injuries.reduce((a,b)=>a+b.pts,0);
  if(inj){const v=yield choice(`Medical care: restore ${inj} lost characteristic point${inj>1?'s':''}?`,[{v:1,label:'Pay for medical care',desc:`Cr5,000 per point; your careers may pay part of it`},{v:0,label:'Leave the injuries as they are'}]);
