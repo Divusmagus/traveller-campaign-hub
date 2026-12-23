@@ -431,7 +431,7 @@ function* flow(S,C){
     const acad=S.edu.acad&&S.edu.acad.entry&&!S.prev.length?S.edu.acad:null;
     for(const c of CB_CAREERS){const why=canEnter(S,c.id,C);if(c.flags.noEnter)continue;const free=acad&&acad.career===c.id;opts.push({v:'car:'+c.id,label:c.name,desc:free?'No entry roll due to graduation':c.flags.auto?'Automatic':`Qualify: ${c.qual.map(q=>q.c+' '+q.t+'+').join(' or ')}${c.flags.eliteAuto?' (automatic with SOC 10+)':''}`,disabled:!!why&&!free,why,group:free?'Your academy':c.species?'Species careers':c.core?'Core careers':'Campaign careers'})}
     if(acad){opts.sort((x,y)=>(y.group==='Your academy')-(x.group==='Your academy'));const an=CB_T.academies.find(x=>x.id===acad.career).name;S.banner=`You ${acad.grad?'graduated from':'completed'} the ${an}: you can join the ${CAR[acad.career].name} with no entry roll${acad.grad?', and roll for a commission before your first term'+(acad.hon?' (automatic with honours)':' with DM+2'):''}.`}
-    if(S.term>0)opts.push({v:'finish',label:'Finish: stop here and answer the Call',desc:`You are ${S.age}.`,group:'Finish'})}}
+    {const f=freshFor(S.termsDone);opts.push({v:'finish',label:S.termsDone?'Finish: stop here and answer the Call':'Answer the Call at 18',desc:`You are ${S.age}.${f?` Fresh Start: +${f.perks} perk points, ${f.chars} characteristic point${f.chars>1?'s':''}, inheritance DM+${f.dm}${S.termsDone?'':', Raw Talent'}.`:''}`,group:'Finish'})}}}
   let path;
   if(forced){path=forced.draft?'draft':'car:'+forced.career;log(S,'This term is decided for you.')}
   else{const banner=!S.cur&&S.banner;S.banner=null;path=yield choice(S.cur?'Next term':'Start a new term',opts,{kind:'path',banner,text:S.cur?'':`Term ${S.term+1}. You are ${S.age}.`})}
@@ -470,6 +470,12 @@ function* flow(S,C){
   S.termsDone++}
  // close out
  S.step='close';H(S);S.term=S.term;S.hist.push({term:'end',title:'Finishing',lines:[]});const T0=S.term;S.term=S.hist.length-1;
+ const fr=freshFor(S.termsDone);
+ if(fr){S.fresh=fr;log(S,`Fresh Start (${S.termsDone} term${S.termsDone===1?'':'s'}): +${fr.perks} perk points, ${fr.chars} characteristic point${fr.chars>1?'s':''} and an inheritance roll${S.termsDone?'':', plus Raw Talent'}.`);
+  const T=CB_T.inheritance;const r=yield* roll(S,'Inheritance','2D',{dms:[['SOC',dm(S.chars.SOC)],['Fresh Start',fr.dm]],rr:2,hint:'Family money, a trust fund or a patron\u2019s gift. '+T.map(x=>`${x.min}+: Cr${x.cr.toLocaleString('en-US')}`).join(' \u00b7 ')});
+  let cr=0;for(const x of T)if(r.total>=x.min)cr=x.cr;S.cash+=cr;log(S,cr?`Inheritance: Cr${cr.toLocaleString('en-US')} (does not use a cash roll).`:'Inheritance: nothing.');
+  const v=yield formP('fresh',`Fresh Start: share out ${fr.chars} characteristic point${fr.chars>1?'s':''}`,{pts:fr.chars,chars:{...S.chars}});for(const [c,n] of Object.entries(v))if(n>0)setChar(S,c,S.chars[c]+n,'Fresh Start');
+  if(!S.termsDone){S.rawTalent=true;addAssoc(S,'Ally',1,'a parent or mentor who worries about you');log(S,'Raw Talent: you may take one level 1 perk without having its skill.')}}
  if(S.psiCost){S.debt+=S.psiCost;log(S,`Awakening device: Cr${S.psiCost.toLocaleString('en-US')} owed.`)}
  if(S.flags.anaCost){S.debt+=S.flags.anaCost;log(S,`Anagathics: Cr${S.flags.anaCost.toLocaleString('en-US')} owed.`)}
  const inj=S.injuries.reduce((a,b)=>a+b.pts,0);
@@ -490,7 +496,7 @@ function* flow(S,C){
  S.step='goal';const go=yield formP('goal','Why did you answer the Call?');S.goal=go.goal;S.birth=go.birth;log(S,'Why I answered the Call: '+S.goal);
  S.step='done';S.done=true;
  while(true)yield {k:'done',title:'Finished'}}
-function perkPoints(S){let p=Math.max(3,5+dm(S.chars.INT));const t=S.careerTerms;if(t<=2&&t>=1)p+=2;else if(t===3)p+=1;return p+(S.perkBought||0)+((S.pkg&&S.pkg.points)||0)}
+function perkPoints(S){let p=Math.max(3,5+dm(S.chars.INT));p+=S.fresh?S.fresh.perks:0;return p+(S.perkBought||0)+((S.pkg&&S.pkg.points)||0)}
 
 /* floating actions: applied wherever they sit in the list */
 function applyFloat(S,a){
@@ -501,6 +507,8 @@ function applyFloat(S,a){
  if(a.t==='resolve'){const g=S.gmItems.find(x=>x.id===a.id);if(g)g.done=true;return}
  if(a.t==='gmset'){gmSet(S,a);return}
  if(a.t==='release'){S.release=true;log(S,'The GM ends your prison sentence at the end of this term.',{gm:true});return}}
+/* Fresh Start: each term short of 5 (education included) gives more */
+function freshFor(t){if(t>4)return null;return {perks:2*(5-t),chars:5-t,dm:4-t}}
 const FLOAT=new Set(['conn','unlock','gmnote','gmrp','resolve','release','gmset']);
 /* the GM's manual corrections */
 function gmSet(S,a){const v=a.v,k=a.key;let txt='';
