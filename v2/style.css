@@ -489,3 +489,4 @@ div.ebar{display:flex;align-items:center;gap:6px}div.ebar .grow{flex:1}div.ebar 
 .cbnote{font-style:italic;color:#bfe3ea;font-size:13px;margin:2px 0 4px}
 .cbstory h4{margin:12px 0 4px}.cbstory p{margin:4px 0;line-height:1.5}
 .cbaslist li{margin:4px 0}.cbaslist input{display:block;width:100%;margin-top:2px}.cbsterm{margin:6px 0;border-bottom:1px solid var(--line);padding-bottom:6px}.cbsterm summary{cursor:pointer;padding:4px 0}
+.cbintro ol,.cbintro ul{padding-left:20px}.cbintro li{margin:4px 0}.cbintro h4{margin:14px 0 4px}.cbintro p{line-height:1.55}.cbintro details summary{cursor:pointer}
