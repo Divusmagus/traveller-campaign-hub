@@ -270,7 +270,7 @@ page('builder','Builder',renderBuilder,{acts:{
  cbKeep:el=>cbKeep(cbGet(CBV.tab),+el.dataset.u),
  cbReroll:()=>cbReroll(cbGet(CBV.tab)),
  cbRev:el=>cbReverse(cbGet(CBV.tab),+el.dataset.ai),
- cbForm:()=>{const c=cbGet(CBV.tab),st=cbRun(c);if(!cbCan(c)||!st.prompt)return;const v=cbFormValue(c,st.prompt,st.S);if(v===undefined)return;if(st.prompt.f==='identity'&&!gm())cbSong(v.species);if(st.prompt.f==='leftover')cbLo=[];cbPick(c,v)},
+ cbForm:()=>{const c=cbGet(CBV.tab),st=cbRun(c);if(!cbCan(c)||!st.prompt)return;const v=cbFormValue(c,st.prompt,st.S);if(v===undefined)return;if(st.prompt.f==='identity'&&c.player===cbMyId())cbSong(v.species);if(st.prompt.f==='leftover')cbLo=[];cbPick(c,v)},
  cbAssignPrev:()=>{const c=cbGet(CBV.tab),st=cbRun(c);const p=st.prompt;const mods=CB_T.species[p.species].mods;const used={};let dup=false;for(const ch of CB.CHS){const x=$('cbA-'+ch).value;if(x!==''){if(used[x])dup=true;used[x]=1}const v=x===''?null:p.vals[+x]+(mods[ch]||0);$('cbAp-'+ch).textContent=v==null?'':`${v} (DM ${CB.sgn(CB.dm(v))})`}$('cbAmsg').textContent=dup?'Each roll can only be used once.':'';$('cbAmsg').className=dup?'small bad':'small'},
  cbPkCount:()=>{const c0=cbGet(CBV.tab),S0=cbRun(c0).S;let chosen=[...document.querySelectorAll('.cbPk:checked')].map(x=>({skill:x.dataset.skill,lvl:+x.dataset.lvl}));
   for(const x of document.querySelectorAll('.cbPk')){const ok=cbPerkOK(S0,{skill:x.dataset.skill,lvl:+x.dataset.lvl},chosen);x.disabled=!ok;if(!ok&&x.checked){x.checked=false;chosen=chosen.filter(y=>!(y.skill===x.dataset.skill&&y.lvl===+x.dataset.lvl))}}
