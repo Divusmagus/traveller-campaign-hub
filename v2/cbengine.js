@@ -247,7 +247,7 @@ function* enterCareer(S,cid,o={}){const c=CAR[cid];
  if(S.freeQ===cid)S.freeQ=null;
  if(!auto){const q=c.qual;let qc=q[0];if(q.length>1){qc=yield choice('Qualify with which characteristic?',q.map(x=>({v:x.c,label:`${x.c} ${x.t}+`,desc:`DM ${sgn(dm(S.chars[x.c]))}`})));qc=q.find(x=>x.c===qc)}
   const dms=[[qc.c,dm(qc.c==='PSI'?S.psi.psi:S.chars[qc.c])],...qualDMs(S,cid,asg)];
-  const r=yield* roll(S,`Qualify for ${c.name}`,'2D',{dms,target:qc.t});S.dms.qual=0;
+  const r=yield* roll(S,`Qualify for ${c.name}`,'2D',{dms,target:qc.t,hint:'Fail and you can submit to the Draft (once in a lifetime) or become a Drifter this term.'});S.dms.qual=0;
   if(S.flags.crisis){log(S,'After an ageing crisis you automatically fail qualification.');r.ok=false}
   if(!r.ok){return false}}
  else S.dms.qual=0;
@@ -285,7 +285,7 @@ function* careerTerm(S,C){const cid=S.cur.career,c=CAR[cid],cr=S.careers[cid],as
  } else yield* skillRoll(S,'Choose a skill table for this term');
  // survival
  const sdms=[[asg.surv.c,dm(S.chars[asg.surv.c])]];if(S.dms.surv)sdms.push(['event',S.dms.surv]);if(cr.survc)sdms.push(['career',cr.survc]);
- let sr=yield* roll(S,'Survival','2D',{dms:sdms,target:asg.surv.t,nat2fail:true});S.dms.surv=0;
+ let sr=yield* roll(S,'Survival','2D',{dms:sdms,target:asg.surv.t,nat2fail:true,hint:'Fail (or roll a natural 2) and you suffer a mishap: usually you leave the career and lose this term\u2019s Benefit roll. Succeed and you roll for an event.'});S.dms.surv=0;
  if(sr.ok&&S.flags.ana){const s2=yield* roll(S,'Survival (anagathics: second roll)','2D',{dms:sdms,target:asg.surv.t,nat2fail:true});if(!s2.ok)sr=s2}
  if(!sr.ok){yield* mishap(S,false)}
  else{const er=yield* roll(S,`${c.name} event (what happens this term)`,'2D',{hint:'Not a pass or fail: the number picks what happened this term. 7 is a Life Event.'});log(S,'Event: '+c.events[er.total-2]);yield* run(S,CB_DSL.careers[cid].e[er.total-2],{title:`Event ${er.total}`,event:true})}
@@ -300,7 +300,7 @@ function* careerTerm(S,C){const cid=S.cur.career,c=CAR[cid],cr=S.careers[cid],as
    if(S.T.autoPromote){log(S,'Promoted automatically.');if(cr.officer)cr.oRank=Math.min(6,cr.oRank+1);else cr.rank=Math.min(6,cr.rank+1);cr.maxRank=Math.max(cr.maxRank,rankOf(S,cid));yield* rankBonus(S,cid);yield* skillRoll(S,'Promotion: an extra roll on any skill table')}
    else{const adms=[[asg.adv.c,dm(S.chars[asg.adv.c])]];if(S.dms.adv)adms.push(['event',S.dms.adv]);
     let r;if(S.dms.autoPass){log(S,'Advancement: passed automatically.');S.dms.autoPass=false;r={ok:true,raw:7,total:99}}
-    else r=yield* roll(S,'Advancement','2D',{dms:adms,target:asg.adv.t});S.dms.adv=0;
+    else r=yield* roll(S,'Advancement','2D',{dms:adms,target:asg.adv.t,hint:`Success: promotion, the new rank\u2019s bonus and an extra skill roll. A total of ${cr.terms+1} or less means you must leave after this term; a natural 12 means you must stay.`});S.dms.adv=0;
     if(cid==='prisoner'){if(S.release){S.release=false;S.T.leave=true;log(S,'Released by the GM.')}else if(r.total>cr.parole){log(S,`Advancement ${r.total} beats your Parole Threshold of ${cr.parole}: your sentence ends.`);S.T.leave=true}else{log(S,`Parole Threshold ${cr.parole} not beaten: you must stay next term.`);S.T.mustStay=true}}
     if(r.ok){if(cr.officer)cr.oRank=Math.min(6,cr.oRank+1);else cr.rank=Math.min(6,cr.rank+1);cr.maxRank=Math.max(cr.maxRank,rankOf(S,cid));yield* rankBonus(S,cid);yield* skillRoll(S,'Advancement: an extra roll on any skill table')}
     if(r.raw===12&&cid!=='prisoner'){S.T.mustStay=true;log(S,'A natural 12: you must stay in this career next term.')}
@@ -311,12 +311,12 @@ function* careerTerm(S,C){const cid=S.cur.career,c=CAR[cid],cr=S.careers[cid],as
  return {left:S.T.mishapLeave||(S.T.leave&&!S.T.mustStay),mustStay:S.T.mustStay&&!S.T.mishapLeave}}
 /* ---------- education ---------- */
 function* university(S){const dms=[['EDU',dm(S.chars.EDU)]];if(S.term===2)dms.push(['term 2',-1]);if(S.term===3)dms.push(['term 3',-2]);if(S.chars.SOC>=9)dms.push(['SOC 9+',1]);
- const r=yield* roll(S,'University entry','2D',{dms,target:7});if(!r.ok)return false;
+ const r=yield* roll(S,'University entry','2D',{dms,target:7,hint:'Fail and you try a career this same term instead.'});if(!r.ok)return false;
  S.T={learned:[],nograd:false};const v=yield formP('uni','University: choose one skill at level 0 and one at level 1',{opts:CB_T.uniSkills});
  const k0=yield* gainSkill(S,v.l0,0),k1=yield* gainSkill(S,v.l1,1);setChar(S,'EDU',S.chars.EDU+1,'university');
  const er=yield* roll(S,'Education event (what happens this term)','2D',{hint:'Not a pass or fail: the number picks what happened to you while studying.'});log(S,'Event: '+CB_T.preEvents[er.total-2]);yield* run(S,CB_DSL.pre[er.total-2],{title:'Education event'});
  S.edu.uni={grad:false,hon:false};
- if(!S.T.nograd){const g=yield* roll(S,'Graduation','2D',{dms:[['INT',dm(S.chars.INT)]],target:7});if(g.ok){S.edu.uni={grad:true,hon:g.total>=11};log(S,`Graduated${S.edu.uni.hon?' with honours':''}.`);
+ if(!S.T.nograd){const g=yield* roll(S,'Graduation','2D',{dms:[['INT',dm(S.chars.INT)]],target:7,hint:'Graduate: your university skills rise to 1 and 2, EDU +2, and DM+1 to qualify for several careers. 11+ is honours (DM+2).'});if(g.ok){S.edu.uni={grad:true,hon:g.total>=11};log(S,`Graduated${S.edu.uni.hon?' with honours':''}.`);
   yield* gainSkill(S,v.l0,1);yield* gainSkill(S,k1.replace(/ \(.*/,'')===k1?v.l1:k1,2);setChar(S,'EDU',S.chars.EDU+2,'graduation')}}
  return true}
 function* academy(S,a){const c=CAR[a.id];const dms=[[a.entry.c,dm(S.chars[a.entry.c])]];if(S.term===2)dms.push(['term 2',-2]);if(S.term===3)dms.push(['term 3',-4]);
