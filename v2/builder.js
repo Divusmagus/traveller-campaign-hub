@@ -271,8 +271,9 @@ page('builder','Builder',renderBuilder,{acts:{
  cbEditText:async el=>{if(!gm())return;const k=el.dataset.k;const def=k==='introText'?CB_INTRO_DEFAULT:CB_LORE_DEFAULT;const cur=cbSet()[k]||def;
   const v=await dialog(k==='introText'?'Edit the welcome text':'Edit the galaxy text',`<p class="muted small">Blank line = new paragraph \u00b7 "## " = heading \u00b7 "- " or "1. " = list \u00b7 **bold** \u00b7 *italic*</p><textarea id="cbTxt" rows="18" style="width:100%">${esc(cur)}</textarea>`,[{label:'Cancel',cls:'alt',value:null},{label:'Reset to the original',cls:'alt',value:'__reset'},{label:'Save',value:()=>$('cbTxt').value}]);
   if(v===null||v===undefined)return;if(v==='__reset')delete cbSet()[k];else cbSet()[k]=v;commit('Edited the character builder '+(k==='introText'?'welcome':'galaxy')+' text')},
- cbIntro:()=>{const c=cbGet(CBV.tab);if(!cbCan(c))return;c.intro=(c.intro||0)+1;cbSave();render();window.scrollTo(0,0);const v=document.querySelector('.view:not([hidden])');if(v)v.scrollTop=0},
- cbIntroBack:()=>{const c=cbGet(CBV.tab);if(!cbCan(c))return;c.intro=0;cbSave();render()},
+ cbListen:el=>cbListen(el.dataset.k),
+ cbIntro:()=>{if(cbVoice){cbVoice.pause();cbVoiceK=null}const c=cbGet(CBV.tab);if(!cbCan(c))return;c.intro=(c.intro||0)+1;cbSave();render();window.scrollTo(0,0);const v=document.querySelector('.view:not([hidden])');if(v)v.scrollTop=0},
+ cbIntroBack:()=>{if(cbVoice){cbVoice.pause();cbVoiceK=null}const c=cbGet(CBV.tab);if(!cbCan(c))return;c.intro=0;cbSave();render()},
  cbExport:()=>cbExport(cbGet(CBV.tab)),
  cbNoteEd:async el=>{const c=cbGet(CBV.tab);if(!cbCan(c))return;const k=el.dataset.k;const v=await textDlg('Story note','What happened, in your own words',(c.story||{})[k]||'');if(v===null)return;c.story=c.story||{};if(v.trim())c.story[k]=v.trim();else delete c.story[k];cbSave();render()},
  cbStart:()=>{if(!cbOwn(CBV.tab))return;if(DB.locked&&!gm())return toast('The hub is locked.');cbNew(CBV.tab);cbLo=[];cbSave();render()},
@@ -484,12 +485,19 @@ function cbMd(t){const inl=s=>esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').repla
  return out.join('')}
 const cbIntroText=()=>cbSet().introText||CB_INTRO_DEFAULT,cbLoreText=()=>cbSet().loreText||CB_LORE_DEFAULT;
 function cbIntroHTML(c){const can=cbCan(c);const by={};for(const pk of CB_T.perks)(by[pk.skill]=by[pk.skill]||[]).push(pk);
- return `<div class="frame cbp cbintro"><h3>Welcome to character creation</h3>${gm()?'<p><button class="btn small alt" data-act="cbEditText" data-k="introText">Edit this text</button></p>':''}
+ return `<div class="frame cbp cbintro"><h3>Welcome to character creation</h3>${cbListenBtn('rules')}${gm()?'<p><button class="btn small alt" data-act="cbEditText" data-k="introText">Edit this text</button></p>':''}
  ${cbMd(cbIntroText())}
  <h4>Fresh Start bonus</h4><table class="cbtable small"><tr><td>Terms served</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0 (age 18)</td></tr><tr><td>Perk points</td><td>+2</td><td>+4</td><td>+6</td><td>+8</td><td>+10</td></tr><tr><td>Characteristic points</td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td></tr><tr><td>Inheritance DM</td><td>+0</td><td>+1</td><td>+2</td><td>+3</td><td>+4</td></tr></table><p class="small">Inheritance: 2D + SOC DM + the DM above, from Cr5,000 up to Cr50,000. An 18-year-old also gets <b>Raw Talent</b> (one level 1 perk without its skill) and an Ally.</p>
  <h4>All perks</h4><div class="cbperks">${Object.entries(by).map(([k,L])=>`<details class="cbperk"><summary><b>${esc(k)}</b> <span class="muted small">${L.map(x=>esc(x.name)).join(' \u00b7 ')}</span></summary>${L.map(pk=>`<p class="small"><b>${esc(pk.name)}</b> (level ${pk.lvl}, ${pk.cost} point${pk.cost>1?'s':''}): ${esc(pk.text)}</p>`).join('')}</details>`).join('')}</div>
  ${can?'<button class="btn" data-act="cbIntro">Continue</button>':''}</div>`}
 function cbLoreHTML(c){const can=cbCan(c);
- return `<div class="frame cbp cbintro"><h3>The galaxy in 2264</h3>${gm()?'<p><button class="btn small alt" data-act="cbEditText" data-k="loreText">Edit this text</button></p>':''}
+ return `<div class="frame cbp cbintro"><h3>The galaxy in 2264</h3>${cbListenBtn('story')}${gm()?'<p><button class="btn small alt" data-act="cbEditText" data-k="loreText">Edit this text</button></p>':''}
  ${cbMd(cbLoreText())}
  ${can?'<button class="btn alt" data-act="cbIntroBack">Back</button> <button class="btn" data-act="cbIntro">Create my Traveller</button>':''}</div>`}
+
+/* narrated versions of the two intro screens */
+const CB_VOICE={rules:'audio/builder-rules.mp3',story:'audio/builder-story.mp3'};let cbVoice=null,cbVoiceK=null;
+function cbListenBtn(k){const on=cbVoiceK===k&&cbVoice&&!cbVoice.paused;return `<p><button class="btn small" data-act="cbListen" data-k="${k}">${on?'\u275a\u275a Pause':'\u25b6 Listen'}</button> <span class="muted small">${k==='rules'?'about 4 minutes':'about 3 minutes'}</span></p>`}
+function cbListen(k){if(cbVoice&&cbVoiceK===k){if(cbVoice.paused)cbVoice.play().catch(()=>{});else cbVoice.pause();render();return}
+ if(cbVoice)cbVoice.pause();cbVoice=new Audio(CB_VOICE[k]+'?v='+(typeof APP_VERSION!=='undefined'?APP_VERSION:''));cbVoiceK=k;cbVoice.onended=()=>{cbVoiceK=null;render()};
+ try{if(typeof MUSIC!=='undefined'&&MUSIC.audio&&!MUSIC.audio.paused)MUSIC.audio.pause()}catch(e){}cbVoice.play().catch(()=>toast('Tap again to play.'));render()}
