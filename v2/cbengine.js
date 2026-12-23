@@ -113,7 +113,7 @@ function* step(S,st,ctx){const c=S.cur&&CAR[S.cur.career],cr=S.cur&&S.careers[S.
  let m;
  if(!st)return;
  if((m=/^(sk1|sk0|sk) (.+)$/.exec(st))){const lv=m[1]==='sk1'?1:m[1]==='sk0'?0:null;let opts=topSplit(m[2],'|');let v=opts[0];
-  if(opts.length>1)v=yield choice('Choose one',opts.map(x=>x==='+con'?{v:x,label:'A Contact'}:{v:x,label:x+(lv!=null?' '+lv:' +1'),desc:lvl(S,x)>=0?`You have ${lvl(S,x)}`:'Untrained'}));
+  if(opts.length>1)v=yield choice('Choose one',opts.map(x=>x==='+con'?{v:x,label:'A Contact'}:{v:x,label:x+(lv!=null?' '+lv:' +1'),desc:lvl(S,x)>=0?`You have ${lvl(S,x)}${lv!=null&&lvl(S,x)>=lv?': no effect':''}`:'Untrained'}));
   if(v==='+con'){addAssoc(S,'Contact');return}S.lastSkill=yield* gainSkill(S,v,lv);return}
  if(st==='any'||st==='any1'||st==='any0'){const lv=st==='any1'?1:st==='any0'?0:null;const v=yield choice('Choose any skill',Object.keys(SK).filter(x=>x!=='Jack-of-all-Trades').map(x=>({v:x,label:x,desc:lvl(S,x)>=0?`You have ${lvl(S,x)}`:'Untrained'})),{text:'Any skill except Jack-of-all-Trades.'});yield* gainSkill(S,v,lv);return}
  if(st==='own'){const own=[...new Set(Object.keys(S.skills).map(k=>k))].filter(k=>!(SK[k]&&S.skills[k]===0&&Object.keys(S.skills).some(x=>x.startsWith(k+' ('))));if(!own.length){log(S,'No skills to improve.');return}
@@ -143,7 +143,8 @@ function* step(S,st,ctx){const c=S.cur&&CAR[S.cur.career],cr=S.cur&&S.careers[S.
   if(b[2]!==undefined&&r.raw===2){yield* run(S,b[2],ctx);if(b[1])yield* run(S,b[1],ctx);return}
   yield* run(S,r.ok?b[0]:b[1],ctx);return}
  if(st.startsWith('opt ')){const b=blocks(st);const opts=b.map(x=>{const i=x.indexOf('|');return {label:x.slice(0,i),steps:x.slice(i+1)}});
-  const v=yield choice(ctx.title||'Choose',opts.map((x,i)=>({v:i,label:x.label,desc:describe(x.steps)})));yield* run(S,opts[v].steps,ctx);return}
+  const noEff=st2=>{const m=/^sk1 ([^;|{]+)$/.exec(st2.trim());return m&&lvl(S,m[1].trim())>=1?` (you already have ${m[1].trim()} ${lvl(S,m[1].trim())}: no effect)`:''};
+  const v=yield choice(ctx.title||'Choose',opts.map((x,i)=>({v:i,label:x.label,desc:describe(x.steps)+noEff(x.steps)})));yield* run(S,opts[v].steps,ctx);return}
  if((m=/^(roll1d|r2d) /.exec(st))){const b=blocks(st);const r=yield* roll(S,ctx.title?ctx.title+' (sub-roll)':'Roll',m[1]==='roll1d'?'1D':'2D');
   for(const x of b){const i=x.indexOf('|'),rg=x.slice(0,i).split('-').map(Number);const lo=rg[0],hi=rg[1]??rg[0];if(r.total>=lo&&r.total<=hi){yield* run(S,x.slice(i+1),ctx);break}}return}
  if(st.startsWith('r2 ')){const b=blocks(st);const r=yield* roll(S,'Roll 2D (a 2 means prison)','2D',{rr:2});if(r.total===2)yield* run(S,b[0],ctx);return}

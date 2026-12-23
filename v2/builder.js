@@ -219,6 +219,8 @@ function cbSheetHTML(c,S){const sk=cbSkillList(S);
  <div><h4>Careers</h4><ul class="small">${Object.values(S.careers).concat(S.stints||[]).map(r=>`<li>${esc(CB.CAR[r.id].name)} (${esc((CB.CAR[r.id].assignments.find(a=>a.id===r.asg)||{}).name||'')}): ${r.terms} term${r.terms===1?'':'s'}, ${r.officer?'officer rank '+r.oRank:'rank '+r.rank}</li>`).join('')}</ul>
  ${S.perks.length?`<h4>Perks</h4><p class="small">${S.perks.map(esc).join(', ')} \u00b7 ${S.perkPts} unspent point${S.perkPts===1?'':'s'}</p>`:''}
  ${Object.keys(S.talents).length?`<h4>Talents</h4><p class="small">${Object.entries(S.talents).map(([k,v])=>`${k} ${v}`).join(', ')}</p>`:''}
+ ${S.assoc.length?`<h4>Contacts, Allies, Rivals and Enemies</h4><ul class="small">${S.assoc.map(a=>`<li>${esc(a.type)}${a.note?': '+esc(a.note):''} <span class="muted">(term ${a.term})</span></li>`).join('')}</ul>`:''}
+ ${S.conns.length?`<h4>Connections</h4><p class="small">${S.conns.map(x=>`${esc(cbName(cbGet(x.with))||x.with)}: ${esc(x.skill)}`).join(', ')}</p>`:''}
  <h4>Money</h4><p class="small">Cash Cr${S.cash.toLocaleString('en-US')} \u00b7 Requisition Chits ${S.chits}${S.pension?` \u00b7 pension Cr${S.pension.toLocaleString('en-US')}/yr`:''}${S.debt?` \u00b7 debt Cr${S.debt.toLocaleString('en-US')}`:''}${S.wayfarer?' \u00b7 Wayfarers\u2019 Circle Full Member':' \u00b7 Wayfarers\u2019 Circle Call Token'}</p>
  <h4>Gear</h4><p class="small">${S.items.map(i=>esc(i.name)+(i.sig?' (signature: '+esc(i.note)+')':'')).concat(S.equip.map(e=>esc(e.name))).join(', ')||'None'}</p>
  ${S.holdings.length?`<h4>Holdings</h4><p class="small">${S.holdings.map(h=>`${esc(h.name)}: Cr${h.weekly.toLocaleString('en-US')} a week`).join('; ')}</p>`:''}
