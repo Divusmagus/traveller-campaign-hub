@@ -13,12 +13,12 @@ const PREF_KEY='traveller-hub-v2-me';
 const DOC_KEYS={ship:['calendar','locked','players','fuel','hull','credits','items','lockers','pay','ship','travelLog','loadout','crits','shield'],
  live:['travel','repair','trade','quote','scoop','salvage','survey','drawings','usage','r20'],
  notes:['notes'],
- rules:['mapV','set','perms','cats','species','terr','territory','folders','unplaced','music','icons','iconRules'],
+ rules:['mapV','set','perms','cats','cb','species','terr','territory','folders','unplaced','music','icons','iconRules'],
  gm:['encounters','ships','fleet','encLog','combat'],
  lore:['lore'],
  front:['front']};
 /* lists stored one row per entry; gm says which entries players must not receive */
-const KINDS={lore:{arr:'lorePages',key:'id',gm:x=>!x.rev},world:{arr:'systems',key:'i',gm:y=>!y.rev},mission:{arr:'missions',key:'id',gm:m=>m.status==='hidden'},intel:{arr:'intel',key:'id',gm:x=>!!x.hidden},contact:{arr:'contacts',key:'id',gm:x=>!!x.hidden}};
+const KINDS={lore:{arr:'lorePages',key:'id',gm:x=>!x.rev},world:{arr:'systems',key:'i',gm:y=>!y.rev},mission:{arr:'missions',key:'id',gm:m=>m.status==='hidden'},intel:{arr:'intel',key:'id',gm:x=>!!x.hidden},contact:{arr:'contacts',key:'id',gm:x=>!!x.hidden},char:{arr:'chars',key:'id',gm:x=>!!x.gmOnly}};
 const PLAYER_DOCS=new Set(['ship','live','notes']);
 
 const NET={mode:'local',client:null,gm:false,email:'',status:'local',err:'',since:0,base:new Map(),logs:[],empty:false,
@@ -38,7 +38,7 @@ function liveRows(){const m=new Map();
  for(const [id,keys] of Object.entries(DOC_KEYS)){const d={};for(const k of keys)if(DB[k]!==undefined)d[k]=DB[k];m.set('doc:'+id,{k:'doc',id,d,gm:id==='gm'})}
  for(const [k,K] of Object.entries(KINDS))for(const x of DB[K.arr]||[])m.set(k+':'+x[K.key],{k,id:String(x[K.key]),d:x,gm:K.gm(x)});
  return m}
-const mayPush=r=>!(r.k==='lore'&&NET.noLore)&&(NET.gm||(r.k==='doc'&&PLAYER_DOCS.has(r.id))||(r.k==='world'&&!r.gm)||(r.k==='lore'&&!r.gm&&typeof ownLore==='function'&&ownLore(r.id)));
+const mayPush=r=>!(r.k==='lore'&&NET.noLore)&&(NET.gm||(r.k==='doc'&&PLAYER_DOCS.has(r.id))||(r.k==='world'&&!r.gm)||(r.k==='char'&&!r.gm&&typeof cbOwn==='function'&&cbOwn(r.id))||(r.k==='lore'&&!r.gm&&typeof ownLore==='function'&&ownLore(r.id)));
 function getLocal(k,id){if(k==='doc'){const keys=DOC_KEYS[id];if(!keys)return undefined;const d={};for(const x of keys)if(DB[x]!==undefined)d[x]=DB[x];return d}
  const K=KINDS[k];if(!K)return undefined;return (DB[K.arr]||[]).find(y=>String(y[K.key])===id)}
 function setLocal(k,id,v){if(k==='doc'){const keys=DOC_KEYS[id];if(!keys||!v)return;for(const x of keys)if(x in v)DB[x]=v[x];return}

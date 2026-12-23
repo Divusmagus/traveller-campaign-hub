@@ -15,7 +15,7 @@ const TRACKS=[{id:'events',name:'Events',c:'#e6eef3'},{id:'front',name:'War fron
 function tlItems(){
  if(tlView==='lore'){const L=loreData();
   return {unit:'year',eras:L.eras.map(e=>({id:e.id,a:+e.y0,b:+e.y1+1,title:e.title,text:e.text||'',color:e.color||'#4f7a9a',n:e.n||''})),
-   items:L.events.filter(e=>!e.gm||gm()).map(e=>({id:e.id,track:'lore',a:+e.y0+(e.y1?0:.5),b:e.y1?+e.y1+1:null,title:e.title,text:e.text||'',when:e.label||String(e.y0),tag:tagKey(e.tag),tagText:e.tag||'P',c:TL_TAG[tagKey(e.tag)].c,src:'lore'}))}}
+   items:L.events.filter(e=>!e.gm||gm()).map(e=>({id:e.id,track:'lore',a:+e.y0+(e.y1?0:.5),b:e.y1?+e.y1+1:null,title:e.title,text:e.text||'',when:e.label||String(e.y0),tag:tagKey(e.tag),tagText:e.tag||'P',c:TL_TAG[tagKey(e.tag)].c,src:'lore'})).concat(typeof cbTimeline==='function'?cbTimeline('lore'):[])}}
  const out=[],today=DB.calendar.day,C=loreData().camp||[];
  for(const e of C.concat(gm()?(DB.gmEvents||[]):[]))out.push({id:e.id,track:'events',a:+e.d0,b:e.d1!=null&&e.d1!==''?+e.d1+1:null,title:e.title,text:e.text||'',when:shortDate(e.d0)+(e.d1!=null&&e.d1!==''?' – '+shortDate(e.d1):''),c:e.gmOnly?'#a77ad1':'#e6eef3',src:e.gmOnly?'gmEvent':'camp',gmOnly:!!e.gmOnly});
  (DB.front||[]).forEach((f,k)=>out.push({id:'front-'+f.id,track:'front',a:+f.day,title:f.note||'Front update '+(k+1),text:`Front update ${k+1} of ${DB.front.length}. Open it on the Star Chart to see the territory on that date.`,when:shortDate(f.day),c:'#ff5a64',src:'front',ref:f.id}));
@@ -25,6 +25,7 @@ function tlItems(){
   out.push({id:'mis-'+m.id,track:'missions',a,b,title:m.title,text:(m.briefing||'')+(m.outcome?'\n\nOutcome: '+m.outcome:''),when:tl.map(t=>`${shortDate(t.d)}: ${STATUS_LABEL[t.status]||t.status}`).join(' · '),c:STATUS_C[m.status]||'#8fb4c2',src:'mission',ref:m.id})}
  for(const x of (DB.intel||[]).filter(x=>gm()||!x.hidden))out.push({id:'intel-'+x.id,track:'intel',a:+x.day,title:x.title,text:x.body||'',when:shortDate(x.day),c:'#b892f0',src:'intel',ref:x.id});
  if(gm())for(const e of DB.encLog||[])out.push({id:'enc-'+e.id,track:'enc',a:+e.day,title:e.name,text:e.text||'',when:shortDate(e.day)+(e.where?' at '+e.where:''),c:'#ff9a4a',src:'enc'});
+ if(typeof cbTimeline==='function')out.push(...cbTimeline('camp'));
  return {unit:'day',eras:[],items:out}}
 
 /* lane packing: each entry takes the first row where it does not overlap the one before */

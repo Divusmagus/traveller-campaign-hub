@@ -23,7 +23,7 @@ create index if not exists hub2_rows_rev on public.hub2_rows (campaign, rev);
 -- v2.3: intel handouts and contacts are stored as rows too (safe to run again)
 alter table public.hub2_rows drop constraint if exists hub2_rows_kind_check;
 alter table public.hub2_rows add constraint hub2_rows_kind_check
-  check (kind in ('doc','world','mission','intel','contact','lore'));
+  check (kind in ('doc','world','mission','intel','contact','lore','char'));
 
 -- Change history.
 create table if not exists public.hub2_audit (
@@ -170,6 +170,16 @@ begin
             on conflict (campaign, kind, id) do update
               set data = excluded.data, rev = excluded.rev, updated_at = now(), updated_by = excluded.updated_by;
         end if;
+      -- character builder: each player saves their own character rows (not GM-only ones)
+      elsif k = 'char' and not coalesce((x->>'gm')::boolean, false)
+            and (cur.rev is null or not cur.gm_only) then
+        nr := nextval('public.hub2_seq');
+        insert into hub2_rows as t (campaign, kind, id, data, gm_only, deleted, rev, updated_at, updated_by)
+          values (p_campaign, k, i, case when coalesce((x->>'del')::boolean, false) then '{}'::jsonb else d end,
+                  false, coalesce((x->>'del')::boolean, false), nr, now(), left(p_who, 80))
+          on conflict (campaign, kind, id) do update
+            set data = excluded.data, deleted = excluded.deleted, rev = excluded.rev,
+                updated_at = now(), updated_by = excluded.updated_by;
       else
         skipped := skipped || jsonb_build_object('k', k, 'id', i); cur := null; continue;
       end if;

@@ -52,7 +52,7 @@ function freshDB(){const w=generateWorlds(),start='2264-06-17';return {v:1,loreP
  salvage:{draft:[],pending:[],groups:[{id:'g1',ship:'fighter',count:1}]},
  pay:{last:0,accrued:0,paid:[],invoices:[]},
  scoop:{world:'',attempts:0,fuel:0,hours:0,events:[],ended:false},
- quote:null,icons:[],lore:clone(LORE_DEFAULT),front:[],travelLog:[],encLog:[],combat:null,gmEvents:[],intel:[],contacts:[],
+ quote:null,icons:[],chars:[],cb:{},lore:clone(LORE_DEFAULT),front:[],travelLog:[],encLog:[],combat:null,gmEvents:[],intel:[],contacts:[],
  travel:{dest:-1,parsecs:7,eff:0,crew:5,sleepers:[],advance:true},
  audit:[]}}
 
@@ -105,7 +105,7 @@ function copyDlg(title,text,note){return dialog(title,`${note?`<p class="muted">
 function copyText(ta){navigator.clipboard.writeText(ta.value).then(()=>toast('Copied.'),()=>{ta.select();toast('Copy was blocked here. The text is selected, so copy it by hand.')})}
 
 /* pages and routing */
-const GROUPS=[{id:'ship',label:'Ship',pages:['overview','loadout','cargo','stores']},{id:'galaxy',label:'Galaxy',pages:['chart','sysview','systems','travel','trade']},{id:'ops',label:'Operations',pages:['missions','intelligence','salvage','encounters','shipyard']},{id:'crew',label:'Crew',pages:['crewstats','studies','pay','notes']},{id:'chron',label:'Lore',pages:['timeline','lore-races','lore-events','lore-tech','lore-handouts']},{id:'records',label:'Records',pages:['history','permissions','roll20','gm-settings']}];
+const GROUPS=[{id:'ship',label:'Ship',pages:['overview','loadout','cargo','stores']},{id:'galaxy',label:'Galaxy',pages:['chart','sysview','systems','travel','trade']},{id:'ops',label:'Operations',pages:['missions','intelligence','salvage','encounters','shipyard']},{id:'crew',label:'Characters',pages:['crewstats','studies','pay','notes','builder']},{id:'chron',label:'Lore',pages:['timeline','lore-races','lore-events','lore-tech','lore-handouts']},{id:'records',label:'Records',pages:['history','permissions','roll20','gm-settings']}];
 const PAGES={},ACTS={};let current='overview';
 function page(id,label,renderFn,opts={}){PAGES[id]={id,label,render:renderFn,gm:!!opts.gm};ACTS[id]=opts.acts||{}}
 /* a page drawn into another one: its own header shrinks to its intro line */

@@ -440,3 +440,41 @@ div.ebar{display:flex;align-items:center;gap:6px}div.ebar .grow{flex:1}div.ebar 
 .ovboard{margin-bottom:14px}
 .audtable{max-width:640px}.audtable td,.audtable th{padding:6px 10px}.audtable .c{text-align:center;width:90px}.audtable input{width:16px;height:16px;accent-color:#35d6ec}
 .pextra{margin:-4px 0 12px;padding-left:8px;border-left:2px solid #1d2d38}
+/* character builder */
+.cbtabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.cbwrap{display:grid;grid-template-columns:200px minmax(0,1fr) 300px;gap:14px;align-items:start}
+@media (max-width:1100px){.cbwrap{grid-template-columns:minmax(0,1fr)}.cbwrap>aside:first-child{display:none}}
+.cbrail{list-style:none;margin:0;padding:0;font:600 15px 'Barlow Condensed',sans-serif;color:var(--dim)}
+.cbrail li{padding:6px 0 6px 18px;position:relative;border-left:2px solid var(--line)}
+.cbrail li::before{content:'';position:absolute;left:-6px;top:12px;width:10px;height:10px;border-radius:50%;background:var(--line2)}
+.cbrail li.done{color:var(--mute)}.cbrail li.done::before{background:var(--green)}
+.cbrail li.now{color:var(--ink)}.cbrail li.now::before{background:var(--cyan);box-shadow:0 0 8px var(--cyan)}
+.cbp h3{margin:0 0 6px}.cbp h4.cbg{margin:14px 0 6px;color:var(--mute);font-size:14px;text-transform:uppercase;letter-spacing:.06em}
+.cbopts{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin:8px 0}
+.cbopts.wide{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+.cbopt{display:flex;flex-direction:column;gap:2px;text-align:left;padding:10px 12px;border-radius:9px;border:1px solid var(--line2);background:#0c1720;color:var(--ink);cursor:pointer}
+.cbopt:hover:not(:disabled){border-color:var(--cyan)}.cbopt.sel{border-color:var(--cyan);background:#0f2a33}
+.cbopt span{font-size:13px;color:var(--mute)}.cbopt em{font-size:12px;color:var(--amber);font-style:normal}
+.cbopt input{margin-right:6px}
+.cbroll{border:1px solid var(--line2);border-radius:10px;padding:10px 12px;margin:0 0 10px;background:#0a141c}
+.cbroll.ok{border-color:#2d6b52}.cbroll.bad{border-color:#7a2a31}
+.cbrt{font:600 14px 'Barlow Condensed',sans-serif;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
+.cbrd{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:4px}
+.cbdie{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:7px;background:#e8f6f8;color:#05181d;font:700 17px Barlow,sans-serif}
+.cbdm{color:var(--mute)}.cbtot{font:700 20px Barlow,sans-serif}.cbtg{margin-left:6px;font-weight:600}
+.cbroll.ok .cbtg{color:var(--green)}.cbroll.bad .cbtg{color:var(--red)}
+.cbset{display:inline-flex;align-items:center;gap:4px;margin:4px 12px 4px 0}.cbset b{font-size:18px;margin-left:4px}.cbset.boon .cbdie{background:#f6e7c4}
+.cbsum h3{margin:0}.cbsum h4,.cbsheet h4{margin:10px 0 2px;font-size:15px}
+.cbchars{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:6px;margin:8px 0}
+.cbchars div{border:1px solid var(--line);border-radius:8px;text-align:center;padding:4px}.cbchars b{display:block;font-size:20px}.cbchars span{font-size:12px;color:var(--mute)}
+.cbchars.big b{font-size:26px}
+.cbtable{border-collapse:collapse;width:100%;margin:6px 0}.cbtable td{border-bottom:1px solid var(--line);padding:4px 6px}
+.cbassign{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:10px 0}.cbassign label{display:flex;flex-direction:column;gap:4px}
+.cbchecks{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:4px 12px;margin:8px 0}
+.cbhist ul{margin:4px 0 10px;padding-left:18px}.cbhist li{font-size:14px;color:#c6d4dc}.cbhist li.gmline{color:var(--amber)}
+.cbterm h4{margin:10px 0 0}
+.cbperks{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:10px;margin:8px 0}
+.cbperk{border:1px solid var(--line);border-radius:9px;padding:8px}.cbperk.off{opacity:.55}.cbperk label{display:flex;gap:6px;align-items:flex-start;margin-top:6px}
+.cblo label{display:flex;flex-direction:column;gap:4px;margin:8px 0}.cblist{margin:6px 0;padding-left:18px}
+.cbgm .row,.cbconn .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0}
+.lnk{background:none;border:0;color:var(--cyan);padding:0 4px;text-decoration:underline}

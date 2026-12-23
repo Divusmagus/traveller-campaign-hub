@@ -1,0 +1,289 @@
+/* Characters > Builder: every player builds their Traveller in their own tab, the others can watch.
+   Each character is a row holding the actions taken; cbengine.js replays them into the character. */
+const CBV={tab:null,cache:new Map(),busy:false,seenHelp:{},view:'build'};
+try{CBV.seenHelp=JSON.parse(localStorage.getItem('cb-help-seen')||'{}')}catch(e){}
+const cbList=()=>DB.chars||(DB.chars=[]);
+const cbGet=id=>cbList().find(c=>c.id===id);
+const cbMyId=()=>gm()?'gm':(me()&&me().id);
+const cbSet=()=>DB.cb||(DB.cb={});
+/* who may change a character row: its player, or the GM */
+function cbOwn(id){const c=cbGet(id);if(gm())return true;const m=cbMyId();return c?c.player===m:(id===m||id==='test-'+m)}
+const cbCan=c=>!!c&&(gm()||c.player===cbMyId());
+function cbRun(c){const key=c.id+'|'+JSON.stringify(c.A||[]);const hit=CBV.cache.get(c.id);if(hit&&hit.key===key)return hit.st;const st=CB.replay(c.A||[]);CBV.cache.set(c.id,{key,st});return st}
+const cbName=c=>{if(!c)return '';const st=cbRun(c);return st.S.name||(c.test?'Test character':plabel(DB.players.find(p=>p.id===c.player)||{}))};
+const cbPlayerName=pid=>{const p=DB.players.find(x=>x.id===pid);return p?p.player||p.name:pid==='gm'?'GM':pid};
+/* the characters that build together: everyone's real characters, or the GM's test group */
+function cbGroup(c){if(c.test){const ids=['test',...(cbSet().testGroup||[]).map(p=>'test-'+p)];return ids.map(id=>cbGet(id)).filter(Boolean)}
+ return DB.players.map(p=>cbGet(p.id)||{id:p.id,player:p.id,missing:true})}
+function cbTabs(){const t=DB.players.map(p=>({id:p.id,label:cbGet(p.id)?cbName(cbGet(p.id))+' 00b7 '+(p.player||p.name):p.player||p.name,sub:p.player||'',mine:p.id===cbMyId()}));
+ const m=cbMyId();if(gm())t.push({id:'test',label:'Test lab',sub:'GM only',test:true});
+ for(const pid of cbSet().testGroup||[])if(gm()||pid===m)t.push({id:'test-'+pid,label:'Test: '+cbPlayerName(pid),sub:'test',test:true});return t}
+function cbSave(){persist();if(typeof schedulePush==='function')schedulePush(20)}
+function cbNew(id){const test=id.startsWith('test');const pid=id==='test'?'gm':id.startsWith('test-')?id.slice(5):id;
+ const c={id,player:pid,A:[],grp:{},conn:[],resp:{},help:null,created:new Date().toISOString()};if(test)c.test=true;if(id==='test')c.gmOnly=true;cbList().push(c);return c}
+
+/* ---------- acting ---------- */
+function cbAppend(c,a){if(!cbCan(c))return;const before=cbRun(c);c.A.push(a);const after=cbRun(c);
+ if(after.err)toast('Builder problem: '+after.err);
+ cbAnnounce(c,before.S,after.S,c.A.length-1);cbSave();render()}
+/* post new rolls and finished terms to Roll20 */
+function cbAnnounce(c,S0,S1,ai){if(typeof r20Say!=='function')return;const who=S1.name||cbName(c),opt={gm:!!c.test};
+ for(const r of S1.rolls.slice(S0.rolls.length)){if(r.dice==='chars'){r20Say('builder',`${who}: characteristic rolls`,r.vals.join(', '),opt);continue}
+  const d=r.use===1&&r.rr?r.rr:r.d;const parts=r.dms.map(x=>[x[1],x[0]]);
+  r20Say('builder',`${who}: ${r.title}`,`${d.join('+')}${r.dms.map(x=>` ${CB.sgn(x[1])} ${x[0]}`).join('')} = ${r.total}${r.target!=null?` vs ${r.target}+`:''}`,{...opt,roll:{dice:r.raw,parts:parts.length?parts:[[0,'no DMs']],total:r.total,who,effect:r.target!=null?`Effect ${r.total-r.target<0?'\u2212':'+'}${Math.abs(r.total-r.target)}`:'',rest:r.ok==null?'':r.ok?'Success':'Failure'}})}
+ if(S1.termsDone>S0.termsDone){const h=S1.hist.filter(Boolean).filter(x=>x.term===S0.term+1||x.term===S1.term).pop()||S1.hist[S1.term];
+  const keep=(h?h.lines:[]).filter(l=>!l.secret&&!l.gm&&!/^(Rolled \d|.*: \d[\d+]* .*= -?\d+)/.test(l.text)).map(l=>l.text).slice(0,14);
+  r20Say('builder',`${who}: term ${S0.term+1} summary`,`Age ${S1.age}. `+keep.join(' '),opt)}}
+function cbRoll(c){const st=cbRun(c);if(!st.prompt||st.prompt.k!=='roll')return;cbAppend(c,{t:'roll',d:CB.diceFor(st.prompt),at:Date.now()})}
+function cbPick(c,v){const st=cbRun(c);if(!st.prompt)return;const p=st.prompt;
+ if(p.k==='form'||p.k==='wait')cbAppend(c,{t:'form',v,at:Date.now()});else cbAppend(c,{t:'pick',v,at:Date.now()})}
+/* reroll the last roll for Reroll Points; the player then keeps either result */
+function cbReroll(c){const st=cbRun(c),a=c.A[c.A.length-1];if(!a||a.t!=='roll'||a.rr)return;const r=st.S.rolls.find(x=>x.ai===c.A.length-1);if(!r||!r.rrCost||st.S.rp<r.rrCost)return;
+ const p=r.dice==='3Dk2'?{dice:'3Dk2'}:{dice:r.dice};a.rr=CB.diceFor(p);a.use=null;cbSave();render()}
+function cbKeep(c,use){const a=c.A[c.A.length-1];if(!a||!a.rr)return;const before=cbRun({...c,A:c.A.slice(0,-1)});a.use=use;const after=cbRun(c);cbAnnounce(c,before.S,after.S,c.A.length-1);cbSave();render()}
+/* GM: cut the list at a roll; floating actions (connections, GM notes) after it are kept */
+async function cbReverse(c,ai){if(!gm())return;const cut=c.A.slice(ai);const st=cbRun(c);
+ const refund=st.S.rolls.filter(r=>r.ai>=ai).reduce((t,r)=>t+(r.cost||0),0);const n=cut.filter(a=>!CB.FLOAT.has(a.t)).length;
+ const r0=st.S.rolls.find(r=>r.ai===ai);
+ if(!await confirmDlg('Reverse roll',`Reverse "${r0?r0.title:'this step'}" and the ${n-1} step${n===2?'':'s'} after it for ${cbName(c)}?${refund?`\n\nThis gives them back ${refund} Reroll Point${refund>1?'s':''} spent on rerolls in those steps.`:''}`,'Reverse',true))return;
+ c.A=c.A.slice(0,ai).concat(cut.filter(a=>CB.FLOAT.has(a.t)));cbSave();log(`Reversed a builder roll for ${cbName(c)}`);render()}
+function cbFloat(c,a){if(!cbCan(c))return;c.A.push({...a,at:Date.now()});cbSave();render()}
+
+/* ---------- group steps ---------- */
+function cbGateOpen(c){const G=cbGroup(c);if(cbSet().gateOverride&&!c.test)return true;if(c.test&&cbSet().testGate)return true;
+ if(G.some(x=>x.missing))return false;const S=G.map(x=>cbRun(x).S);if(S.some(s=>!s.species))return false;
+ return c.test||S.filter(s=>s.species!=='Human').length<=2}
+const cbHash=o=>JSON.stringify(o);
+/* the skill package as a shared state worked out from everyone's votes, claims and approvals */
+function cbPkg(c){const G=cbGroup(c).filter(x=>!x.missing),all=cbGroup(c);const n=all.length;
+ const arrived=all.every(x=>!x.missing&&(['package','perks','equip','goal','done'].includes(cbRun(x).S.step)||cbRun(x).S.pkg));
+ const st={arrived,G,n,stage:'wait'};if(!arrived)return st;
+ if(cbSet().pkgPick&&!c.test)st.winner=cbSet().pkgPick;
+ const votes=G.map(x=>x.grp&&x.grp.vote).filter(Boolean);st.votes=votes;
+ if(!st.winner){if(votes.length<n){st.stage='vote';return st}
+  const tally={};for(const v of votes)tally[v]=(tally[v]||0)+1;const max=Math.max(...Object.values(tally)),lead=Object.keys(tally).filter(k=>tally[k]===max);st.tally=tally;
+  if(lead.length===1)st.winner=lead[0];
+  else if(lead.length===2&&n===5&&max===2){const odd=G.find(x=>!lead.includes(x.grp.vote));st.tie={lead,by:odd.id};if(odd.grp.tie&&lead.includes(odd.grp.tie))st.winner=odd.grp.tie;else{st.stage='tie';return st}}
+  else{st.stage='split';st.lead=lead;return st}}
+ const skills=CB_T.packages[st.winner];st.skills=skills;let remaining=skills.map((s,i)=>i);const got={};G.forEach(x=>got[x.id]={skills:[],points:0});
+ for(let round=1;round<20;round++){
+  const pool=remaining.map(i=>'s'+i);if(remaining.length<n)for(let k=0;k<n-remaining.length;k++)pool.push('p'+k);
+  const claims={};let complete=true;const used=new Set();
+  for(const x of G){const v=x.grp&&x.grp.claims&&x.grp.claims[round];if(v&&(pool.includes(v)||v==='x')&&(v==='x'||!used.has(v))){claims[x.id]=v;if(v!=='x')used.add(v)}else complete=false}
+  st.round=round;st.pool=pool;st.claims=claims;
+  if(!complete){st.stage='claim';return st}
+  const h=cbHash(claims);const okAll=n===1||G.every(x=>x.grp&&x.grp.ok&&x.grp.ok[round]===h);st.h=h;
+  if(!okAll){st.stage='approve';return st}
+  for(const x of G){const v=claims[x.id];if(v[0]==='s')got[x.id].skills.push(skills[+v.slice(1)]);else got[x.id].points++}
+  remaining=remaining.filter(i=>!Object.values(claims).includes('s'+i));if(!remaining.length)break}
+ st.stage='done';st.got=got;return st}
+/* runs on the owner's device after every change: opens gates, finishes connections */
+function cbAuto(){if(CBV.busy)return;CBV.busy=true;try{
+ for(const c of cbList()){if(c.player!==cbMyId())continue;const st=cbRun(c);const p=st.prompt;
+  if(p&&p.k==='wait'&&p.gate==='species'&&cbGateOpen(c)){c.A.push({t:'gate',at:Date.now()});cbSave();continue}
+  if(p&&p.k==='wait'&&p.gate==='package'){const P=cbPkg(c);if(P.stage==='done'&&P.got[c.id]){c.A.push({t:'gate',v:{name:P.winner,...P.got[c.id]},at:Date.now()});cbSave();continue}}
+  // connections: apply our side once both agree
+  for(const q of c.conn||[]){const o=cbGet(q.to);const r=o&&o.resp&&o.resp[q.id];if(!r)continue;const done=c.A.some(a=>a.t==='conn'&&a.id===q.id);
+   if(!done&&(r.st==='accepted'||(r.st==='changed'&&q.status==='agreed'))){c.A.push({t:'conn',id:q.id,with:q.to,withName:cbName(o),skill:q.skill,at:Date.now()});cbSave()}}
+  for(const o of cbList()){if(o.id===c.id)continue;for(const q of o.conn||[]){if(q.to!==c.id)continue;const r=c.resp&&c.resp[q.id];if(r&&r.st==='changed'&&q.status==='agreed'&&!c.A.some(a=>a.t==='conn'&&a.id===q.id)){c.A.push({t:'conn',id:q.id,with:o.id,withName:cbName(o),skill:r.skill,at:Date.now()});cbSave()}}}}
+ }finally{CBV.busy=false}}
+setInterval(()=>{if(typeof DB==='undefined'||!DB||!DB.chars)return;const n=cbList().reduce((t,c)=>t+c.A.length,0);cbAuto();if(cbList().reduce((t,c)=>t+c.A.length,0)!==n&&current==='builder')render()},700);
+/* the GM hears about help requests wherever they are */
+setInterval(()=>{if(typeof DB==='undefined'||!DB||!gm()||!DB.chars)return;for(const c of cbList()){const h=c.help;if(!h||h.done||CBV.seenHelp[c.id]===h.at||!$('dlg').hidden)continue;
+ CBV.seenHelp[c.id]=h.at;try{localStorage.setItem('cb-help-seen',JSON.stringify(CBV.seenHelp))}catch(e){}
+ dialog(`${cbPlayerName(c.player)} needs help`,`<p><b>${esc(cbName(c))}</b> asked for help in the character builder.</p>${h.msg?`<p class="note">${esc(h.msg)}</p>`:''}`,[{label:'Later',cls:'alt',value:false},{label:'Go to their tab',value:true}]).then(v=>{if(v){CBV.tab=c.id;go('builder');render()}});break}},1500);
+
+/* ---------- drawing ---------- */
+const CB_STEPS=[['identity','Name and species'],['gate','Everyone chooses a species'],['chars','Characteristics'],['bg','Background skills'],['terms','Careers, term by term'],['close','Close out careers'],['leftover','Leftover Reroll Points'],['package','Skill package (group)'],['perks','Perks'],['equip','Starting equipment'],['goal','Why did you answer the Call?'],['done','Finished']];
+function cbRail(S){const at=CB_STEPS.findIndex(s=>s[0]===S.step);return `<ol class="cbrail">${CB_STEPS.map((s,i)=>`<li class="${i<at?'done':i===at?'now':''}">${esc(s[1])}${s[0]==='terms'&&S.term&&i<=at?` <span class="muted small">(${S.term})</span>`:''}</li>`).join('')}</ol>`}
+const cbDie=n=>`<span class="cbdie">${n}</span>`;
+function cbRollHTML(r,c,isLast){if(!r)return '';const d=r.use===1&&r.rr?r.rr:r.d;const gmRev=gm()&&r.ai!=null?`<button class="btn small alt" data-act="cbRev" data-ai="${r.ai}" title="GM: reverse this roll and everything after it">\u21b6 Reverse</button>`:'';
+ if(r.dice==='chars')return `<div class="cbroll"><div class="cbrt">${esc(r.title)}</div><div>${r.d.map((x,i)=>`<span class="cbset${i<2?' boon':''}">${x.map(cbDie).join('')}<b>${r.vals[i]}</b></span>`).join('')}</div><div class="muted small">The first two had a Boon (highest two of three dice).</div>${gmRev}</div>`;
+ return `<div class="cbroll ${r.ok===true?'ok':r.ok===false?'bad':''}"><div class="cbrt">${esc(r.title)}</div><div class="cbrd">${d.map(cbDie).join('')}${r.dms.map(x=>`<span class="cbdm">${CB.sgn(x[1])} ${esc(x[0])}</span>`).join('')}<span class="cbtot">= ${r.total}</span>${r.target!=null?`<span class="cbtg">${r.target}+ ${r.ok?'success':'failure'}</span>`:''}</div>${r.rr?`<div class="muted small">Rerolled for ${r.cost} point${r.cost>1?'s':''}: first ${r.d.join('+')}, then ${r.rr.join('+')}. Kept the ${r.use===1?'second':'first'}.</div>`:''}${gmRev}</div>`}
+function cbOpt(o,dis){const d=dis||o.disabled;return `<button class="cbopt" data-act="cbPick" data-v="${esc(JSON.stringify(o.v))}" ${d?'disabled':''}><b>${esc(o.label)}</b>${o.desc?`<span>${esc(o.desc)}</span>`:''}${o.disabled&&o.why?`<em>${esc(o.why)}</em>`:''}</button>`}
+function cbPromptHTML(c,st){const p=st.prompt,S=st.S,can=cbCan(c);if(!p)return `<div class="frame cbp"><p class="err">${esc(st.err||'Nothing to do.')}</p></div>`;
+ const watch=can?'':`<p class="muted small">Watching ${esc(cbPlayerName(c.player))}'s builder. Only they (and the GM) can choose here.</p>`;
+ const last=c.A[c.A.length-1];
+ if(last&&last.t==='roll'&&last.rr&&last.use==null){const r=S.rolls.find(x=>x.ai===c.A.length-1);return `<div class="frame cbp"><h3>Keep which roll?</h3>${watch}<p>${esc(r?r.title:'')}: first roll ${last.d.join('+')}, reroll ${last.rr.join('+')}.</p><div class="cbopts"><button class="cbopt" data-act="cbKeep" data-u="0" ${can?'':'disabled'}><b>Keep the first: ${last.d.join('+')}</b></button><button class="cbopt" data-act="cbKeep" data-u="1" ${can?'':'disabled'}><b>Keep the reroll: ${last.rr.join('+')}</b></button></div></div>`}
+ let body='';
+ if(p.k==='roll'){p.dms=p.dms||[];const t=p.dms.reduce((a,b)=>a+b[1],0);body=`<h3>${esc(p.title)}</h3>${p.text?`<p class="muted">${esc(p.text)}</p>`:''}${p.dice!=='chars'?`<p>${p.dice==='3Dk2'?'3D, keep the highest two':p.dice}${p.dms.map(x=>` ${CB.sgn(x[1])} ${esc(x[0])}`).join('')}${p.target!=null?` \u2192 need ${p.target}+ (${p.target-t>12?'impossible':p.target-t<=2?'automatic':'roll '+(p.target-t)+'+'} on the dice)`:''}</p>`:''}<button class="btn" data-act="cbRoll" ${can?'':'disabled'}>Roll${p.dice==='chars'?' characteristics':' '+(p.dice==='3Dk2'?'3D':p.dice)}</button>`}
+ else if(p.k==='pick'){const groups={};for(const o of p.opts){const g=o.group||'';(groups[g]=groups[g]||[]).push(o)}
+  body=`<h3>${esc(p.title)}</h3>${p.text?`<p class="muted">${esc(p.text)}</p>`:''}${Object.entries(groups).map(([g,os])=>`${g?`<h4 class="cbg">${esc(g)}</h4>`:''}<div class="cbopts${p.kind==='table'?' wide':''}">${os.map(o=>cbOpt(o,!can)).join('')}</div>`).join('')}${p.custom&&can?`<div class="row"><input id="cbCustom" placeholder="Type your own"><button class="btn small" data-act="cbCustom">Use it</button></div>`:''}`}
+ else if(p.k==='form')body=cbFormHTML(c,p,S,can);
+ else if(p.k==='wait')body=p.gate==='species'?cbGateHTML(c,S,can):cbPkgHTML(c,S,can);
+ else if(p.k==='done')body=`<h3>Finished</h3><p>${esc(S.name)} is ready for the Battle of Teyara.</p><button class="btn alt" data-act="cbView" data-v="sheet">Open the character sheet</button>`;
+ return `<div class="frame cbp">${watch}${body}</div>`}
+function cbGateHTML(c,S,can){const G=cbGroup(c);const rows=G.map(x=>{const s=x.missing?null:cbRun(x).S;return `<tr><td>${esc(x.missing?cbPlayerName(x.player):cbName(x))}</td><td>${s&&s.species?esc(s.species):'<span class="muted">choosing\u2026</span>'}</td></tr>`}).join('');
+ const nh=G.filter(x=>!x.missing&&cbRun(x).S.species&&cbRun(x).S.species!=='Human').length;
+ return `<h3>Waiting for everyone to choose a species</h3><p class="muted">Nobody rolls characteristics until every player has chosen. At most two characters may be non-Human${c.test?' (not checked in the test lab)':''}.</p><table class="cbtable">${rows}</table>
+ <p class="${nh>2?'bad':'good'}">${nh} non-Human of at most 2.</p>${can?`<button class="btn alt" data-act="cbChSpecies">Change my species</button>`:''}${gm()?` <button class="btn alt" data-act="cbGateOv">${(c.test?cbSet().testGate:cbSet().gateOverride)?'Stop overriding':'GM: let everyone continue'}</button>`:''}`}
+function cbPkgHTML(c,S,can){const P=cbPkg(c);const mine=c.grp||{};
+ if(!P.arrived){const G=cbGroup(c);return `<h3>Skill package</h3><p class="muted">The group chooses one package together once everyone gets here.</p><table class="cbtable">${G.map(x=>`<tr><td>${esc(x.missing?cbPlayerName(x.player):cbName(x))}</td><td>${x.missing?'not started':esc((CB_STEPS.find(s=>s[0]===cbRun(x).S.step)||[0,''])[1])}</td></tr>`).join('')}</table>`}
+ const pk=Object.entries(CB_T.packages).map(([k,v])=>`<button class="cbopt${mine.vote===k?' sel':''}" data-act="cbVote" data-v="${esc(k)}" ${can?'':'disabled'}><b>${esc(k)}${P.tally&&P.tally[k]?` \u00b7 ${P.tally[k]} vote${P.tally[k]>1?'s':''}`:''}</b><span>${esc(CB_T.packageFor[k])}</span><span class="muted">${esc(v.join(', '))}</span></button>`).join('');
+ if(P.stage==='vote'||P.stage==='split'||P.stage==='tie'){let extra='';
+  if(P.stage==='split')extra=`<p class="warn">Tied between ${P.lead.join(', ')}. Talk it over and change votes${gm()?', or decide as GM below':''}.</p>`;
+  if(P.stage==='tie'){const odd=cbGet(P.tie.by);extra=`<p class="warn">2\u20132 tie between ${P.tie.lead.join(' and ')}. ${esc(cbName(odd))} voted for the third package, so they break the tie.</p>${P.tie.by===c.id&&can?`<div class="cbopts">${P.tie.lead.map(k=>`<button class="cbopt" data-act="cbTie" data-v="${esc(k)}"><b>Choose ${esc(k)}</b></button>`).join('')}</div>`:''}`}
+  return `<h3>Vote for a skill package</h3><p class="muted">${P.votes.length} of ${P.n} voted. You can change your vote until everyone has voted.</p>${extra}<div class="cbopts">${pk}</div>${gm()&&!c.test?`<div class="row"><select id="cbPkPick">${Object.keys(CB_T.packages).map(k=>`<option>${esc(k)}</option>`).join('')}</select><button class="btn small alt" data-act="cbPkGM">GM: decide the package</button></div>`:''}`}
+ if(P.stage==='done')return `<h3>Skill package: ${esc(P.winner)}</h3><p>Everyone has their skills.</p>`;
+ const label=v=>v==='x'?'Pass (+1 perk point)':v[0]==='s'?P.skills[+v.slice(1)]+' 1':'+1 perk point';
+ const byItem={};for(const [id,v] of Object.entries(P.claims))byItem[v]=id;
+ const G=P.G;const myClaim=P.claims[c.id];const valid=v=>v[0]!=='s'||CB.lvl(S,P.skills[+v.slice(1)])<1;const anyValid=P.pool.some(valid);
+ const items=P.pool.map(v=>{const who=byItem[v];const lack=G.filter(x=>v[0]==='s'&&CB.lvl(cbRun(x).S,P.skills[+v.slice(1)])<1).map(cbName);
+  return `<button class="cbopt${who===c.id?' sel':''}" data-act="cbClaim" data-v="${v}" ${!can||(who&&who!==c.id)||!valid(v)?'disabled':''}><b>${esc(label(v))}</b><span>${who?'Taken by '+esc(cbName(cbGet(who))):'Free'}</span>${v[0]==='s'?`<span class="muted">Lacking it: ${lack.length?esc(lack.join(', ')):'nobody'}</span>`:''}${!valid(v)?'<em>You already have it at 1 or more</em>':''}</button>`}).join('')+(anyValid?'':`<button class="cbopt${myClaim==='x'?' sel':''}" data-act="cbClaim" data-v="x" ${can?'':'disabled'}><b>Pass: +1 perk point</b><span>Nothing left that you lack</span></button>`);
+ const appr=P.stage==='approve'?`<p>Everyone has picked. Approve the split to lock it in${P.n>1?`: ${G.filter(x=>x.grp&&x.grp.ok&&x.grp.ok[P.round]===P.h).length} of ${P.n} approved`:''}.</p>${can?`<button class="btn" data-act="cbApprove" ${mine.ok&&mine.ok[P.round]===P.h?'disabled':''}>${mine.ok&&mine.ok[P.round]===P.h?'Approved':'Approve this split'}</button>`:''}`:`<p class="muted">Pick one item each. Changing a pick clears everyone's approval.</p>`;
+ return `<h3>${esc(P.winner)} package, round ${P.round}</h3><table class="cbtable">${G.map(x=>`<tr><td>${esc(cbName(x))}</td><td>${P.claims[x.id]?esc(label(P.claims[x.id])):'<span class="muted">picking\u2026</span>'}</td></tr>`).join('')}</table><div class="cbopts">${items}</div>${appr}`}
+
+/* ---------- forms ---------- */
+function cbFormHTML(c,p,S,can){const D=can?'':'disabled';const f=p.f;
+ if(f==='identity'){const sp=Object.entries(CB_T.species);return `<h3>Name and species</h3><label class="f">Character name<input id="cbName" value="${esc(S.name||'')}" ${D}></label>
+  <div class="cbopts">${sp.map(([k,v])=>`<label class="cbopt"><input type="radio" name="cbSp" value="${k}" ${D}><b>${k}${Object.keys(v.mods).length?' \u00b7 '+Object.entries(v.mods).map(([a,b])=>a+' '+CB.sgn(b)).join(', '):''}</b>${v.traits.map(t=>`<span>${esc(t)}</span>`).join('')}</label>`).join('')}</div>
+  <p class="muted small">Hocek and Avari careers are open only to their own species unless the GM unlocks one. At most two characters may be non-Human.</p>${c.test&&gm()?`<label class="check"><input type="checkbox" id="cbQuick"> Quick test character (skip straight to the group steps)</label>`:''}<button class="btn" data-act="cbForm" ${D}>Continue</button>`}
+ if(f==='assign'){const opts=p.vals.map((v,i)=>`<option value="${i}">${v}</option>`).join('');const mods=CB_T.species[p.species].mods;
+  return `<h3>Assign your characteristics</h3><p class="muted">Put each of your six rolls on one characteristic. ${p.species} modifiers are added afterwards${Object.keys(mods).length?': '+Object.entries(mods).map(([a,b])=>a+' '+CB.sgn(b)).join(', '):''}.</p><div class="cbassign">${CB.CHS.map((ch,i)=>`<label>${ch}<select id="cbA-${ch}" data-on="cbAssignPrev" ${D}><option value="">\u2014</option>${opts}</select><span id="cbAp-${ch}" class="muted small"></span></label>`).join('')}</div><p id="cbAmsg" class="small"></p><button class="btn" data-act="cbForm" ${D}>Lock in</button>`}
+ if(f==='background'||f==='multi')return `<h3>${esc(p.title)}</h3><div class="cbchecks">${p.opts.map(o=>`<label class="check"><input type="checkbox" class="cbChk" value="${esc(o)}" ${D}> ${esc(o)}${CB.lvl(S,o)>=0?` <span class="muted small">(have ${CB.lvl(S,o)})</span>`:''}</label>`).join('')}</div><p class="muted">Choose exactly ${p.n}.</p><button class="btn" data-act="cbForm" ${D}>Continue</button>`;
+ if(f==='uni'){const o=p.opts.map(x=>`<option>${esc(x)}</option>`).join('');return `<h3>University skills</h3><p class="muted">One skill at level 0 and one at level 1 now; graduating raises them to 1 and 2.</p><label class="f">Level 0 skill<select id="cbU0" ${D}>${o}</select></label><label class="f">Level 1 skill<select id="cbU1" ${D}>${o}</select></label><button class="btn" data-act="cbForm" ${D}>Continue</button>`}
+ if(f==='ageing'){const row=(n,i,list,k)=>`<label>${k==='m'?'Mental':'Physical'} \u2212${n}<select id="cbAg-${k}${i}" ${D}>${list.map(x=>`<option>${x}</option>`).join('')}</select></label>`;
+  return `<h3>Ageing</h3><p class="muted">Choose which characteristics drop. Each reduction goes on a different characteristic.</p><p>Now: ${CB.CHS.map(x=>x+' '+p.chars[x]).join(', ')}</p><div class="cbassign">${p.phys.map((n,i)=>row(n,i,CB.PHYS,'p')).join('')}${p.ment.map((n,i)=>row(n,i,CB.MENT,'m')).join('')}</div><button class="btn" data-act="cbForm" ${D}>Apply</button>`}
+ if(f==='restore')return `<h3>Restore characteristics</h3><p class="muted">Share out up to ${p.pts} point${p.pts>1?'s':''} among the characteristics your injuries reduced.</p><div class="cbassign">${CB.PHYS.map(x=>`<label>${x} (${p.chars[x]})<input type="number" id="cbR-${x}" min="0" max="${p.pts}" value="0" ${D}></label>`).join('')}</div><button class="btn" data-act="cbForm" ${D}>Apply</button>`;
+ if(f==='leftover')return cbLeftoverHTML(c,p,S,D);
+ if(f==='perks')return cbPerksHTML(c,p,S,D);
+ if(f==='equip')return `<h3>Starting equipment</h3><p class="muted">Spend up to Cr2,000 of your Cr${S.cash.toLocaleString('en-US')} on personal equipment (Core Rulebook equipment chapter). One item per line: name, then cost.</p><textarea id="cbEq" rows="6" placeholder="Medkit, 1000" ${D}></textarea><p id="cbEqMsg" class="small"></p><button class="btn" data-act="cbForm" ${D}>Buy</button>`;
+ if(f==='goal'){const months=['January','February','March','April','May','June','July','August','September','October','November','December'];
+  return `<h3>Why did you answer the Call?</h3><p class="muted">Five weeks before the battle, the fleet was seen heading for Teyara and Humanity asked for volunteers. Why did ${esc(S.name)} go?</p><textarea id="cbGoal" rows="5" ${D}></textarea><h4>Birthday</h4><p class="muted small">You are ${S.age} on ${CB.CALL.d} May ${CB.CALL.y}, the day of the Call. Pick the day you celebrate.</p><div class="row"><select id="cbBM" ${D}>${months.map((m,i)=>`<option value="${i+1}">${m}</option>`).join('')}</select><input type="number" id="cbBD" min="1" max="31" value="1" ${D}></div><button class="btn" data-act="cbForm" ${D}>Finish</button>`}
+ return `<p>Unknown form ${esc(f)}</p>`}
+function cbLeftoverHTML(c,p,S,D){const sk=Object.keys(CB_T.skills).filter(x=>x!=='Jack-of-all-Trades');
+ return `<h3>Spend leftover Reroll Points (${p.rp})</h3><p class="muted">Anything you do not spend is lost.</p>
+ <div class="cblo"><label>Raise a skill (to 0: 2 \u00b7 to 1: 3 \u00b7 to 2: 4 \u00b7 to 3: 5)<span class="row"><select id="cbLoS" ${D}>${sk.map(x=>`<option>${esc(x)}</option>`).join('')}</select><input id="cbLoSp" placeholder="speciality" ${D}><button class="btn small" data-act="cbLoAdd" data-t="skill" ${D}>Add</button></span></label>
+ ${S.psi.awake?`<label>PSI +1 for 2 points (at most +2)<button class="btn small" data-act="cbLoAdd" data-t="psi" ${D}>Add</button></label>`:''}
+ <label>1 perk point for 2 points<button class="btn small" data-act="cbLoAdd" data-t="perk" ${D}>Add</button></label>
+ ${S.leftoverBuy?'':`<label>One extra Benefit (row 1: 2 points, +1 per row)<span class="row"><select id="cbLoC" ${D}>${[...new Set(Object.keys(S.careers).concat((S.stints||[]).map(x=>x.id)))].map(k=>`<option value="${k}">${esc(CB.CAR[k].name)}</option>`).join('')}</select><select id="cbLoR" ${D}>${[0,1,2,3,4,5,6].map(i=>`<option value="${i}">Row ${i+1}</option>`).join('')}</select><button class="btn small" data-act="cbLoAdd" data-t="ben" ${D}>Add</button></span></label>`}</div>
+ <ul id="cbLoList" class="cblist"></ul><p id="cbLoMsg" class="small"></p><button class="btn" data-act="cbForm" ${D}>Done</button>`}
+function cbPerkOK(S,pk,chosen){const l=CB.lvl(S,pk.skill);if(pk.lvl===1)return l>=1;return l>=3&&chosen.some(x=>x.skill===pk.skill&&x.lvl===1)}
+function cbPerksHTML(c,p,S,D){const by={};for(const pk of CB_T.perks)(by[pk.skill]=by[pk.skill]||[]).push(pk);
+ return `<h3>Perks (${p.pts} point${p.pts===1?'':'s'})</h3><p class="muted">A level 1 perk needs the skill at 1; a level 3 perk needs the skill at 3 and that skill's level 1 perk. Points you do not spend are kept for later.</p><p id="cbPkMsg" class="small"></p>
+ <div class="cbperks">${Object.entries(by).map(([k,L])=>{const l=CB.lvl(S,k);return `<div class="cbperk${l>=1?'':' off'}"><b>${esc(k)} <span class="muted small">${l>=0?'level '+l:'untrained'}</span></b>${L.map(pk=>`<label class="check"><input type="checkbox" class="cbPk" data-skill="${esc(pk.skill)}" data-lvl="${pk.lvl}" data-cost="${pk.cost}" value="${esc(pk.name)}" data-on="cbPkCount" ${D}> <span><b>${esc(pk.name)}</b> (L${pk.lvl}, ${pk.cost} pt${pk.cost>1?'s':''}) <span class="muted small">${esc(pk.text)}</span></span></label>`).join('')}</div>`}).join('')}</div><button class="btn" data-act="cbForm" ${D}>Save perks</button>`}
+let cbLo=[];
+function cbFormValue(c,p,S){const f=p.f;
+ if(f==='identity'){const name=$('cbName').value.trim(),sp=(document.querySelector('input[name=cbSp]:checked')||{}).value;if(!name)return toast('Give your character a name.');if(!sp)return toast('Choose a species.');return {name,species:sp,quick:!!($('cbQuick')&&$('cbQuick').checked)}}
+ if(f==='assign'){const v={};const used=new Set();for(const ch of CB.CHS){const x=$('cbA-'+ch).value;if(x==='')return toast('Assign every characteristic.');if(used.has(x))return toast('Each roll can only be used once.');used.add(x);v[ch]=+x}return v}
+ if(f==='background'||f==='multi'){const v=[...document.querySelectorAll('.cbChk:checked')].map(x=>x.value);if(v.length!==p.n)return toast(`Choose exactly ${p.n}.`);return v}
+ if(f==='uni'){const a=$('cbU0').value,b=$('cbU1').value;if(a===b)return toast('Choose two different skills.');return {l0:a,l1:b}}
+ if(f==='ageing'){const ph=p.phys.map((n,i)=>({c:$('cbAg-p'+i).value,n})),me2=p.ment.map((n,i)=>({c:$('cbAg-m'+i).value,n}));if(new Set(ph.map(x=>x.c)).size!==ph.length)return toast('Each reduction must go on a different characteristic.');return {phys:ph,ment:me2}}
+ if(f==='restore'){const v={};let t=0;for(const x of CB.PHYS){const n=Math.max(0,+$('cbR-'+x).value||0);v[x]=n;t+=n}if(t>p.pts)return toast(`At most ${p.pts} points.`);return v}
+ if(f==='leftover'){return cbLo.slice()}
+ if(f==='perks'){const ch=[...document.querySelectorAll('.cbPk:checked')].map(x=>({name:x.value,skill:x.dataset.skill,lvl:+x.dataset.lvl,cost:+x.dataset.cost}));const spent=ch.reduce((a,b)=>a+b.cost,0);if(spent>p.pts)return toast(`That costs ${spent}; you have ${p.pts}.`);for(const x of ch)if(!cbPerkOK(S,x,ch))return toast(`${x.name}: prerequisites not met.`);return {perks:ch.map(x=>x.name),spent}}
+ if(f==='equip'){const items=$('cbEq').value.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const m=/^(.*?)[,\t]\s*(?:Cr)?([\d,]+)\s*$/.exec(l);return m?{name:m[1].trim(),cost:+m[2].replace(/,/g,'')}:{name:l,cost:0}});const t=items.reduce((a,b)=>a+b.cost,0);if(t>2000)return toast('At most Cr2,000.');if(t>S.cash)return toast('You do not have that much cash.');return {items}}
+ if(f==='goal'){const g=$('cbGoal').value.trim();if(!g)return toast('Write a line or two about why you went.');return {goal:g,birth:{m:+$('cbBM').value,d:Math.max(1,Math.min(31,+$('cbBD').value||1))}}}}
+function cbLoCost(S,x){if(x.t==='skill')return x.cost;if(x.t==='ben')return x.row+2;return 2}
+
+/* ---------- the character summary and sheet ---------- */
+function cbSummary(c,S){const sk=Object.entries(S.skills).filter(([k,v])=>!(CB_T.skills[k]&&Object.keys(S.skills).some(x=>x.startsWith(k+' (')))).sort((a,b)=>a[0].localeCompare(b[0]));
+ const own=cbCan(c);
+ return `<div class="frame cbsum"><h3>${esc(S.name||'Unnamed')}</h3><p class="muted small">${esc(S.species||'')}${S.species?' \u00b7 ':''}age ${S.age} \u00b7 ${cbPlayerName(c.player)}</p>
+ ${Object.keys(S.chars).length?`<div class="cbchars">${CB.CHS.map(x=>`<div><b>${S.chars[x]}</b><span>${x} ${CB.sgn(CB.dm(S.chars[x]))}</span></div>`).join('')}${S.psi.awake?`<div><b>${S.psi.psi}</b><span>PSI</span></div>`:''}</div>`:''}
+ <p class="small">Reroll Points: <b>${S.rp}</b> \u00b7 Cash Cr${S.cash.toLocaleString('en-US')}${S.chits?` \u00b7 ${S.chits} Chit${S.chits>1?'s':''}`:''}${S.debt?` \u00b7 <span class="bad">debt Cr${S.debt.toLocaleString('en-US')}</span>`:''}</p>
+ ${S.cur?`<p class="small">${esc(CB.CAR[S.cur.career].name)}: ${esc(CB.rankTitle(S,S.cur.career))}, ${S.careers[S.cur.career].terms} term${S.careers[S.cur.career].terms===1?'':'s'}${S.cur.career==='prisoner'?`, Parole Threshold ${S.careers.prisoner.parole}`:''}</p>`:''}
+ <h4>Skills <span class="muted small">${CB.totalSkill(S)} of ${Object.keys(S.chars).length?CB.skillCap(S):'?'} levels</span></h4><p class="small">${sk.map(([k,v])=>`${esc(k)} ${v}`).join(', ')||'<span class="muted">None yet</span>'}</p>
+ ${Object.keys(S.talents).length?`<h4>Talents</h4><p class="small">${Object.entries(S.talents).map(([k,v])=>`${k} ${v}`).join(', ')} <span class="muted">(${S.psi.type==='registered'?'Registered':'Undocumented'})</span></p>`:''}
+ ${S.assoc.length?`<h4>Contacts and foes</h4><p class="small">${['Contact','Ally','Rival','Enemy'].map(t=>{const n=S.assoc.filter(a=>a.type===t).length;return n?`${n} ${t}${n>1?(t==='Ally'?'':'s').replace('Allys','Allies'):''}`:''}).filter(Boolean).join(', ').replace(/(\d+) Ally(?!\w)/g,(m,n)=>n>1?`${n} Allies`:m).replace(/Enemys/,'Enemies')}</p>`:''}
+ ${S.items.length||S.holdings.length?`<h4>Gear and holdings</h4><p class="small">${S.items.map(i=>esc(i.name)).concat(S.holdings.map(h=>`Holding (${esc(h.name)}, Cr${h.weekly.toLocaleString('en-US')}/wk)`)).join(', ')}</p>`:''}
+ ${S.conns.length?`<h4>Connections</h4><p class="small">${S.conns.map(x=>`${esc(cbName(cbGet(x.with))||x.with)}: ${esc(x.skill)}`).join(', ')}</p>`:''}
+ ${(own||gm())&&S.secrets.length?`<h4>Secrets <span class="muted small">(only you and the GM see these)</span></h4><ul class="small">${S.secrets.map(x=>`<li>Term ${x.term}: ${esc(x.text)}</li>`).join('')}</ul>`:''}
+ ${gm()&&S.gmItems.filter(x=>!x.done).length?`<h4>For the GM</h4><ul class="small">${S.gmItems.filter(x=>!x.done).map(x=>`<li>${esc(x.text)} <button class="btn small alt" data-act="cbResolve" data-id="${x.id}">Done</button></li>`).join('')}</ul>`:''}
+ </div>`}
+function cbHistHTML(c,S){const own=cbCan(c)||gm();const H=S.hist.filter(Boolean);if(!H.length)return '';
+ return `<details class="frame cbhist" open><summary class="ptitle">History <i class="chev"></i></summary>${H.slice().reverse().map(h=>`<div class="cbterm"><h4>${esc(h.title)}</h4><ul>${h.lines.map(l=>{if(l.secret&&!own)return '';const r=l.roll!=null?S.rolls[l.roll]:null;return `<li class="${l.gm?'gmline':''}">${esc(l.secret&&own?l.text+' '+l.secret:l.text)}${r&&gm()&&r.ai!=null?` <button class="lnk" data-act="cbRev" data-ai="${r.ai}" title="Reverse this roll and everything after it">\u21b6</button>`:''}</li>`}).join('')}</ul></div>`).join('')}</details>`}
+function cbConnHTML(c,S){if(c.test||!['terms','close','leftover','package','perks','equip','goal','done'].includes(S.step))return '';const can=cbCan(c);
+ const out=(c.conn||[]).map(q=>{const o=cbGet(q.to);const r=o&&o.resp&&o.resp[q.id];const done=c.A.some(a=>a.t==='conn'&&a.id===q.id);
+  return `<li><b>${esc(o?cbName(o):q.to)}</b>: ${esc(r&&r.st==='changed'?r.desc:q.desc)} <span class="muted small">(you gain ${esc(q.skill)})</span> \u2014 ${done?'<span class="good">linked</span>':r?r.st==='declined'?'<span class="bad">declined</span>':r.st==='changed'?(q.status==='agreed'?'agreed':`they suggested changes ${can?`<button class="btn small" data-act="cbConnAgree" data-id="${q.id}">Agree</button>`:''}`):'accepted':'waiting for them'}</li>`}).join('');
+ const inc=[];for(const o of cbList())for(const q of o.conn||[])if(q.to===c.id){const r=c.resp&&c.resp[q.id];const done=c.A.some(a=>a.t==='conn'&&a.id===q.id);
+  inc.push(`<li><b>${esc(cbName(o))}</b> suggests: ${esc(q.desc)} \u2014 ${done?'<span class="good">linked</span>':r?r.st==='declined'?'declined':r.st==='changed'?'you suggested changes':'accepted':can?`<button class="btn small" data-act="cbConnAns" data-id="${q.id}" data-from="${o.id}" data-st="accepted">Accept</button> <button class="btn small alt" data-act="cbConnAns" data-id="${q.id}" data-from="${o.id}" data-st="changed">Change it</button> <button class="btn small alt" data-act="cbConnAns" data-id="${q.id}" data-from="${o.id}" data-st="declined">Decline</button>`:'waiting'}</li>`)}
+ return `<div class="frame cbconn"><h4>Connections (${S.conns.length} of 2)</h4><p class="muted small">Link one of your events with another Traveller: you both gain one skill of your choice (not Jack-of-all-Trades, not above 3). Each connection must be with a different Traveller.</p>${out||inc.length?`<ul class="small">${out}${inc.join('')}</ul>`:''}${can&&S.conns.length+(c.conn||[]).filter(q=>!c.A.some(a=>a.t==='conn'&&a.id===q.id)).length<2?'<button class="btn small alt" data-act="cbConnNew">Suggest a connection</button>':''}</div>`}
+function cbSheetHTML(c,S){const sk=Object.entries(S.skills).sort((a,b)=>a[0].localeCompare(b[0]));
+ return `<div class="frame cbsheet"><h3>${esc(S.name)}</h3><p class="muted">${esc(S.species)} \u00b7 age ${S.age}${S.birth?` \u00b7 born ${S.birth.d} ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][S.birth.m-1]} ${cbBirthYear(S)}`:''} \u00b7 played by ${esc(cbPlayerName(c.player))}</p>
+ <div class="cbchars big">${CB.CHS.map(x=>`<div><b>${S.chars[x]}</b><span>${x} ${CB.sgn(CB.dm(S.chars[x]))}</span></div>`).join('')}${S.psi.awake?`<div><b>${S.psi.psi}</b><span>PSI</span></div>`:''}</div>
+ <div class="grid2"><div><h4>Skills</h4><table class="cbtable">${sk.map(([k,v])=>`<tr><td>${esc(k)}</td><td>${v}</td></tr>`).join('')}</table></div>
+ <div><h4>Careers</h4><ul class="small">${Object.values(S.careers).concat(S.stints||[]).map(r=>`<li>${esc(CB.CAR[r.id].name)} (${esc((CB.CAR[r.id].assignments.find(a=>a.id===r.asg)||{}).name||'')}): ${r.terms} term${r.terms===1?'':'s'}, ${r.officer?'officer rank '+r.oRank:'rank '+r.rank}</li>`).join('')}</ul>
+ ${S.perks.length?`<h4>Perks</h4><p class="small">${S.perks.map(esc).join(', ')} \u00b7 ${S.perkPts} unspent point${S.perkPts===1?'':'s'}</p>`:''}
+ ${Object.keys(S.talents).length?`<h4>Talents</h4><p class="small">${Object.entries(S.talents).map(([k,v])=>`${k} ${v}`).join(', ')}</p>`:''}
+ <h4>Money</h4><p class="small">Cash Cr${S.cash.toLocaleString('en-US')} \u00b7 Requisition Chits ${S.chits}${S.pension?` \u00b7 pension Cr${S.pension.toLocaleString('en-US')}/yr`:''}${S.debt?` \u00b7 debt Cr${S.debt.toLocaleString('en-US')}`:''}${S.wayfarer?' \u00b7 Wayfarers\u2019 Circle Full Member':' \u00b7 Wayfarers\u2019 Circle Call Token'}</p>
+ <h4>Gear</h4><p class="small">${S.items.map(i=>esc(i.name)+(i.sig?' (signature: '+esc(i.note)+')':'')).concat(S.equip.map(e=>esc(e.name))).join(', ')||'None'}</p>
+ ${S.holdings.length?`<h4>Holdings</h4><p class="small">${S.holdings.map(h=>`${esc(h.name)}: Cr${h.weekly.toLocaleString('en-US')} a week`).join('; ')}</p>`:''}
+ <h4>Why I answered the Call</h4><p class="small">${esc(S.goal)}</p></div></div></div>`}
+function cbBirthYear(S){if(!S.birth)return null;const after=S.birth.m>CB.CALL.m||(S.birth.m===CB.CALL.m&&S.birth.d>CB.CALL.d);return CB.CALL.y-S.age-(after?1:0)}
+
+function renderBuilder(){const tabs=cbTabs();if(!CBV.tab||!tabs.some(t=>t.id===CBV.tab))CBV.tab=(tabs.find(t=>t.mine)||tabs[0]||{}).id;
+ const c=cbGet(CBV.tab),mineTab=cbOwn(CBV.tab);
+ const tabH=`<div class="cbtabs">${tabs.map(t=>`<button class="chip" aria-pressed="${t.id===CBV.tab}" data-act="cbTab" data-v="${t.id}">${esc(t.label)}${t.mine?' (you)':''}</button>`).join('')}</div>`;
+ const gmTools=gm()?`<details class="frame cbgm"><summary class="ptitle">GM tools <i class="chev"></i></summary><div class="row">
+  ${c?`<select id="cbUnl">${CB_CAREERS.filter(x=>x.species).map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select><button class="btn small alt" data-act="cbUnlock">Unlock career</button>
+  <button class="btn small alt" data-act="cbGmRp" data-n="1">+1 Reroll Point</button><button class="btn small alt" data-act="cbGmRp" data-n="-1">\u22121 Reroll Point</button><button class="btn small alt" data-act="cbGmNote">Add a note</button><button class="btn small alt" data-act="cbRelease">End prison sentence</button>
+  <button class="btn small danger" data-act="cbReset">${c.test?'Reset test character':'Restart this character'}</button>`:''}</div>
+  <div class="row"><span class="muted small">Test with a player (they get a quick test character for the group steps):</span>${DB.players.map(p=>`<label class="check"><input type="checkbox" data-on="cbTestP" value="${p.id}" ${(cbSet().testGroup||[]).includes(p.id)?'checked':''}> ${esc(p.player||p.name)}</label>`).join('')}</div>
+  <div class="row"><label class="check"><input type="checkbox" data-on="cbHideTab" ${cbSet().hidden?'checked':''}> Hide the Builder from players</label></div></details>`:'';
+ if(cbSet().hidden&&!gm()){view('builder',head('Character builder','The GM has closed the builder.')+`<div class="frame"><p>All characters are finished. Their sheets are on the Crew page.</p></div>`);return}
+ let body='';
+ if(!c){body=mineTab?`<div class="frame cbp"><h3>${CBV.tab.startsWith('test')?'Test character':'Build your Traveller'}</h3><p class="muted">Every roll is made here and sent to Roll20. A roll cannot be repeated except with Reroll Points; the GM can reverse rolls if something goes wrong. Everything saves as you go.</p><button class="btn" data-act="cbStart">Start building</button></div>`:`<div class="frame"><p class="muted">${esc(cbPlayerName(CBV.tab))} has not started yet.</p></div>`}
+ else{const st=cbRun(c),S=st.S;const lastR=S.rolls[S.rolls.length-1];const lastA=c.A.length-1;
+  const rr=lastR&&lastR.ai===lastA&&c.A[lastA]&&c.A[lastA].t==='roll'&&!c.A[lastA].rr&&lastR.rrCost&&cbCan(c)&&S.step!=='done'?`<button class="btn small alt" data-act="cbReroll" ${S.rp<lastR.rrCost?'disabled':''}>Reroll for ${lastR.rrCost} Reroll Point${lastR.rrCost>1?'s':''} (${S.rp} left)</button>`:'';
+  const helpB=cbCan(c)&&!gm()?`<button class="btn small alt" data-act="cbHelp">${c.help&&!c.help.done?'Help requested\u2026':'Ask the GM for help'}</button>`:gm()&&c.help&&!c.help.done?`<button class="btn small" data-act="cbHelpDone">Help request: mark done</button>`:'';
+  const views=S.done?`<div class="cbtabs"><button class="chip" aria-pressed="${CBV.view!=='sheet'}" data-act="cbView" data-v="build">Builder</button><button class="chip" aria-pressed="${CBV.view==='sheet'}" data-act="cbView" data-v="sheet">Character sheet</button></div>`:'';
+  if(S.done&&CBV.view==='sheet')body=views+cbSheetHTML(c,S);
+  else body=`${views}<div class="cbwrap"><aside>${cbRail(S)}${helpB?`<p>${helpB}</p>`:''}</aside><main>${st.err?`<p class="err">${esc(st.err)}</p>`:''}${lastR&&lastR.ai===lastA?cbRollHTML(lastR,c,true)+(rr?`<p>${rr}</p>`:''):''}${cbPromptHTML(c,st)}${cbConnHTML(c,S)}${cbHistHTML(c,S)}</main><aside>${cbSummary(c,S)}</aside></div>`}
+ view('builder',head('Character builder','Build your Traveller term by term. Watch anyone else\u2019s build from their tab.')+tabH+gmTools+body);
+ if(c){const st=cbRun(c);if(st.prompt&&st.prompt.k==='form'&&st.prompt.f==='leftover')cbLoDraw(st.S)}}
+function cbLoDraw(S){const L=$('cbLoList');if(!L)return;const spent=cbLo.reduce((t,x)=>t+cbLoCost(S,x),0);L.innerHTML=cbLo.map((x,i)=>`<li>${esc(x.t==='skill'?`${x.skill} to ${x.to}`:x.t==='psi'?'PSI +1':x.t==='perk'?'1 perk point':`${CB.CAR[x.career].name} benefit row ${x.row+1}: ${CB.CAR[x.career].muster.ben[x.row]}`)} (${cbLoCost(S,x)}) <button class="lnk" data-act="cbLoDel" data-i="${i}">remove</button></li>`).join('');$('cbLoMsg').textContent=`${spent} of ${S.rp} points spent.`}
+
+page('builder','Builder',renderBuilder,{acts:{
+ cbTab:el=>{CBV.tab=el.dataset.v;CBV.view='build';render()},
+ cbView:el=>{CBV.view=el.dataset.v;render()},
+ cbStart:()=>{if(!cbOwn(CBV.tab))return;if(DB.locked&&!gm())return toast('The hub is locked.');cbNew(CBV.tab);cbLo=[];cbSave();render()},
+ cbRoll:()=>cbRoll(cbGet(CBV.tab)),
+ cbPick:el=>cbPick(cbGet(CBV.tab),JSON.parse(el.dataset.v)),
+ cbCustom:()=>{const v=$('cbCustom').value.trim();if(v)cbPick(cbGet(CBV.tab),v)},
+ cbKeep:el=>cbKeep(cbGet(CBV.tab),+el.dataset.u),
+ cbReroll:()=>cbReroll(cbGet(CBV.tab)),
+ cbRev:el=>cbReverse(cbGet(CBV.tab),+el.dataset.ai),
+ cbForm:()=>{const c=cbGet(CBV.tab),st=cbRun(c);if(!cbCan(c)||!st.prompt)return;const v=cbFormValue(c,st.prompt,st.S);if(v===undefined)return;if(st.prompt.f==='leftover')cbLo=[];cbPick(c,v)},
+ cbAssignPrev:()=>{const c=cbGet(CBV.tab),st=cbRun(c);const p=st.prompt;const mods=CB_T.species[p.species].mods;const used={};let dup=false;for(const ch of CB.CHS){const x=$('cbA-'+ch).value;if(x!==''){if(used[x])dup=true;used[x]=1}const v=x===''?null:p.vals[+x]+(mods[ch]||0);$('cbAp-'+ch).textContent=v==null?'':`${v} (DM ${CB.sgn(CB.dm(v))})`}$('cbAmsg').textContent=dup?'Each roll can only be used once.':'';$('cbAmsg').className=dup?'small bad':'small'},
+ cbPkCount:()=>{const ch=[...document.querySelectorAll('.cbPk:checked')];const t=ch.reduce((a,b)=>a+ +b.dataset.cost,0);const c=cbGet(CBV.tab),st=cbRun(c);$('cbPkMsg').textContent=`${t} of ${st.prompt.pts} points chosen.`;$('cbPkMsg').className=t>st.prompt.pts?'small bad':'small'},
+ cbLoAdd:el=>{const c=cbGet(CBV.tab),S=cbRun(c).S;const t=el.dataset.t;let x;
+  if(t==='skill'){let sk=$('cbLoS').value;const sp=$('cbLoSp').value.trim();if(CB_T.skills[sk]&&sp)sk=`${sk} (${sp})`;const cur=CB.lvl(S,sk);const planned=cbLo.filter(y=>y.t==='skill'&&y.skill===sk).length;const from=Math.max(cur,-1)+planned;const to=from+1;if(to>3)return toast('Not above level 3.');if(CB_T.skills[sk.replace(/ \(.*/,'')]&&to>=1&&!sp)return toast('Type the speciality for level 1 or more.');x={t,skill:sk,to,cost:CB_T.skillBuy[String(to)]}}
+  else if(t==='psi'){if(S.psiBought+cbLo.filter(y=>y.t==='psi').length>=2)return toast('At most +2 PSI.');x={t}}
+  else if(t==='perk')x={t};else{if(cbLo.some(y=>y.t==='ben'))return toast('Only one extra Benefit.');x={t,career:$('cbLoC').value,row:+$('cbLoR').value}}
+  if(cbLo.reduce((s,y)=>s+cbLoCost(S,y),0)+cbLoCost(S,x)>S.rp)return toast('Not enough points.');cbLo.push(x);cbLoDraw(S)},
+ cbLoDel:el=>{cbLo.splice(+el.dataset.i,1);cbLoDraw(cbRun(cbGet(CBV.tab)).S)},
+ cbChSpecies:async()=>{const c=cbGet(CBV.tab);const v=await dialog('Change species',`<div class="cbopts">${Object.keys(CB_T.species).map(k=>`<label class="cbopt"><input type="radio" name="cbSp2" value="${k}"> <b>${k}</b></label>`).join('')}</div>`,[{label:'Cancel',cls:'alt',value:null},{label:'Change',value:()=>(document.querySelector('input[name=cbSp2]:checked')||{}).value}]);if(v)cbAppend(c,{t:'form',v:{species:v},at:Date.now()})},
+ cbGateOv:()=>{const c=cbGet(CBV.tab);if(c.test)cbSet().testGate=!cbSet().testGate;else cbSet().gateOverride=!cbSet().gateOverride;commit(c.test?'':'Changed the species gate override')},
+ cbVote:el=>{const c=cbGet(CBV.tab);if(!cbCan(c))return;c.grp=c.grp||{};c.grp.vote=el.dataset.v;cbSave();render()},
+ cbTie:el=>{const c=cbGet(CBV.tab);c.grp.tie=el.dataset.v;cbSave();render()},
+ cbPkGM:()=>{cbSet().pkgPick=$('cbPkPick').value;commit('Decided the skill package: '+cbSet().pkgPick)},
+ cbClaim:el=>{const c=cbGet(CBV.tab);if(!cbCan(c))return;const P=cbPkg(c);c.grp=c.grp||{};c.grp.claims=c.grp.claims||{};c.grp.claims[P.round]=c.grp.claims[P.round]===el.dataset.v?null:el.dataset.v;cbSave();render()},
+ cbApprove:()=>{const c=cbGet(CBV.tab);const P=cbPkg(c);c.grp.ok=c.grp.ok||{};c.grp.ok[P.round]=P.h;cbSave();render()},
+ cbHelp:async()=>{const c=cbGet(CBV.tab);const v=await textDlg('Ask the GM for help','What do you need? (optional)','');if(v===null)return;c.help={at:Date.now(),msg:v};cbSave();toast('The GM has been asked.');render()},
+ cbHelpDone:()=>{const c=cbGet(CBV.tab);c.help.done=true;cbSave();render()},
+ cbResolve:el=>cbFloat(cbGet(CBV.tab),{t:'resolve',id:el.dataset.id}),
+ cbUnlock:()=>cbFloat(cbGet(CBV.tab),{t:'unlock',career:$('cbUnl').value}),
+ cbGmRp:el=>cbFloat(cbGet(CBV.tab),{t:'gmrp',n:+el.dataset.n}),
+ cbRelease:()=>cbFloat(cbGet(CBV.tab),{t:'release'}),
+ cbGmNote:async()=>{const v=await textDlg('GM note','Note for this character\u2019s history','');if(v)cbFloat(cbGet(CBV.tab),{t:'gmnote',text:v})},
+ cbReset:async()=>{const c=cbGet(CBV.tab);if(!await confirmDlg(c.test?'Reset test character':'Restart character',`Delete ${cbName(c)} and every roll, so ${c.test?'the test':'they'} start${c.test?'s':''} over from the beginning?`,'Delete and restart',true))return;DB.chars=cbList().filter(x=>x!==c);CBV.cache.delete(c.id);commit(c.test?'':'Restarted a character in the builder')},
+ cbTestP:el=>{const s=cbSet();s.testGroup=(s.testGroup||[]).filter(x=>x!==el.value);if(el.checked)s.testGroup.push(el.value);commit('')},
+ cbHideTab:el=>{cbSet().hidden=el.checked;commit(el.checked?'Hid the builder from players':'Opened the builder to players')},
+ cbConnNew:async()=>{const c=cbGet(CBV.tab),S=cbRun(c).S;const others=cbList().filter(o=>!o.test&&o.id!==c.id&&!S.conns.some(x=>x.with===o.id)&&!(c.conn||[]).some(q=>q.to===o.id));if(!others.length)return toast('Nobody else to connect with yet.');
+  const v=await dialog('Suggest a connection',`<label class="f">With<select id="cnTo">${others.map(o=>`<option value="${o.id}">${esc(cbName(o))}</option>`).join('')}</select></label><label class="f">What happened<textarea id="cnD" rows="3" placeholder="We served on the same ship when..."></textarea></label><label class="f">The skill you gain<select id="cnS">${Object.keys(CB_T.skills).filter(x=>x!=='Jack-of-all-Trades').map(x=>`<option>${x}</option>`).join('')}</select></label><label class="f">Speciality (if it has one)<input id="cnSp"></label>`,[{label:'Cancel',cls:'alt',value:null},{label:'Send',value:()=>({to:$('cnTo').value,desc:$('cnD').value.trim(),skill:$('cnS').value,sp:$('cnSp').value.trim()})}]);
+  if(!v||!v.desc)return;let sk=v.skill;if(CB_T.skills[sk]){if(!v.sp)return toast('That skill needs a speciality.');sk+=` (${v.sp})`}c.conn=c.conn||[];c.conn.push({id:uid(),to:v.to,desc:v.desc,skill:sk,status:'pending',term:S.term});cbSave();render()},
+ cbConnAns:async el=>{const c=cbGet(CBV.tab);const st=el.dataset.st;const from=cbGet(el.dataset.from);const q=from.conn.find(x=>x.id===el.dataset.id);c.resp=c.resp||{};
+  if(st==='declined'){c.resp[q.id]={st};cbSave();render();return}
+  const v=await dialog(st==='accepted'?'Accept the connection':'Suggest changes',`${st==='changed'?`<label class="f">What happened<textarea id="cnD" rows="3">${esc(q.desc)}</textarea></label>`:`<p>${esc(q.desc)}</p>`}<label class="f">The skill you gain<select id="cnS">${Object.keys(CB_T.skills).filter(x=>x!=='Jack-of-all-Trades').map(x=>`<option>${x}</option>`).join('')}</select></label><label class="f">Speciality (if it has one)<input id="cnSp"></label>`,[{label:'Cancel',cls:'alt',value:null},{label:st==='accepted'?'Accept':'Send back',value:()=>({desc:$('cnD')?$('cnD').value.trim():q.desc,skill:$('cnS').value,sp:$('cnSp').value.trim()})}]);
+  if(!v)return;let sk=v.skill;if(CB_T.skills[sk]){if(!v.sp)return toast('That skill needs a speciality.');sk+=` (${v.sp})`}c.resp[q.id]={st,desc:v.desc,skill:sk};
+  if(st==='accepted')c.A.push({t:'conn',id:q.id,with:from.id,withName:cbName(from),skill:sk,at:Date.now()});cbSave();render()},
+ cbConnAgree:el=>{const c=cbGet(CBV.tab);const q=c.conn.find(x=>x.id===el.dataset.id);q.status='agreed';const o=cbGet(q.to);q.desc=o.resp[q.id].desc;cbSave();render()}
+}});
+
+/* characters on the timeline: birth and every term (years), and birthdays on the campaign calendar */
+function cbTimeline(view){const out=[];for(const c of cbList()){if(c.test)continue;const S=cbRun(c).S;if(!S.done||!S.birth)continue;const B=cbBirthYear(S);const who=S.name;
+ if(view==='lore'){out.push({id:'cb-born-'+c.id,track:'lore',a:B+.5,b:null,title:`${who} is born`,text:`${who} (${S.species}), played by ${cbPlayerName(c.player)}. Birthday ${S.birth.d} ${['January','February','March','April','May','June','July','August','September','October','November','December'][S.birth.m-1]}.`,when:String(B),tag:'C',tagText:'Character',c:'#58d39a',src:'char'});
+  for(const t of S.tl||[]){const y0=B+18+4*(t.n-1);out.push({id:`cb-${c.id}-t${t.n}`,track:'lore',a:y0,b:y0+4,title:`${who}: ${t.label}`,text:`${t.rank?t.rank+'. ':''}${t.grad===false?'Did not graduate. ':t.grad?'Graduated. ':''}${t.mishap?'Left after a mishap. ':''}${(t.events||[]).join(' ')}`,when:`${y0}\u2013${y0+4}`,tag:'C',tagText:'Character',c:'#58d39a',src:'char'})}}
+ else{const start=Date.parse(DB.calendar.start+'T12:00:00Z');const y0=+String(DB.calendar.start).slice(0,4);for(let y=y0;y<y0+6;y++){const d=Date.UTC(y,S.birth.m-1,S.birth.d,12);const day=Math.round((d-start)/864e5);if(day<0)continue;out.push({id:`cb-bd-${c.id}-${y}`,track:'events',a:day,b:null,title:`${who}'s birthday (${y-B})`,text:`${who} turns ${y-B}.`,when:shortDate(day),c:'#58d39a',src:'char'})}}}
+ return out}
