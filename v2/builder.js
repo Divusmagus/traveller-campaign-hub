@@ -268,6 +268,9 @@ function cbLoDraw(S){const L=$('cbLoList');if(!L)return;const spent=cbLo.reduce(
 page('builder','Builder',renderBuilder,{acts:{
  cbTab:el=>{CBV.tab=el.dataset.v;CBV.view='build';render()},
  cbView:el=>{CBV.view=el.dataset.v;render()},
+ cbEditText:async el=>{if(!gm())return;const k=el.dataset.k;const def=k==='introText'?CB_INTRO_DEFAULT:CB_LORE_DEFAULT;const cur=cbSet()[k]||def;
+  const v=await dialog(k==='introText'?'Edit the welcome text':'Edit the galaxy text',`<p class="muted small">Blank line = new paragraph \u00b7 "## " = heading \u00b7 "- " or "1. " = list \u00b7 **bold** \u00b7 *italic*</p><textarea id="cbTxt" rows="18" style="width:100%">${esc(cur)}</textarea>`,[{label:'Cancel',cls:'alt',value:null},{label:'Reset to the original',cls:'alt',value:'__reset'},{label:'Save',value:()=>$('cbTxt').value}]);
+  if(v===null||v===undefined)return;if(v==='__reset')delete cbSet()[k];else cbSet()[k]=v;commit('Edited the character builder '+(k==='introText'?'welcome':'galaxy')+' text')},
  cbIntro:()=>{const c=cbGet(CBV.tab);if(!cbCan(c))return;c.intro=(c.intro||0)+1;cbSave();render();window.scrollTo(0,0);const v=document.querySelector('.view:not([hidden])');if(v)v.scrollTop=0},
  cbIntroBack:()=>{const c=cbGet(CBV.tab);if(!cbCan(c))return;c.intro=0;cbSave();render()},
  cbExport:()=>cbExport(cbGet(CBV.tab)),
@@ -436,31 +439,57 @@ function cbExportText(c,S){const L=[];const B=cbBirthYear(S),st=c.story||{},W=c.
 function cbExport(c){const S=cbRun(c).S;const blob=new Blob([cbExportText(c,S)],{type:'text/plain'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`${(S.name||'Character').replace(/[^A-Za-z0-9 _-]/g,'')} - character.txt`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
 
 /* ---------- introduction: how creation works, then where the galaxy stands ---------- */
+/* the welcome and lore texts: the GM can rewrite both (blank line = new paragraph, "## " heading, "- " or "1. " list, **bold**, *italic*) */
+const CB_INTRO_DEFAULT=`You build your Traveller one four-year term at a time, from 18 until the day you answer the Call. Everything is rolled here and shared to Roll20, and it all saves as you go.
+
+## How it works
+1. **Name, species and upbringing.** Human, Hocek or Avari. At most two of the five Travellers can be non-Human.
+2. **Characteristics.** Six rolls (two with a Boon), placed where you want them. A very unlucky set (total 37 or less) can be rerolled once with the GM's approval, for 2 fewer Reroll Points.
+3. **Background skills** from your upbringing.
+4. **Terms.** Each term you go to university or an academy, join or continue a career, or stop. A career term is survival, then an event, then promotion. Failing survival means a mishap, which usually ends the career. When you leave a career you roll for its benefits.
+5. **Finishing:** medical bills, leftover Reroll Points, the group's skill package, perks, equipment, and why you answered the Call.
+
+## Reroll Points
+- You start with 2 to 7, depending on SOC (Humans get 1 more).
+- Reroll any roll during the terms: **1 point for a 1D roll, 2 points for a 2D roll**. You then keep either result. Characteristics cannot be rerolled this way.
+- Skipping a psionic awakening attempt earns 1 point a term (up to 4).
+- Points left at the end buy skills, PSI, perk points, an extra benefit, or a single point for Cr5,000 or a Contact.
+
+## Psionics
+At the start of any term you may try to awaken: naturally (INT 10+, which costs DM−1 on that term's survival roll), or with a sanctioned or unsanctioned device (which costs money). The earlier you try, the stronger you can be. Training talents in a later term costs DM−1 on that term's **career advancement roll**, except in the **Psion** and **Covenant Order** careers, which are built around psionics.
+
+## How long to serve?
+More terms mean more skills and benefits, but more danger and ageing (from the end of term 4). **Fewer terms are rewarded with the Fresh Start bonus** (education terms count), shown below.
+
+## Perks
+Perks are special abilities tied to skills. You get **5 perk points** (plus or minus your INT DM, at least 3), plus the Fresh Start bonus and any you buy with Reroll Points. A level 1 perk needs the skill (or one of its specialities) at 1. A level 3 perk needs 3 levels in that skill (specialities added together) and its level 1 perk. Points you do not spend are kept, and more are earned in play. Browse them below to plan the Traveller you want.`;
+const CB_LORE_DEFAULT=`**Eighty years after the ATLAS Affair.** In 2184 the ATLAS corporation tried to start a war between Humans and Hocek for profit, through layers of politicians, criminals and contractors. One branch of the scheme was trafficking children. A small group of Travellers working with VANGUARD uncovered it, freed the victims, rescued a kidnapped Hocek noble youngling and stopped an attack on a Hocek diplomatic facility. ATLAS fell, and the two peoples came out closer than ever. In gratitude the Hocek revealed what they had kept secret: **psionics**, the hidden power of the mind, and those Travellers became the first Human psions. In the eighty years since, Humanity and the Hocek have grown together: shared worlds, mixed families, joint shipyards and trade.
+
+**The Accord.** When Human and Hocek explorers met the Accord, an old union of peaceful civilisations, the Accord judged Humanity too violent to join. The Hocek were invited and refused to join without their friends. Humanity accepted the decision and stayed at peace. Over the following decades the **Avari**, curious and outspoken, became Humanity's closest friends among the Accord species.
+
+**The Kharak.** About a century ago the Kharak killed the first aliens to reach their world and took their ships. Since then their empire has grown by conquest. For seven years they have been at war with the Accord. The Accord fights to preserve its fleets, trading colonies for time and refusing Humanity's repeated offers of help. In the early years of that war, in case it ever reached their own space, Humanity and the Hocek signed a **mutual-defence pact**.
+
+**Teyara.** Now the Kharak have gathered an armada of some fourteen thousand warships against **Teyara**, the gateway to the heart of Avari space, where billions live on worlds that cannot be evacuated. The Accord would not risk its fleet. It pulled back and told the Avari to save whom they could. The Avari fleet refused to abandon its home. The Avari broke with the Accord and asked Humanity and the Hocek: *don't let our worlds fall.*
+
+**The Call.** The Human, Hocek and Avari navies together are far smaller than the armada, and there is no time to build more ships. So Humanity's leader spoke to every world: the professional fleet is going, nobody will be drafted, and no ship will be taken by force. But any ship that can help, whether merchant, courier, yacht, freighter or repair tender, is asked to come. That was five weeks ago. You answered.
+
+*Who were you before that day, and why did you go? That is what you are about to find out.*`;
+function cbMd(t){const inl=s=>esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\*(.+?)\*/g,'<i>$1</i>');const out=[];let list=null;
+ const close=()=>{if(list){out.push(`</${list}>`);list=null}};
+ for(const blk of String(t||'').split(/\n\s*\n/)){for(const ln of blk.split('\n')){const l=ln.trim();if(!l)continue;let m;
+   if((m=/^#{1,4}\s+(.*)$/.exec(l))){close();out.push(`<h4>${inl(m[1])}</h4>`)}
+   else if((m=/^[-*]\s+(.*)$/.exec(l))){if(list!=='ul'){close();out.push('<ul>');list='ul'}out.push(`<li>${inl(m[1])}</li>`)}
+   else if((m=/^\d+[.)]\s+(.*)$/.exec(l))){if(list!=='ol'){close();out.push('<ol>');list='ol'}out.push(`<li>${inl(m[1])}</li>`)}
+   else{close();out.push(`<p>${inl(l)}</p>`)}}close()}
+ return out.join('')}
+const cbIntroText=()=>cbSet().introText||CB_INTRO_DEFAULT,cbLoreText=()=>cbSet().loreText||CB_LORE_DEFAULT;
 function cbIntroHTML(c){const can=cbCan(c);const by={};for(const pk of CB_T.perks)(by[pk.skill]=by[pk.skill]||[]).push(pk);
- return `<div class="frame cbp cbintro"><h3>Welcome to character creation</h3>
- <p>You build your Traveller one four-year term at a time, from 18 until the day you answer the Call. Everything is rolled here and shared to Roll20, and it all saves as you go.</p>
- <h4>How it works</h4><ol>
-  <li><b>Name, species and upbringing.</b> Human, Hocek or Avari. At most two of the five Travellers can be non-Human.</li>
-  <li><b>Characteristics.</b> Six rolls (two with a Boon), placed where you want them. A very unlucky set (total 37 or less) can be rerolled once with the GM's approval, for 2 fewer Reroll Points.</li>
-  <li><b>Background skills</b> from your upbringing.</li>
-  <li><b>Terms.</b> Each term you go to university or an academy, join or continue a career, or stop. A career term is: survival, then an event, then promotion. A failed survival roll means a mishap, which usually ends the career. When you leave a career you roll for its benefits.</li>
-  <li><b>Finishing:</b> medical bills, leftover Reroll Points, the group's skill package, perks, equipment, and why you answered the Call.</li></ol>
- <h4>Reroll Points</h4><ul>
-  <li>You start with 2 to 7 depending on SOC (Humans get 1 more).</li>
-  <li>Reroll any roll during the terms: <b>1 point for a 1D roll, 2 points for a 2D roll</b>. You then keep either result. Characteristics cannot be rerolled this way.</li>
-  <li>Skipping a psionic awakening attempt earns 1 point a term (up to 4).</li>
-  <li>Points left at the end buy skills, PSI, perk points, an extra benefit, or a single point for Cr5,000 or a Contact.</li></ul>
- <h4>Psionics</h4><p>At the start of any term you may try to awaken: naturally (INT 10+, costs DM\u22121 on that term's survival), or with a sanctioned or unsanctioned device (which costs money). The earlier you try, the stronger you can be. Training talents later costs DM\u22121 on advancement, except for Psions and the Covenant Order.</p>
- <h4>How long to serve?</h4><p>More terms mean more skills and benefits, but more danger and ageing (from the end of term 4). <b>Fewer terms are rewarded with the Fresh Start bonus</b> (education terms count):</p><table class="cbtable small"><tr><td>Terms</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0 (age 18)</td></tr><tr><td>Perk points</td><td>+2</td><td>+4</td><td>+6</td><td>+8</td><td>+10</td></tr><tr><td>Characteristic points</td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td></tr><tr><td>Inheritance DM</td><td>+0</td><td>+1</td><td>+2</td><td>+3</td><td>+4</td></tr></table><p class="small">Inheritance: 2D + SOC DM + the DM above, from Cr5,000 up to Cr50,000. An 18-year-old also gets <b>Raw Talent</b> (one level 1 perk without its skill) and an Ally.</p>
- <h4>Perks</h4><p>Perks are special abilities tied to skills. You get <b>5 perk points</b> (plus or minus your INT DM, at least 3), plus the Fresh Start bonus and any you buy with Reroll Points. A level 1 perk needs the skill (or one of its specialities) at 1. A level 3 perk needs 3 levels in that skill (specialities added together) and its level 1 perk. Points you do not spend are kept, and more are earned in play. Browse them to plan the Traveller you want:</p>
- <div class="cbperks">${Object.entries(by).map(([k,L])=>`<details class="cbperk"><summary><b>${esc(k)}</b> <span class="muted small">${L.map(x=>esc(x.name)).join(' \u00b7 ')}</span></summary>${L.map(pk=>`<p class="small"><b>${esc(pk.name)}</b> (level ${pk.lvl}, ${pk.cost} point${pk.cost>1?'s':''}): ${esc(pk.text)}</p>`).join('')}</details>`).join('')}</div>
+ return `<div class="frame cbp cbintro"><h3>Welcome to character creation</h3>${gm()?'<p><button class="btn small alt" data-act="cbEditText" data-k="introText">Edit this text</button></p>':''}
+ ${cbMd(cbIntroText())}
+ <h4>Fresh Start bonus</h4><table class="cbtable small"><tr><td>Terms served</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0 (age 18)</td></tr><tr><td>Perk points</td><td>+2</td><td>+4</td><td>+6</td><td>+8</td><td>+10</td></tr><tr><td>Characteristic points</td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td></tr><tr><td>Inheritance DM</td><td>+0</td><td>+1</td><td>+2</td><td>+3</td><td>+4</td></tr></table><p class="small">Inheritance: 2D + SOC DM + the DM above, from Cr5,000 up to Cr50,000. An 18-year-old also gets <b>Raw Talent</b> (one level 1 perk without its skill) and an Ally.</p>
+ <h4>All perks</h4><div class="cbperks">${Object.entries(by).map(([k,L])=>`<details class="cbperk"><summary><b>${esc(k)}</b> <span class="muted small">${L.map(x=>esc(x.name)).join(' \u00b7 ')}</span></summary>${L.map(pk=>`<p class="small"><b>${esc(pk.name)}</b> (level ${pk.lvl}, ${pk.cost} point${pk.cost>1?'s':''}): ${esc(pk.text)}</p>`).join('')}</details>`).join('')}</div>
  ${can?'<button class="btn" data-act="cbIntro">Continue</button>':''}</div>`}
 function cbLoreHTML(c){const can=cbCan(c);
- return `<div class="frame cbp cbintro"><h3>The galaxy in 2264</h3>
- <p><b>Eighty years after the ATLAS Affair.</b> In 2184 a corporation tried to start a war between Humans and Hocek for profit. It was exposed, and the two peoples came out closer than ever. In gratitude the Hocek revealed what they had kept secret: <b>psionics</b>, the hidden power of the mind. Since then Humanity and the Hocek have grown together. Their worlds are shared, their families mixed, and their fleets bound by a mutual-defence pact.</p>
- <p><b>The Accord.</b> When Human and Hocek explorers met the Accord, an old union of peaceful civilisations, the Accord judged Humanity too violent to join. The Hocek were invited and refused to join without their friends. Humanity accepted the decision and stayed at peace. Over the following decades the <b>Avari</b>, curious and outspoken, became Humanity's closest friends among the Accord species.</p>
- <p><b>The Kharak.</b> About a century ago the Kharak killed the first aliens to reach their world and took their ships. Since then their empire has grown by conquest. For seven years they have been at war with the Accord. The Accord fights to preserve its fleets, trading colonies for time and refusing Humanity's repeated offers of help.</p>
- <p><b>Teyara.</b> Now the Kharak have gathered an armada of some fourteen thousand warships against <b>Teyara</b>, the gateway to the heart of Avari space, where billions live on worlds that cannot be evacuated. The Accord would not risk its fleet. It pulled back and told the Avari to save whom they could. The Avari fleet refused to abandon its home. The Avari broke with the Accord and asked Humanity and the Hocek: <i>don't let our worlds fall.</i></p>
- <p><b>The Call.</b> The Human, Hocek and Avari navies together are far smaller than the armada, and there is no time to build more ships. So Humanity's leader spoke to every world: the professional fleet is going, nobody will be drafted, and no ship will be taken by force. But any ship that can help, whether merchant, courier, yacht, freighter or repair tender, is asked to come. That was five weeks ago. You answered.</p>
- <p class="muted">Who were you before that day, and why did you go? That is what you are about to find out.</p>
+ return `<div class="frame cbp cbintro"><h3>The galaxy in 2264</h3>${gm()?'<p><button class="btn small alt" data-act="cbEditText" data-k="loreText">Edit this text</button></p>':''}
+ ${cbMd(cbLoreText())}
  ${can?'<button class="btn alt" data-act="cbIntroBack">Back</button> <button class="btn" data-act="cbIntro">Create my Traveller</button>':''}</div>`}
