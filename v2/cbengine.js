@@ -41,7 +41,7 @@ function setChar(S,c,v,why){
  S.chars[c]=v;if(why)log(S,`${c} is now ${v} (${why}).`);if(c==='SOC')rpBracketCheck(S)}
 function rpFor(S,soc){const t=CB_T.rerollStart;let p=2;for(const [mx,v] of t){p=v;if(soc<=mx)break}return p+(S.species==='Human'?1:0)}
 function rpBracketCheck(S){if(!S.rpStart)return;const p=rpFor(S,S.chars.SOC);if(p>S.rpBracket){S.rp+=p-S.rpBracket;log(S,`SOC rose into a higher bracket: +${p-S.rpBracket} Reroll Point${p-S.rpBracket>1?'s':''}.`);S.rpBracket=p}}
-function addAssoc(S,type,n=1,note=''){for(let i=0;i<n;i++)S.assoc.push({id:'a'+S.assoc.length,type,note,term:S.term});log(S,`Gained ${n>1?n+' ':'a'+(/^[AE]/.test(type)?'n ':' ')}${type}${n>1?'s':''}${note?' ('+note+')':''}.`)}
+function addAssoc(S,type,n=1,note=''){for(let i=0;i<n;i++)S.assoc.push({id:'a'+S.assoc.length,type,note,term:S.term,roll:S.rolls.length-1});log(S,`Gained ${n>1?n+' ':'a'+(/^[AE]/.test(type)?'n ':' ')}${type}${n>1?'s':''}${note?' ('+note+')':''}.`)}
 
 /* ---------- skills ---------- */
 /* split "A or B" at the top level (not inside brackets) */

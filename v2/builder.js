@@ -56,28 +56,38 @@ function cbGateOpen(c){const G=cbGroup(c);if(cbSet().gateOverride&&!c.test)retur
  return c.test||S.filter(s=>s.species!=='Human').length<=2}
 const cbHash=o=>JSON.stringify(o);
 /* the skill package as a shared state worked out from everyone's votes, claims and approvals */
-function cbPkg(c){const G=cbGroup(c).filter(x=>!x.missing),all=cbGroup(c);const n=all.length;
+/* seeded shuffle, so simulated players pick the same way on every screen */
+function cbRng(seed){let h=2166136261;for(const ch of seed)h=Math.imul(h^ch.charCodeAt(0),16777619);return ()=>{h=Math.imul(h^(h>>>15),2246822507);h=Math.imul(h^(h>>>13),3266489909);h^=h>>>16;return (h>>>0)/4294967296}}
+function cbPkg(c){const G=cbGroup(c).filter(x=>!x.missing),all=cbGroup(c);const nVote=all.length;
  const arrived=all.every(x=>!x.missing&&(['package','perks','equip','goal','done'].includes(cbRun(x).S.step)||cbRun(x).S.pkg));
- const st={arrived,G,n,stage:'wait'};if(!arrived)return st;
+ /* the test lab alone plays against four simulated players, so the split feels like a full party */
+ const sim=c.test&&G.length===1;const virt=sim?[1,2,3,4].map(k=>({id:'V'+k,virtual:true,name:'Simulated player '+(k+1)})):[];
+ const P2=[...G,...virt],n=P2.length;
+ const st={arrived,G:P2,real:G,n:nVote,sim,stage:'wait'};if(!arrived)return st;
  if(cbSet().pkgPick&&!c.test)st.winner=cbSet().pkgPick;
  const votes=G.map(x=>x.grp&&x.grp.vote).filter(Boolean);st.votes=votes;
- if(!st.winner){if(votes.length<n){st.stage='vote';return st}
+ if(!st.winner){if(votes.length<nVote){st.stage='vote';return st}
   const tally={};for(const v of votes)tally[v]=(tally[v]||0)+1;const max=Math.max(...Object.values(tally)),lead=Object.keys(tally).filter(k=>tally[k]===max);st.tally=tally;
   if(lead.length===1)st.winner=lead[0];
-  else if(lead.length===2&&n===5&&max===2){const odd=G.find(x=>!lead.includes(x.grp.vote));st.tie={lead,by:odd.id};if(odd.grp.tie&&lead.includes(odd.grp.tie))st.winner=odd.grp.tie;else{st.stage='tie';return st}}
+  else if(lead.length===2&&nVote===5&&max===2){const odd=G.find(x=>!lead.includes(x.grp.vote));st.tie={lead,by:odd.id};if(odd.grp.tie&&lead.includes(odd.grp.tie))st.winner=odd.grp.tie;else{st.stage='tie';return st}}
   else{st.stage='split';st.lead=lead;return st}}
  const skills=CB_T.packages[st.winner];st.skills=skills;let remaining=skills.map((s,i)=>i);const got={};G.forEach(x=>got[x.id]={skills:[],points:0});
  for(let round=1;round<20;round++){
   const pool=remaining.map(i=>'s'+i);if(remaining.length<n)for(let k=0;k<n-remaining.length;k++)pool.push('p'+k);
-  const claims={};let complete=true;const used=new Set();
-  for(const x of G){const v=x.grp&&x.grp.claims&&x.grp.claims[round];if(v&&(pool.includes(v)||v==='x')&&(v==='x'||!used.has(v))){claims[x.id]=v;if(v!=='x')used.add(v)}else complete=false}
-  st.round=round;st.pool=pool;st.claims=claims;
-  if(!complete){st.stage='claim';return st}
-  const h=cbHash(claims);const okAll=n===1||G.every(x=>x.grp&&x.grp.ok&&x.grp.ok[round]===h);st.h=h;
+  const claims={};let complete=true;const used=new Set();st.round=round;st.pool=pool;st.claims=claims;
+  if(sim){const rnd=cbRng(c.id+st.winner+round+(c.A.length>0?c.A[0].at||'':''));const order=P2.map(x=>x.id).sort(()=>0).map(id=>({id,r:rnd()})).sort((a,b)=>a.r-b.r).map(x=>x.id);
+   const me=G[0];const mv=me.grp&&me.grp.claims&&me.grp.claims[round];
+   for(const id of order){if(id===me.id){if(mv&&(pool.includes(mv)||mv==='x')&&!used.has(mv)){claims[id]=mv;if(mv!=='x')used.add(mv)}else{complete=false;break}continue}
+    const free=pool.filter(v=>!used.has(v));const pick=free[Math.floor(rnd()*free.length)];claims[id]=pick;used.add(pick)}
+   if(!complete){st.stage='claim';return st}}
+  else{for(const x of G){const v=x.grp&&x.grp.claims&&x.grp.claims[round];if(v&&(pool.includes(v)||v==='x')&&(v==='x'||!used.has(v))){claims[x.id]=v;if(v!=='x')used.add(v)}else complete=false}
+   if(!complete){st.stage='claim';return st}}
+  const h=cbHash(claims);const okAll=G.length===1||G.every(x=>x.grp&&x.grp.ok&&x.grp.ok[round]===h);st.h=h;
   if(!okAll){st.stage='approve';return st}
   for(const x of G){const v=claims[x.id];if(v[0]==='s')got[x.id].skills.push(skills[+v.slice(1)]);else if(v[0]==='p')got[x.id].points++}
   remaining=remaining.filter(i=>!Object.values(claims).includes('s'+i));if(!remaining.length)break}
  st.stage='done';st.got=got;return st}
+const cbWho=(P,id)=>{const x=(P.G||[]).find(y=>y.id===id);return x?(x.virtual?x.name:cbName(x)):''};
 /* runs on the owner's device after every change: opens gates, finishes connections */
 function cbAuto(){if(CBV.busy)return;CBV.busy=true;try{
  for(const c of cbList()){if(c.player!==cbMyId())continue;const st=cbRun(c);const p=st.prompt;
@@ -105,7 +115,7 @@ function cbGloss(t){const o=[];for(const [re,x] of CB_GLOSS)if(re.test(t)&&!o.in
 function cbAfter(S,ri){for(const h of S.hist){if(!h)continue;const k=h.lines.findIndex(l=>l.roll===ri);if(k<0)continue;const out=[];for(const l of h.lines.slice(k+1)){if(l.roll!=null)break;if(l.secret)continue;out.push(l.text)}return out}return []}
 function cbRollHTML(r,c,isLast,S){if(!r)return '';const d=r.use===1&&r.rr?r.rr:r.d;const gmRev=gm()&&r.ai!=null?`<button class="btn small alt" data-act="cbRev" data-ai="${r.ai}" title="GM: reverse this roll and everything after it">\u21b6 Reverse</button>`:'';
  if(r.dice==='chars')return `<div class="cbroll"><div class="cbrt">${esc(r.title)}</div><div>${r.d.map((x,i)=>`<span class="cbset${i<2?' boon':''}">${x.map(cbDie).join('')}<b>${r.vals[i]}</b></span>`).join('')}</div><div class="muted small">The first two had a Boon (highest two of three dice).</div>${gmRev}</div>`;
- return `<div class="cbroll ${r.ok===true?'ok':r.ok===false?'bad':''}"><div class="cbrt">${esc(r.title)}</div><div class="cbrd">${d.map(cbDie).join('')}${r.dms.map(x=>`<span class="cbdm">${CB.sgn(x[1])} ${esc(x[0])}</span>`).join('')}<span class="cbtot">= ${r.total}</span>${r.target!=null?`<span class="cbtg">${r.target}+ ${r.ok?'success':'failure'}</span>`:''}</div>${r.rr?`<div class="muted small">Rerolled for ${r.cost} point${r.cost>1?'s':''}: first ${r.d.join('+')}, then ${r.rr.join('+')}. Kept the ${r.use===1?'second':'first'}.</div>`:''}${S?cbMeant(S,S.rolls.indexOf(r)):''}${S&&c?cbNoteBox(c,r):''}${gmRev}</div>`}
+ return `<div class="cbroll ${r.ok===true?'ok':r.ok===false?'bad':''}"><div class="cbrt">${esc(r.title)}</div><div class="cbrd">${d.map(cbDie).join('')}${r.dms.map(x=>`<span class="cbdm">${CB.sgn(x[1])} ${esc(x[0])}</span>`).join('')}<span class="cbtot">= ${r.total}</span>${r.target!=null?`<span class="cbtg">${r.target}+ ${r.ok?'success':'failure'}</span>`:''}</div>${r.rr?`<div class="muted small">Rerolled for ${r.cost} point${r.cost>1?'s':''}: first ${r.d.join('+')}, then ${r.rr.join('+')}. Kept the ${r.use===1?'second':'first'}.</div>`:''}${S?cbMeant(S,S.rolls.indexOf(r)):''}${S&&c?cbNoteBox(c,r)+cbAssocBoxes(c,S,S.rolls.indexOf(r)):''}${gmRev}</div>`}
 function cbMeant(S,ri){const L=cbAfter(S,ri);if(!L.length)return '';const g=cbGloss(L.join(' '));return `<div class="cbmeant"><b>What it means</b><ul>${L.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>${g.length?`<p class="muted small">${g.map(esc).join('<br>')}</p>`:''}</div>`}
 function cbOpt(o,dis,sel){const d=dis||o.disabled;return `<button class="cbopt${sel?' sel':''}" data-act="cbSel" data-v="${esc(JSON.stringify(o.v))}" ${d?'disabled':''}><b>${esc(o.label)}</b>${o.desc?`<span>${esc(o.desc)}</span>`:''}${o.disabled&&o.why?`<em>${esc(o.why)}</em>`:''}</button>`}
 function cbPromptHTML(c,st){const p=st.prompt,S=st.S,can=cbCan(c);if(!p)return `<div class="frame cbp"><p class="err">${esc(st.err||'Nothing to do.')}</p></div>`;
@@ -138,10 +148,10 @@ function cbPkgHTML(c,S,can){const P=cbPkg(c);const mine=c.grp||{};
  const label=v=>v==='x'?'Pass':v[0]==='s'?P.skills[+v.slice(1)]+' 1':'+1 perk point';
  const byItem={};for(const [id,v] of Object.entries(P.claims))byItem[v]=id;
  const G=P.G;const myClaim=P.claims[c.id];const valid=v=>v[0]!=='s'||CB.lvl(S,P.skills[+v.slice(1)])<1;const anyValid=P.pool.some(valid);
- const items=P.pool.map(v=>{const who=byItem[v];const lack=G.filter(x=>v[0]==='s'&&CB.lvl(cbRun(x).S,P.skills[+v.slice(1)])<1).map(cbName);
-  return `<button class="cbopt${who===c.id?' sel':''}" data-act="cbClaim" data-v="${v}" ${!can||(who&&who!==c.id)||!valid(v)?'disabled':''}><b>${esc(label(v))}</b><span>${who?'Taken by '+esc(cbName(cbGet(who))):'Free'}</span>${v[0]==='s'?`<span class="muted">Lacking it: ${lack.length?esc(lack.join(', ')):'nobody'}</span>`:''}${!valid(v)?'<em>You already have it at 1 or more</em>':''}</button>`}).join('')+(anyValid?'':`<button class="cbopt${myClaim==='x'?' sel':''}" data-act="cbClaim" data-v="x" ${can?'':'disabled'}><b>Pass</b><span>Nothing left that you lack</span></button>`);
- const appr=P.stage==='approve'?`<p>Everyone has picked. Approve the split to lock it in${P.n>1?`: ${G.filter(x=>x.grp&&x.grp.ok&&x.grp.ok[P.round]===P.h).length} of ${P.n} approved`:''}.</p>${can?`<button class="btn" data-act="cbApprove" ${mine.ok&&mine.ok[P.round]===P.h?'disabled':''}>${mine.ok&&mine.ok[P.round]===P.h?'Approved':'Approve this split'}</button>`:''}`:`<p class="muted">Pick one item each. Changing a pick clears everyone's approval.</p>`;
- return `<h3>${esc(P.winner)} package, round ${P.round}</h3><table class="cbtable">${G.map(x=>`<tr><td>${esc(cbName(x))}</td><td>${P.claims[x.id]?esc(label(P.claims[x.id])):'<span class="muted">picking\u2026</span>'}</td></tr>`).join('')}</table><div class="cbopts">${items}</div>${appr}`}
+ const items=P.pool.map(v=>{const who=byItem[v];const lack=G.filter(x=>!x.virtual&&v[0]==='s'&&CB.lvl(cbRun(x).S,P.skills[+v.slice(1)])<1).map(cbName);
+  return `<button class="cbopt${who===c.id?' sel':''}" data-act="cbClaim" data-v="${v}" ${!can||(who&&who!==c.id)||!valid(v)?'disabled':''}><b>${esc(label(v))}</b><span>${who?'Taken by '+esc(cbWho(P,who)):'Free'}</span>${v[0]==='s'?`<span class="muted">Lacking it: ${lack.length?esc(lack.join(', ')):'nobody'}</span>`:''}${!valid(v)?'<em>You already have it at 1 or more</em>':''}</button>`}).join('')+(anyValid?'':`<button class="cbopt${myClaim==='x'?' sel':''}" data-act="cbClaim" data-v="x" ${can?'':'disabled'}><b>Pass</b><span>Nothing left that you lack</span></button>`);
+ const appr=P.stage==='approve'?`<p>Everyone has picked. Approve the split to lock it in${P.real.length>1?`: ${P.real.filter(x=>x.grp&&x.grp.ok&&x.grp.ok[P.round]===P.h).length} of ${P.real.length} approved`:''}.</p>${can?`<button class="btn" data-act="cbApprove" ${mine.ok&&mine.ok[P.round]===P.h?'disabled':''}>${mine.ok&&mine.ok[P.round]===P.h?'Approved':'Approve this split'}</button>`:''}`:`<p class="muted">Pick one item each. Changing a pick clears everyone's approval.</p>`;
+ return `<h3>${esc(P.winner)} package, round ${P.round}</h3>${P.sim?'<p class="muted small">Test lab: four simulated players take random picks before or after you, like a real party.</p>':''}<table class="cbtable">${G.map(x=>`<tr><td>${esc(x.virtual?x.name:cbName(x))}</td><td>${P.claims[x.id]?esc(label(P.claims[x.id])):'<span class="muted">'+(x.virtual?'waits for you':'picking\u2026')+'</span>'}</td></tr>`).join('')}</table><div class="cbopts">${items}</div>${appr}`}
 
 /* ---------- forms ---------- */
 function cbFormHTML(c,p,S,can){const D=can?'':'disabled';const f=p.f;
@@ -220,12 +230,12 @@ function cbSheetHTML(c,S){const sk=cbSkillList(S);
  <div><h4>Careers</h4><ul class="small">${Object.values(S.careers).concat(S.stints||[]).map(r=>`<li>${esc(CB.CAR[r.id].name)} (${esc((CB.CAR[r.id].assignments.find(a=>a.id===r.asg)||{}).name||'')}): ${r.terms} term${r.terms===1?'':'s'}, ${r.officer?'officer rank '+r.oRank:'rank '+r.rank}</li>`).join('')}</ul>
  ${S.perks.length?`<h4>Perks</h4><p class="small">${S.perks.map(esc).join(', ')} \u00b7 ${S.perkPts} unspent point${S.perkPts===1?'':'s'}</p>`:''}
  ${Object.keys(S.talents).length?`<h4>Talents</h4><p class="small">${Object.entries(S.talents).map(([k,v])=>`${k} ${v}`).join(', ')}</p>`:''}
- ${S.assoc.length?`<h4>Contacts, Allies, Rivals and Enemies</h4><ul class="small">${S.assoc.map(a=>`<li>${esc(a.type)}${a.note?': '+esc(a.note):''} <span class="muted">(term ${a.term})</span></li>`).join('')}</ul>`:''}
+ ${cbAssocSheet(c,S)}
  ${S.conns.length?`<h4>Connections</h4><p class="small">${S.conns.map(x=>`${esc(cbName(cbGet(x.with))||x.with)}: ${esc(x.skill)}`).join(', ')}</p>`:''}
  <h4>Money</h4><p class="small">Cash Cr${S.cash.toLocaleString('en-US')} \u00b7 Requisition Chits ${S.chits}${S.pension?` \u00b7 pension Cr${S.pension.toLocaleString('en-US')}/yr`:''}${S.debt?` \u00b7 debt Cr${S.debt.toLocaleString('en-US')}`:''}${S.wayfarer?' \u00b7 Wayfarers\u2019 Circle Full Member':' \u00b7 Wayfarers\u2019 Circle Call Token'}</p>
  <h4>Gear</h4><p class="small">${S.items.map(i=>esc(i.name)+(i.sig?' (signature: '+esc(i.note)+')':'')).concat(S.equip.map(e=>esc(e.name))).join(', ')||'None'}</p>
  ${S.holdings.length?`<h4>Holdings</h4><p class="small">${S.holdings.map(h=>`${esc(h.name)}: Cr${h.weekly.toLocaleString('en-US')} a week`).join('; ')}</p>`:''}
- <h4>Why I answered the Call</h4><p class="small">${esc(S.goal)}</p></div></div></div>`}
+ </div></div></div>`}
 function cbBirthYear(S){if(!S.birth)return null;const after=S.birth.m>CB.CALL.m||(S.birth.m===CB.CALL.m&&S.birth.d>CB.CALL.d);return CB.CALL.y-S.age-(after?1:0)}
 
 function renderBuilder(){const tabs=cbTabs();if(!CBV.tab||!tabs.some(t=>t.id===CBV.tab))CBV.tab=(tabs.find(t=>t.mine)||tabs[0]||{}).id;
@@ -243,8 +253,9 @@ function renderBuilder(){const tabs=cbTabs();if(!CBV.tab||!tabs.some(t=>t.id===C
  else{const pre=body;const st=cbRun(c),S=st.S;const lastR=S.rolls[S.rolls.length-1];const lastA=c.A.length-1;
   const rr=lastR&&lastR.ai===lastA&&c.A[lastA]&&c.A[lastA].t==='roll'&&!c.A[lastA].rr&&lastR.rrCost&&cbCan(c)&&S.step!=='done'?`<button class="btn small alt" data-act="cbReroll" ${S.rp<lastR.rrCost?'disabled':''}>Reroll for ${lastR.rrCost} Reroll Point${lastR.rrCost>1?'s':''} (${S.rp} left)</button>`:'';
   const helpB=cbCan(c)&&!gm()?`<button class="btn small alt" data-act="cbHelp">${c.help&&!c.help.done?'Help requested\u2026':'Ask the GM for help'}</button>`:gm()&&c.help&&!c.help.done?`<button class="btn small" data-act="cbHelpDone">Help request: mark done</button>`:'';
-  const views=S.done?`<div class="cbtabs"><button class="chip" aria-pressed="${CBV.view!=='sheet'}" data-act="cbView" data-v="build">Builder</button><button class="chip" aria-pressed="${CBV.view==='sheet'}" data-act="cbView" data-v="sheet">Character sheet</button></div>`:'';
-  if(S.done&&CBV.view==='sheet')body=pre+views+cbSheetHTML(c,S)+cbStoryHTML(c,S);
+  const exp=`<button class="btn small alt" data-act="cbExport">Export as text</button>`;
+  const views=S.done?`<div class="cbtabs"><button class="chip" aria-pressed="${CBV.view!=='sheet'}" data-act="cbView" data-v="build">Builder</button><button class="chip" aria-pressed="${CBV.view==='sheet'}" data-act="cbView" data-v="sheet">Character sheet</button>${exp}</div>`:`<div class="cbtabs">${exp}</div>`;
+  if(S.done&&CBV.view==='sheet')body=pre+views+cbSheetHTML(c,S)+cbStoryEditHTML(c,S);
   else body=`${pre}${views}<div class="cbwrap"><aside><div class="cbrp"><b>${S.rp}</b><span>Reroll Points left</span><em>1D roll: 1 point \u00b7 2D roll: 2 points</em></div>${cbRail(S)}${helpB?`<p>${helpB}</p>`:''}</aside><main>${st.err?`<p class="err">${esc(st.err)}</p>`:''}${lastR&&S.step!=='done'?cbRollHTML(lastR,c,lastR.ai===lastA,S)+(rr?`<p>${rr}</p>`:''):''}${cbPromptHTML(c,st)}${cbConnHTML(c,S)}${cbHistHTML(c,S)}</main><aside>${cbSummary(c,S)}</aside></div>`}
  view('builder',head('Character builder','Build your Traveller term by term. Watch anyone else\u2019s build from their tab.')+tabH+gmTools+body);
  if(c){const st=cbRun(c);if(st.prompt&&st.prompt.k==='form'&&st.prompt.f==='leftover')cbLoDraw(st.S)}}
@@ -253,6 +264,7 @@ function cbLoDraw(S){const L=$('cbLoList');if(!L)return;const spent=cbLo.reduce(
 page('builder','Builder',renderBuilder,{acts:{
  cbTab:el=>{CBV.tab=el.dataset.v;CBV.view='build';render()},
  cbView:el=>{CBV.view=el.dataset.v;render()},
+ cbExport:()=>cbExport(cbGet(CBV.tab)),
  cbNoteEd:async el=>{const c=cbGet(CBV.tab);if(!cbCan(c))return;const k=el.dataset.k;const v=await textDlg('Story note','What happened, in your own words',(c.story||{})[k]||'');if(v===null)return;c.story=c.story||{};if(v.trim())c.story[k]=v.trim();else delete c.story[k];cbSave();render()},
  cbStart:()=>{if(!cbOwn(CBV.tab))return;if(DB.locked&&!gm())return toast('The hub is locked.');cbNew(CBV.tab);cbLo=[];cbSave();render()},
  cbRoll:()=>cbRoll(cbGet(CBV.tab)),
@@ -375,7 +387,7 @@ function cbNoteBox(c,r){if(!cbMajor(r))return '';const k=cbNoteKey(r),t=(c.story
  if(!cbCan(c))return t?`<div class="cbnote">\u270e ${esc(t)}</div>`:'';
  return `<label class="cbnotein"><span>Story note <span class="muted small">(optional: what happened, in your own words)</span></span><textarea class="cbNoteIn" data-k="${esc(k)}" rows="2" placeholder="What was this moment like for your character?">${esc(t)}</textarea></label>`}
 let cbNoteT=null;
-document.addEventListener('input',e=>{const el=e.target;if(!el.classList||!el.classList.contains('cbNoteIn'))return;const c=cbGet(CBV.tab);if(!cbCan(c))return;c.story=c.story||{};const v=el.value;if(v.trim())c.story[el.dataset.k]=v;else delete c.story[el.dataset.k];clearTimeout(cbNoteT);cbNoteT=setTimeout(()=>{persist();if(typeof schedulePush==='function')schedulePush(300)},600)});
+document.addEventListener('input',e=>{const el=e.target;if(!el.classList)return;const box=el.classList.contains('cbNoteIn')?'story':el.classList.contains('cbAsIn')?'who':null;if(!box)return;const c=cbGet(CBV.tab);if(!cbCan(c))return;c[box]=c[box]||{};const v=el.value;if(v.trim())c[box][el.dataset.k]=v;else delete c[box][el.dataset.k];clearTimeout(cbNoteT);cbNoteT=setTimeout(()=>{persist();if(typeof schedulePush==='function')schedulePush(300)},600)});
 /* the notes in order, term by term */
 function cbStory(c,S){const st=c.story||{};const out=[];
  for(const h of S.hist){if(!h)continue;const notes=[];for(const l of h.lines){if(l.roll==null)continue;const r=S.rolls[l.roll];if(!r)continue;const t=st[cbNoteKey(r)];if(t)notes.push({t,title:r.title})}
@@ -384,3 +396,35 @@ function cbStory(c,S){const st=c.story||{};const out=[];
  return out}
 function cbStoryHTML(c,S){const s=cbStory(c,S);if(!s.length&&!S.goal)return '';
  return `<div class="frame cbstory"><h3>${esc(S.name)}'s story</h3>${s.map(x=>`<h4>${esc(x.head)}</h4>${x.notes.map(n=>`<p>${esc(n.t)}</p>`).join('')}`).join('')}${S.goal?`<h4>Answering the Call</h4><p>${esc(S.goal)}</p>`:''}${cbCan(c)?`<p class="muted small">Edit a note from its roll in the History.</p>`:''}</div>`}
+
+/* who a Contact, Ally, Rival or Enemy is: a short line, written when they appear or later on the sheet */
+const cbAsKey=a=>`${a.id}:${a.term}`;
+function cbAssocBoxes(c,S,ri){const L=S.assoc.filter(a=>a.roll===ri);if(!L.length)return '';const can=cbCan(c),W=c.who||{};
+ return L.map(a=>can?`<label class="cbnotein"><span>Who is your new ${esc(a.type)}? <span class="muted small">(a name and a line about them)</span></span><input class="cbAsIn" data-k="${esc(cbAsKey(a))}" value="${esc(W[cbAsKey(a)]||'')}" placeholder="e.g. Sgt. Varo, my academy mentor"></label>`:W[cbAsKey(a)]?`<div class="cbnote">${esc(a.type)}: ${esc(W[cbAsKey(a)])}</div>`:'').join('')}
+function cbAssocSheet(c,S){if(!S.assoc.length)return '';const can=cbCan(c),W=c.who||{};
+ return `<h4>Contacts, Allies, Rivals and Enemies</h4><ul class="small cbaslist">${S.assoc.map(a=>`<li><b>${esc(a.type)}</b>${a.note?' <span class="muted">('+esc(a.note)+')</span>':''} <span class="muted">term ${a.term}</span>${can?`<input class="cbAsIn" data-k="${esc(cbAsKey(a))}" value="${esc(W[cbAsKey(a)]||'')}" placeholder="Who are they?">`:W[cbAsKey(a)]?': '+esc(W[cbAsKey(a)]):''}</li>`).join('')}</ul>`}
+/* the story on the sheet: every note can be edited, and every term can take extra notes */
+function cbStoryEditHTML(c,S){const st=c.story||{},can=cbCan(c),B=cbBirthYear(S);
+ const terms=S.hist.filter(h=>h&&h.term!=='end');
+ const blocks=terms.map(h=>{const tl=(S.tl||[]).find(x=>x.n===h.term);const yrs=B&&typeof h.term==='number'&&h.term>0?` (${B+18+4*(h.term-1)}\u2013${B+22+4*(h.term-1)})`:'';
+  const notes=h.lines.filter(l=>l.roll!=null&&S.rolls[l.roll]&&cbMajor(S.rolls[l.roll])).map(l=>({k:cbNoteKey(S.rolls[l.roll]),title:S.rolls[l.roll].title}));
+  const tk='term:'+h.term,body=[];
+  for(const n of notes){if(can)body.push(`<label class="cbnotein"><span class="muted small">${esc(n.title)}</span><textarea class="cbNoteIn" data-k="${esc(n.k)}" rows="2">${esc(st[n.k]||'')}</textarea></label>`);else if(st[n.k])body.push(`<p>${esc(st[n.k])}</p>`)}
+  if(can)body.push(`<label class="cbnotein"><span class="muted small">More about this ${h.term?'term':'background'}</span><textarea class="cbNoteIn" data-k="${tk}" rows="2" placeholder="Fill in anything the rolls did not cover">${esc(st[tk]||'')}</textarea></label>`);else if(st[tk])body.push(`<p>${esc(st[tk])}</p>`);
+  if(!body.length)return '';return `<details class="cbsterm"${notes.some(n=>st[n.k])||st[tk]?' open':''}><summary><b>${esc(h.title)}${tl?': '+esc(tl.label):''}${yrs}</b></summary>${body.join('')}</details>`}).join('');
+ return `<div class="frame cbstory"><h3>${esc(S.name)}'s story</h3>${can?'<p class="muted small">Notes save as you type. Open a term to add to it.</p>':''}${blocks}${S.goal?`<h4>Answering the Call</h4><p>${esc(S.goal)}</p>`:''}</div>`}
+/* the whole build as a text file */
+function cbExportText(c,S){const L=[];const B=cbBirthYear(S),st=c.story||{},W=c.who||{};
+ L.push(`${S.name}`,`${S.species}, age ${S.age}${S.birth?`, born ${S.birth.d}/${S.birth.m}/${B}`:''}. Played by ${cbPlayerName(c.player)}.`,'');
+ if(Object.keys(S.chars).length)L.push(CB.CHS.map(x=>`${x} ${S.chars[x]}`).join('  ')+(S.psi.awake?`  PSI ${S.psi.psi}`:''),'');
+ L.push('SKILLS',cbSkillList(S).map(([k,v])=>`${k} ${v}`).join(', ')||'None','');
+ if(Object.keys(S.talents).length)L.push('TALENTS',Object.entries(S.talents).map(([k,v])=>`${k} ${v}`).join(', '),'');
+ const car=Object.values(S.careers).concat(S.stints||[]);if(car.length)L.push('CAREERS',...car.map(r=>`${CB.CAR[r.id].name} (${(CB.CAR[r.id].assignments.find(a=>a.id===r.asg)||{}).name||''}): ${r.terms} terms, ${r.officer?'officer rank '+r.oRank:'rank '+r.rank}`),'');
+ if(S.perks.length)L.push('PERKS',S.perks.join(', ')+` (${S.perkPts} unspent)`,'');
+ if(S.assoc.length)L.push('CONTACTS, ALLIES, RIVALS AND ENEMIES',...S.assoc.map(a=>`${a.type}${W[cbAsKey(a)]?': '+W[cbAsKey(a)]:''} (term ${a.term})`),'');
+ L.push('MONEY AND GEAR',`Cash Cr${S.cash.toLocaleString('en-US')}, Requisition Chits ${S.chits}${S.debt?`, debt Cr${S.debt.toLocaleString('en-US')}`:''}${S.pension?`, pension Cr${S.pension.toLocaleString('en-US')}/yr`:''}`,S.items.map(i=>i.name).concat(S.equip.map(e=>e.name)).concat(S.holdings.map(h=>`Holding (${h.name})`)).join(', ')||'No gear','');
+ const sto=[];for(const h of S.hist){if(!h||h.term==='end')continue;const t=[];for(const l of h.lines){if(l.roll==null)continue;const r=S.rolls[l.roll];if(r&&st[cbNoteKey(r)])t.push(st[cbNoteKey(r)])}if(st['term:'+h.term])t.push(st['term:'+h.term]);if(t.length)sto.push(`${h.title}`,...t,'')}
+ if(sto.length||S.goal)L.push('STORY','',...sto,S.goal?'Answering the Call':'',S.goal||'','');
+ L.push('CREATION HISTORY','');for(const h of S.hist){if(!h)continue;L.push(h.title.toUpperCase());for(const l of h.lines){if(l.secret&&!(cbCan(c)||gm()))continue;L.push('- '+l.text+(l.secret&&(cbCan(c)||gm())?' '+l.secret:''));const r=l.roll!=null?S.rolls[l.roll]:null;if(r&&st[cbNoteKey(r)])L.push('    Note: '+st[cbNoteKey(r)])}L.push('')}
+ return L.join('\n')}
+function cbExport(c){const S=cbRun(c).S;const blob=new Blob([cbExportText(c,S)],{type:'text/plain'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`${(S.name||'Character').replace(/[^A-Za-z0-9 _-]/g,'')} - character.txt`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
