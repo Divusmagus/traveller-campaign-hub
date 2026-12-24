@@ -515,3 +515,5 @@ div.ebar{display:flex;align-items:center;gap:6px}div.ebar .grow{flex:1}div.ebar 
 .shrollany{margin-left:8px;vertical-align:middle}.shrollany svg{width:14px;height:14px}
 .shrolls{padding-left:18px}.shrolls li{margin:3px 0}
 .shbig{font-size:56px;font-weight:700;text-align:center;margin:4px 0}.shc{text-align:center}
+.shco{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--ac);border-radius:6px;padding:0 6px;color:var(--ac);font-size:12px}.shco svg{width:12px;height:12px}
+.shcolink{flex:1 1 220px}
