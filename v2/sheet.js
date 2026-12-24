@@ -109,6 +109,7 @@ function shHTML(c,can){const h=c.sh,p=shPlayer(c),E=can&&SHV.edit,age=shAge(h),d
    :`<li><b>${esc(r.name)}</b>${r.asg?' ('+esc(r.asg)+')':''}: ${r.terms} term${r.terms===1?'':'s'}, ${esc(r.rank)}</li>`).join('')||'<li class="muted">No careers</li>'}</ul>${E?`<button class="btn small alt" data-act="shAddRow" data-l="careers">Add a career</button>`:''}`;
  const perks=`<ul class="small shperks">${h.perks.map((n,i)=>{const P=shPerk(n);return `<li><details><summary><b>${esc(n)}</b>${P?` <span class="muted">${esc(P.skill)} ${P.lvl} \u00b7 ${P.cost} pt${P.cost===1?'':'s'}</span>`:''}${E?` <button class="btn small alt" data-act="shDelPerk" data-i="${i}" aria-label="Remove ${esc(n)}">\u00d7</button>`:''}</summary>${P?`<p>${esc(P.text)}</p>`:'<p class="muted">Not in the perk list.</p>'}</details></li>`}).join('')||'<li class="muted">No perks yet</li>'}</ul>
   <p class="small"><b>${h.perkPts}</b> unspent perk point${h.perkPts===1?'':'s'} banked${E&&gm()?` \u00b7 set to ${shIn(['perkPts'],h.perkPts,{t:'num',min:0,max:99,label:'Perk points',cls:'shnum'})}`:''}</p>
+  ${!E?`<div class="row">${can?`<button class="btn small" data-act="shBuyPerk" ${h.perkPts>0?'':'disabled'}>Buy a perk</button>`:''}${gm()?`<button class="btn small alt" data-act="shAward">Award perk points</button>`:''}</div>`:''}
   ${E&&gm()?`<div class="row"><input id="shNewPerk" list="shPerkList" placeholder="Add a perk (GM)" maxlength="60"><datalist id="shPerkList">${(CB_T.perks||[]).map(p=>`<option value="${esc(p.name)}">`).join('')}</datalist><button class="btn small" data-act="shAddPerk">Add perk</button></div>`:''}`;
  const tal=Object.entries(h.talents);/* talents roll with PSI */
  const pc=shPsiCur(h),pm=+h.psi.psi||0;
@@ -218,11 +219,29 @@ function shDmgRoll(c,g){const m=/^(\d+)D6?(?:([+\-\u2212])(\d+))?$/i.exec(g.dmg|
  c.shRolls=(c.shRolls||[]).concat([r]).slice(-30);cbSave();
  if(typeof r20Say==='function')r20Say('rolls',`${who}: ${g.name} damage`,`${g.dmg}: ${d.join('+')}${add?' '+CB.sgn(add):''} = ${total}`,{gm:!!c.test,roll:{dice:raw,parts:add?[[add,'bonus']]:[[0,'no DMs']],total,who,effect:'Damage',rest:g.traits||''}});
  render();dialog(g.name+' damage',`<p class="shbig">${total}</p><p class="shc">${esc(g.dmg)}: ${d.join(' + ')}${add?' '+CB.sgn(add):''}</p>${g.traits?`<p class="shc muted small">${esc(g.traits)}</p>`:''}`,[{label:'Close',value:null}])}
+/* perks a sheet can buy now: the builder's prerequisite rules, cost within the banked points */
+function shPerkChoices(h){const S={skills:h.skills,perks:h.perks};return (CB_T.perks||[]).filter(pk=>!h.perks.includes(pk.name)).map(pk=>({pk,ok:cbPerkOK(S,pk,[]),cost:pk.cost<=h.perkPts}))}
+/* a finished study period raises the skill on the sheet (a new speciality also brings its base skill at 0) */
+function shStudy(c,skill,level){if(!c||!c.sh)return false;const k=String(skill).trim().replace(/\s+/g,' ');if(!k)return false;const m=/^(.+?)\s*\((.+)\)$/.exec(k);
+ const base=m?(Object.keys(CB_T.skills).find(x=>x.toLowerCase()===m[1].toLowerCase())||m[1]):(Object.keys(CB_T.skills).find(x=>x.toLowerCase()===k.toLowerCase())||k);
+ const key=m?`${base} (${m[2].charAt(0).toUpperCase()+m[2].slice(1)})`:base;const hit=Object.keys(c.sh.skills).find(x=>x.toLowerCase()===key.toLowerCase())||key;
+ if(!cbCan(c))return false;if(m&&!(base in c.sh.skills))shPut(c.sh,['skills',base],0);
+ const old=c.sh.skills[hit];c.shLog=c.shLog||[];c.shLog.push({id:uid(),at:Date.now(),by:cbMyId(),label:`Study: ${hit} ${level}`,path:['skills',hit],old:old===undefined?null:old,had:old!==undefined,nw:level,has:true});
+ c.sh.skills[hit]=Math.max(+old||0,level);shToSt(c);cbSave();return true}
 const moneyStr=n=>'Cr'+Math.round(+n||0).toLocaleString('en-US');
 const shVal=(has,v)=>!has?'none':v==null?'none':typeof v==='object'?(Array.isArray(v)?v.length+' items':'\u2026'):String(v);
 
 page('sheets','Sheets',renderSheets,{acts:{
  shPic(b){showPic(b.dataset.u,b.dataset.c)},
+ async shBuyPerk(){const c=cbGet(SHV.tab);if(!c||!cbCan(c))return;const h=c.sh,L=shPerkChoices(h),by={};for(const x of L)(by[x.pk.skill]=by[x.pk.skill]||[]).push(x);
+  const v=await dialog('Buy a perk',`<p class="small">You have <b>${h.perkPts}</b> perk point${h.perkPts===1?'':'s'}. A level 1 perk needs the skill at 1; a level 3 perk needs 3 levels (specialities add up) and that skill's level 1 perk.</p><label class="check"><input type="checkbox" id="pkAll" onchange="document.querySelectorAll('.pkno').forEach(e=>e.hidden=!this.checked)"> Show perks I can't take yet</label>
+   <div class="shpkl">${Object.keys(by).sort().map(sk=>by[sk].map(x=>`<label class="cbopt ${x.ok&&x.cost?'':'pkno'}" ${x.ok&&x.cost?'':'hidden'}><b><input type="radio" name="pkR" value="${esc(x.pk.name)}" ${x.ok&&x.cost?'':'disabled'}> ${esc(x.pk.name)}</b><span class="muted small">${esc(x.pk.skill)} ${x.pk.lvl} \u00b7 ${x.pk.cost} point${x.pk.cost===1?'':'s'}${!x.ok?' \u00b7 needs '+esc(x.pk.skill)+' '+x.pk.lvl+(x.pk.lvl===3?' and its level 1 perk':''):!x.cost?' \u00b7 not enough points':''}</span><span class="small">${esc(x.pk.text)}</span></label>`).join('')).join('')||'<p class="muted">No perks left to take.</p>'}</div>`,
+   [{label:'Cancel',cls:'alt',value:null},{label:'Buy',value:()=>{const r=document.querySelector('input[name=pkR]:checked');if(!r){toast('Choose a perk.');return KEEP}return r.value}}]);
+  if(!v)return;const c2=cbGet(SHV.tab),pk=(CB_T.perks||[]).find(x=>x.name===v);if(!c2||!pk||pk.cost>c2.sh.perkPts)return;
+  shSet(c2,['perks'],[...c2.sh.perks,pk.name],`Bought perk ${pk.name} (${pk.cost} point${pk.cost===1?'':'s'})`);shSet(c2,['perkPts'],c2.sh.perkPts-pk.cost,`Perk points ${c2.sh.perkPts} \u2192 ${c2.sh.perkPts-pk.cost} (${pk.name})`)},
+ async shAward(){const c=cbGet(SHV.tab);if(!c||!gm())return;const v=await dialog('Award perk points',`<div class="row"><label class="f">Points<input id="awN" type="number" min="1" max="20" step="1" value="1"></label><label class="f grow">What for<input id="awW" maxlength="120" placeholder="e.g. Held the line at Teyara"></label></div><p class="muted small">Negative amounts take points away.</p>`,[{label:'Cancel',cls:'alt',value:null},{label:'Award',value:()=>({n:Math.round(+$('awN').value||0),w:$('awW').value.trim()})}]);
+  if(!v||!v.n)return;const c2=cbGet(SHV.tab),n=Math.max(0,c2.sh.perkPts+v.n);shSet(c2,['perkPts'],n,`${v.n>0?'Awarded':'Removed'} ${Math.abs(v.n)} perk point${Math.abs(v.n)===1?'':'s'}${v.w?': '+v.w:''}`);
+  if(typeof r20Say==='function'&&v.n>0)r20Say('other',`${c2.sh.name}: +${v.n} perk point${v.n===1?'':'s'}`,v.w||'Awarded by the GM',{gm:!!c2.test})},
  shCash(b){const c=cbGet(SHV.tab);if(!c)return;const li=shLockerIdx(c);if(li<0)return;LOCKER_ACTS.lkCredit({dataset:{owner:String(li),pre:'sh'}},+b.dataset.s)},
  shGearEd(b){const c=cbGet(SHV.tab);if(c&&cbCan(c))shGearDlg(c,+b.dataset.i)},
  shGearDel(b){const c=cbGet(SHV.tab);if(!c)return;const L=c.sh.gear.slice(),x=L.splice(+b.dataset.i,1)[0];if(x)shSet(c,['gear'],L,'Removed '+x.name)},

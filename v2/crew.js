@@ -36,6 +36,8 @@ page('studies','Studies',()=>{
   if(!ok){commit(`${p.name} failed an Education roll in ${p.skill}; the period was not earned${r}`);return}
   p.periods++;if(p.periods<studyNeed(p)){commit(`${p.name} passed an Education roll in ${p.skill}: period ${p.periods} of ${studyNeed(p)}${r}`);return}
   const wasUntrained=p.level<0;p.level=wasUntrained?0:p.level+1;p.periods=0;
+  /* a hub character sheet is updated straight away */
+  const hc=typeof cbGet==='function'&&cbGet(p.id);if(hc&&hc.sh&&typeof shStudy==='function'&&shStudy(hc,p.skill,p.level)){commit(`${p.name} ${wasUntrained?'is now trained in':'completed training in'} ${p.skill}: level ${p.level}, updated on the character sheet${r}`);toast(`${p.name} reached ${p.skill} ${p.level}. The sheet is updated; spare weeks carry over.`);return}
   if(wasUntrained){commit(`${p.name} is now trained in ${p.skill} (level 0): untick Untrained for it on the character sheet${r}`);toast(`${p.name} is now trained in ${p.skill}. Update the sheet.`)}
   else{commit(`${p.name} completed training in ${p.skill}: raise it to level ${p.level} on the character sheet${r}`);toast(`${p.name} reached ${p.skill} ${p.level}. Update the sheet; spare weeks carry over.`)}},
  advance(){if(!can('advanceTime'))return;const n=num('advW');if(!Number.isSafeInteger(n)||n<1||n>10000)return toast('Enter whole weeks from 1 to 10,000.');DB.players.forEach(p=>{if(p.skill.trim())p.weeks+=n});commit(`Advanced active studies by ${n} week${n>1?'s':''}`)}}});
