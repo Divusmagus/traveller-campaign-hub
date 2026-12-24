@@ -131,6 +131,7 @@ const shVal=(has,v)=>!has?'none':v==null?'none':typeof v==='object'?(Array.isArr
 
 page('sheets','Sheets',renderSheets,{acts:{
  shPic(b){showPic(b.dataset.u,b.dataset.c)},
+ cbStoryEd(b){cbStoryEd(b)},
  async shAddPic(){const c=cbGet(SHV.tab);if(!c||!cbCan(c))return;const u=await uploadPicture('chars');if(!u)return;const c2=cbGet(SHV.tab);if(c2)shSet(c2,['pics'],[...(c2.sh.pics||[]),{u,c:''}],'Added a picture')},
  async shPortrait(){const c=cbGet(SHV.tab);if(!c||!cbCan(c))return;const u=await uploadPicture('chars');if(!u)return;const c2=cbGet(SHV.tab);if(c2){shSet(c2,['pics'],[...(c2.sh.pics||[]),{u,c:'Portrait'}],'Added a picture');shSet(c2,['pic'],u,'New portrait')}},
  shPicPortrait(b){const c=cbGet(SHV.tab);if(!c)return;const m=(c.sh.pics||[])[+b.dataset.i];if(m)shSet(c,['pic'],m.u,'New portrait')},

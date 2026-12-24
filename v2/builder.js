@@ -268,6 +268,7 @@ function renderBuilder(){if(typeof shEnsure==='function')setTimeout(shEnsure,0);
 function cbLoDraw(S){const L=$('cbLoList');if(!L)return;const spent=cbLo.reduce((t,x)=>t+cbLoCost(S,x),0);L.innerHTML=cbLo.map((x,i)=>`<li>${esc(x.t==='skill'?`${x.skill} to ${x.to}`:x.t==='psi'?'PSI +1':x.t==='perk'?'1 perk point':x.t==='one'?(x.pick==='contact'?'A Contact':'Cr5,000'):`${CB.CAR[x.career].name} benefit row ${x.row+1}: ${CB.CAR[x.career].muster.ben[x.row]}`)} (${cbLoCost(S,x)}) <button class="lnk" data-act="cbLoDel" data-i="${i}">remove</button></li>`).join('');$('cbLoMsg').textContent=`${spent} of ${S.rp} points spent.`}
 
 page('builder','Builder',renderBuilder,{acts:{
+ cbStoryEd,
  cbTab:el=>{CBV.tab=el.dataset.v;CBV.view='build';render()},
  cbView:el=>{CBV.view=el.dataset.v;render()},
  cbEditText:async el=>{if(!gm())return;const k=el.dataset.k;const def=k==='introText'?CB_INTRO_DEFAULT:CB_LORE_DEFAULT;const cur=cbSet()[k]||def;
@@ -416,15 +417,20 @@ function cbAssocBoxes(c,S,ri){const L=S.assoc.filter(a=>a.roll===ri);if(!L.lengt
 function cbAssocSheet(c,S){if(!S.assoc.length)return '';const can=cbCan(c),W=c.who||{};
  return `<h4>Contacts, Allies, Rivals and Enemies</h4><ul class="small cbaslist">${S.assoc.map(a=>`<li><b>${esc(a.type)}</b>${a.note?' <span class="muted">('+esc(a.note)+')</span>':''} <span class="muted">term ${a.term}</span>${can?`<input class="cbAsIn" data-k="${esc(cbAsKey(a))}" value="${esc(W[cbAsKey(a)]||'')}" placeholder="Who are they?">`:W[cbAsKey(a)]?': '+esc(W[cbAsKey(a)]):''}</li>`).join('')}</ul>`}
 /* the story on the sheet: every note can be edited, and every term can take extra notes */
-function cbStoryEditHTML(c,S){const st=c.story||{},can=cbCan(c),B=cbBirthYear(S);
+function cbStoryEditHTML(c,S){const st=c.story||{},can=cbCan(c),B=cbBirthYear(S);CBV.storyEd=CBV.storyEd||{};const ed=can&&CBV.storyEd[c.id];
  const terms=S.hist.filter(h=>h&&h.term!=='end');
- const blocks=terms.map(h=>{const tl=(S.tl||[]).find(x=>x.n===h.term);const yrs=B&&typeof h.term==='number'&&h.term>0?` (${B+18+4*(h.term-1)}\u2013${B+22+4*(h.term-1)})`:'';
+ const parts=terms.map(h=>{const tl=(S.tl||[]).find(x=>x.n===h.term);const yrs=B&&typeof h.term==='number'&&h.term>0?` (${B+18+4*(h.term-1)}\u2013${B+22+4*(h.term-1)})`:'';
   const notes=h.lines.filter(l=>l.roll!=null&&S.rolls[l.roll]&&cbMajor(S.rolls[l.roll])).map(l=>({k:cbNoteKey(S.rolls[l.roll]),title:S.rolls[l.roll].title}));
-  const tk='term:'+h.term,body=[];
-  for(const n of notes){if(can)body.push(`<label class="cbnotein"><span class="muted small">${esc(n.title)}</span><textarea class="cbNoteIn" data-k="${esc(n.k)}" rows="2">${esc(st[n.k]||'')}</textarea></label>`);else if(st[n.k])body.push(`<p>${esc(st[n.k])}</p>`)}
-  if(can)body.push(`<label class="cbnotein"><span class="muted small">More about this ${h.term?'term':'background'}</span><textarea class="cbNoteIn" data-k="${tk}" rows="2" placeholder="Fill in anything the rolls did not cover">${esc(st[tk]||'')}</textarea></label>`);else if(st[tk])body.push(`<p>${esc(st[tk])}</p>`);
-  if(!body.length)return '';return `<details class="cbsterm"${notes.some(n=>st[n.k])||st[tk]?' open':''}><summary><b>${esc(h.title)}${tl?': '+esc(tl.label):''}${yrs}</b></summary>${body.join('')}</details>`}).join('');
- return `<div class="frame cbstory"><h3>${esc(S.name)}'s story</h3>${can?'<p class="muted small">Notes save as you type. Open a term to add to it.</p>':''}${blocks}${S.goal?`<h4>Answering the Call</h4><p>${esc(S.goal)}</p>`:''}</div>`}
+  return {h,head:`${h.title}${tl?': '+tl.label:''}${yrs}`,notes,tk:'term:'+h.term}});
+ let body;
+ if(ed){body=parts.map(({h,head,notes,tk})=>{const b=notes.map(n=>`<label class="cbnotein"><span class="muted small">${esc(n.title)}</span><textarea class="cbNoteIn" data-k="${esc(n.k)}" rows="2">${esc(st[n.k]||'')}</textarea></label>`);
+   b.push(`<label class="cbnotein"><span class="muted small">More about this ${h.term?'term':'background'}</span><textarea class="cbNoteIn" data-k="${tk}" rows="2" placeholder="Fill in anything the rolls did not cover">${esc(st[tk]||'')}</textarea></label>`);
+   return `<details class="cbsterm"${notes.some(n=>st[n.k])||st[tk]?' open':''}><summary><b>${esc(head)}</b></summary>${b.join('')}</details>`}).join('')+(S.goal?`<h4>Answering the Call</h4><p>${esc(S.goal)}</p>`:'');
+  body=`<p class="muted small">Notes save as you type. Open a term to add to it.</p>${body}`}
+ else{const paras=parts.map(({head,notes,tk})=>{const t=notes.map(n=>(st[n.k]||'').trim()).concat([(st[tk]||'').trim()]).filter(Boolean).map(x=>/[.!?\u2026"'\u201d)]$/.test(x)?x:x+'.').join(' ');return t?`<p class="cbsthead">${esc(head)}</p><p class="cbstp">${esc(t)}</p>`:''}).join('');
+  body=(paras||S.goal)?paras+(S.goal?`<p class="cbsthead">Answering the Call</p><p class="cbstp">${esc(S.goal)}</p>`:''):'<p class="muted">No story written yet.</p>'}
+ return `<div class="frame cbstory"><h3>${esc(S.name)}'s story</h3>${body}${can?`<div class="acts"><button class="btn small ${ed?'':'alt'}" data-act="cbStoryEd" data-id="${esc(c.id)}">${ed?'Done editing':'Edit the story'}</button></div>`:''}</div>`}
+function cbStoryEd(b){CBV.storyEd=CBV.storyEd||{};const id=b.dataset.id;CBV.storyEd[id]=!CBV.storyEd[id];if(!CBV.storyEd[id]){persist();if(typeof schedulePush==='function')schedulePush(50)}render()}
 /* the whole build as a text file */
 function cbExportText(c,S){const L=[];const B=cbBirthYear(S),st=c.story||{},W=c.who||{};
  L.push(`${S.name}`,`${S.species}, age ${S.age}${S.birth?`, born ${S.birth.d} ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][S.birth.m-1]} ${B}`:''}. Played by ${cbPlayerName(c.player)}.`,'');
