@@ -114,7 +114,7 @@ function shHTML(c,can){const h=c.sh,p=shPlayer(c),E=can&&SHV.edit,age=shAge(h),d
   <ul class="small">${log.slice(0,120).map(e=>`<li><span class="muted">${esc(new Date(e.at).toLocaleString())} \u00b7 ${esc(shWho(e.by))}</span> ${esc(e.label)}${e.path&&e.path.length&&!e.undoOf?` <span class="muted">(${esc(shVal(e.had,e.old))} \u2192 ${esc(shVal(e.has,e.nw))})</span>`:''}${shUndone(c,e)?' <span class="muted">\u00b7 undone</span>':''}${shCanUndo(c,e)?` <button class="btn small alt" data-act="shUndo" data-id="${e.id}">Undo</button>`:''}</li>`).join('')||'<li class="muted">No changes yet</li>'}</ul></details>`;
  return `<div class="frame shsheet">${tools}${header}
   ${shSec('Characteristics',chars)}
-  <div class="grid2">${shSec('Skills',skills)}<div>${shSec('Careers',careers)}${shSec('Perks',perks)}</div></div>
+  <div class="grid2">${shSec('Skills',skills,shSkillTotal(h))}<div>${shSec('Careers',careers)}${shSec('Perks',perks)}</div></div>
   ${psi}
   <div class="grid2">${shSec('Contacts, Allies, Rivals and Enemies',assoc)}${shSec('Money',mon)}</div>
   ${shSec('Gear',gear)}
@@ -123,6 +123,9 @@ function shHTML(c,can){const h=c.sh,p=shPlayer(c),E=can&&SHV.edit,age=shAge(h),d
 function shPicsHTML(c,can,E){const L=(c.sh.pics||[]).filter(m=>okPic(m.u));
  return `${L.length?`<div class="shpics">${L.map((m,i)=>`<figure><img src="${esc(m.u)}" alt="${esc(m.c||'')}" loading="lazy" data-act="shPic" data-u="${esc(m.u)}" data-c="${esc(m.c||'')}">${E?`${shIn(['pics',i,'c'],m.c,{label:'Caption',max:120,ph:'Caption'})}<div class="row"><button class="btn small alt" data-act="shPicPortrait" data-i="${i}">Use as portrait</button><button class="btn small alt" data-act="shDelRow" data-l="pics" data-i="${i}" aria-label="Remove picture">\u00d7</button></div>`:m.c?`<figcaption>${esc(m.c)}</figcaption>`:''}</figure>`).join('')}</div>`:'<p class="muted small">No pictures yet.</p>'}
  ${can?`<button class="btn small" data-act="shAddPic">Upload a picture</button> <span class="muted small">Art, gear, places, people: anything for this character.</span>`:''}`}
+/* Core Rulebook: total skill levels never above 3 × (INT + EDU) */
+function shSkillTotal(h){const t=Object.values(h.skills).reduce((a,v)=>a+Math.max(0,+v||0),0),cap=3*((+h.chars.INT||0)+(+h.chars.EDU||0));
+ return ` <span class="small ${t>cap?'bad':'muted'}" title="Core Rulebook: a Traveller's total skill levels can never be more than 3 \u00d7 (INT + EDU). New skills past the limit can only be learned at level 0.">${t} of ${cap} levels${t>cap?' (over the limit)':''}</span>`}
 const moneyStr=n=>'Cr'+Math.round(+n||0).toLocaleString('en-US');
 const shVal=(has,v)=>!has?'none':v==null?'none':typeof v==='object'?(Array.isArray(v)?v.length+' items':'\u2026'):String(v);
 
