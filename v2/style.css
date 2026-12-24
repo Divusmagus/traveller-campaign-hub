@@ -528,3 +528,10 @@ div.ebar{display:flex;align-items:center;gap:6px}div.ebar .grow{flex:1}div.ebar 
 .shenc.enc{color:#ffb84a}.shenc.enc .shencbar i{background:#ffb84a}.shenc.over{color:var(--bad,#ff4a55)}.shenc.over .shencbar i{background:#ff4a55}
 .shlocker{margin-top:8px}.shlocker summary{cursor:pointer}
 .shcash{font-size:18px;font-weight:700;color:var(--ink)}
+/* compendium */
+.cpbar{margin:6px 0}.cpgroup{margin:16px 0 6px;font-size:15px;letter-spacing:.06em}
+.cpgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px}
+.cpcard{border:1px solid var(--line2);border-radius:9px;background:#0c1720;padding:8px 10px}.cpcard.cphid{opacity:.6;border-style:dashed}
+.cphead{all:unset;cursor:pointer;display:flex;flex-direction:column;gap:2px;width:100%}.cphead b{color:var(--ink)}.cphead:hover b{color:var(--cyan)}
+.cpstat{margin:4px 0 0;color:var(--mute)}.cpbody{margin-top:6px;border-top:1px solid var(--line);padding-top:6px}.cpbody p{margin:4px 0}
+.cpimg{max-width:100%;max-height:200px;border-radius:7px;display:block;margin:4px 0}

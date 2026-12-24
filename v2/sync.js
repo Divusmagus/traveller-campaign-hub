@@ -13,7 +13,7 @@ const PREF_KEY='traveller-hub-v2-me';
 const DOC_KEYS={ship:['calendar','locked','players','fuel','hull','credits','items','lockers','pay','ship','travelLog','loadout','crits','shield'],
  live:['travel','repair','trade','quote','scoop','salvage','survey','drawings','usage','r20'],
  notes:['notes'],
- rules:['mapV','set','perms','cats','cb','species','terr','territory','folders','unplaced','music','icons','iconRules'],
+ rules:['mapV','set','perms','cats','cb','cpx','species','terr','territory','folders','unplaced','music','icons','iconRules'],
  gm:['encounters','ships','fleet','encLog','combat'],
  lore:['lore'],
  front:['front']};
