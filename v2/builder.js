@@ -425,7 +425,7 @@ function cbStoryEditHTML(c,S){const st=c.story||{},can=cbCan(c),B=cbBirthYear(S)
  return `<div class="frame cbstory"><h3>${esc(S.name)}'s story</h3>${can?'<p class="muted small">Notes save as you type. Open a term to add to it.</p>':''}${blocks}${S.goal?`<h4>Answering the Call</h4><p>${esc(S.goal)}</p>`:''}</div>`}
 /* the whole build as a text file */
 function cbExportText(c,S){const L=[];const B=cbBirthYear(S),st=c.story||{},W=c.who||{};
- L.push(`${S.name}`,`${S.species}, age ${S.age}${S.birth?`, born ${S.birth.d}/${S.birth.m}/${B}`:''}. Played by ${cbPlayerName(c.player)}.`,'');
+ L.push(`${S.name}`,`${S.species}, age ${S.age}${S.birth?`, born ${S.birth.d} ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][S.birth.m-1]} ${B}`:''}. Played by ${cbPlayerName(c.player)}.`,'');
  if(Object.keys(S.chars).length)L.push(CB.CHS.map(x=>`${x} ${S.chars[x]}`).join('  ')+(S.psi.awake?`  PSI ${S.psi.psi}`:''),'');
  L.push('SKILLS',cbSkillList(S).map(([k,v])=>`${k} ${v}`).join(', ')||'None','');
  if(Object.keys(S.talents).length)L.push('TALENTS',Object.entries(S.talents).map(([k,v])=>`${k} ${v}`).join(', '),'');
