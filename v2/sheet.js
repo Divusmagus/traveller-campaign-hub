@@ -86,7 +86,7 @@ function renderSheets(){setTimeout(shEnsure,0);const tabs=shTabs();if(!SHV.tab||
  view('sheets',head('Character sheets','Each character\u2019s full sheet. The hub copy is the master copy: rolls on the hub use these characteristics and skills. Players edit their own sheet; the GM can edit and undo anything.')+tabH+body)}
 
 function shHTML(c,can){const h=c.sh,p=shPlayer(c),E=can&&SHV.edit,age=shAge(h),dmg=k=>{const s=p&&pSt(p);return s&&s.c[k]?Math.max(0,+s.c[k].i||0):0};
- const tools=can?`<div class="acts shtools"><button class="btn small ${E?'':'alt'}" data-act="shEdit">${E?'Done editing':'Edit sheet'}</button>${gm()?`<button class="btn small alt" data-act="shRebuild">Rebuild from the Builder</button>`:''}</div>`:'';
+ const tools=(p&&typeof dmgPrefHTML==='function'?`<div class="shopts">${dmgPrefHTML(p)}</div>`:'')+(can?`<div class="acts shtools"><button class="btn small ${E?'':'alt'}" data-act="shEdit">${E?'Done editing':'Edit sheet'}</button>${gm()?`<button class="btn small alt" data-act="shRebuild">Rebuild from the Builder</button>`:''}</div>`:'');
  const pu=okPic(h.pic)?h.pic:p&&okPic(p.pic)?p.pic:'',pic=`<div class="shpicbox">${pu?`<img class="shpic" src="${esc(pu)}" alt="Portrait of ${esc(h.name)}" data-act="shPic" data-u="${esc(pu)}" data-c="${esc(h.name)}">`:can?'<div class="shpic shnopic">No portrait</div>':''}${can?`<button class="btn small alt" data-act="shPortrait">${pu?'Change portrait':'Upload portrait'}</button>`:''}</div>`;
  const born=h.birth?`born ${h.birth.d} ${SH_MON[h.birth.m-1]} ${h.birth.y}`:'';
  const header=`<div class="shhead">${pic}<div class="grow">
@@ -233,6 +233,7 @@ const shVal=(has,v)=>!has?'none':v==null?'none':typeof v==='object'?(Array.isArr
 
 page('sheets','Sheets',renderSheets,{acts:{
  shPic(b){showPic(b.dataset.u,b.dataset.c)},
+ dmgPref(el){setDmgPref(el)},
  shGoPay(){go('pay')},
  shFromCp(){if(typeof CPV!=='undefined'){CPV.cat='weapon';CPV.q=''}go('compendium')},
  async shBuyPerk(){const c=cbGet(SHV.tab);if(!c||!cbCan(c))return;const h=c.sh,L=shPerkChoices(h),by={};for(const x of L)(by[x.pk.skill]=by[x.pk.skill]||[]).push(x);

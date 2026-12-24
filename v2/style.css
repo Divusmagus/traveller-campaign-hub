@@ -547,3 +547,7 @@ div.ebar{display:flex;align-items:center;gap:6px}div.ebar .grow{flex:1}div.ebar 
 .paysec{margin:18px 0 8px;font-size:16px;letter-spacing:.06em}
 .inccard h4{margin:12px 0 4px}.inctab{width:100%}.inctab td{padding:4px 6px;vertical-align:middle}.inctab .btn{margin:1px}
 .incdue{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;padding-top:8px;border-top:1px solid var(--line)}
+.sctab{width:100%}.sctab td{padding:3px 4px}.sctab input{width:100%;min-height:38px}.sctab td.n input{width:120px}
+.hopts{font-size:12px;width:100%}.hopts summary{cursor:pointer;color:#7f95a2}.hopts .f{margin-top:4px}.hopts select{min-height:36px;font-size:14px}.hopts p{margin:2px 0 0}
+.shopts{float:left;max-width:260px}.shopts .hopts{border:1px solid var(--line);border-radius:7px;padding:4px 8px}
+.sctab td:first-child{min-width:150px;width:100%}.sctab td.n input{width:96px}.sctab td.n{white-space:nowrap}

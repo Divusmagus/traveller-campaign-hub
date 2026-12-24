@@ -58,7 +58,7 @@ page('pay','Pay',()=>{const P=DB.pay,w=payWeeks(),owed=payOwed();
  <div class="card"><h3>Payroll invoices</h3><div class="list">${P.invoices.slice().reverse().map(x=>`<div class="item"><h4>Invoice · ${esc(longDate(x.endDay,x.start))}</h4><div class="meta">Pay period ${esc(longDate(x.startDay,x.start))} to ${esc(longDate(x.endDay,x.start))} · ${x.weeks} week${x.weeks===1?'':'s'} at ${money(x.rate)}</div><p>Base ${money(x.base)} · bonuses ${money(x.bonus)} · <b>${money(x.perPlayer)} per player</b> × ${x.crew}</p>${x.missions&&x.missions.length?`<p class="small muted">Bonuses: ${x.missions.map(esc).join(', ')}</p>`:''}<p class="small muted">Recorded ${esc(new Date(x.paidAt).toLocaleString())}</p></div>`).join('')||'<p class="empty">No payouts yet.</p>'}</div></div></div>`+incomeHTML())},{acts:{
  async pay(){if(!can('payCrew'))return;const owed=payOwed(),w=payWeeks(),n=DB.players.length;if(!owed)return;if(!await confirmDlg('Pay all crew',`Pay ${money(owed)} to each of ${n} crew members (${money(owed*n)} in total)? Unpaid salary is cleared and completed bonuses are marked paid.`,'Pay'))return;
   const ms=unpaidMissions();DB.pay.invoices.push({id:uid(),start:DB.calendar.start,startDay:DB.pay.from||0,endDay:DB.calendar.day,weeks:w,rate:DB.set.salary,base:DB.pay.accrued+w*DB.set.salary,bonus:payBonus(),perPlayer:owed,crew:n,missions:ms.map(m=>m.title),paidAt:new Date().toISOString()});
-  DB.players.forEach(p=>p.credits+=owed);DB.pay.paid.push(...ms.map(m=>m.id));DB.pay.accrued=0;DB.pay.last+=w*7;DB.pay.from=DB.calendar.day;commit(`Paid ${money(owed)} military pay to each of ${n} crew members`)},
+  DB.players.forEach(p=>p.credits+=owed);DB.pay.paid.push(...ms.map(m=>m.id));DB.pay.accrued=0;DB.pay.last+=w*7;DB.pay.from=DB.calendar.day;const sc=typeof scSettle==='function'?scSettle():'';commit(`Paid ${money(owed)} military pay to each of ${n} crew members${sc?'; '+sc:''}`)},
  rate(){if(!gmOK())return;const r=num('payRate');if(!Number.isSafeInteger(r)||r<0)return toast('Enter a whole number of credits, zero or more.');setSalary(r);commit('Set weekly military pay to '+money(r))}}});
 
 /* ---------- personal passive income and debts (from the hub character sheets) ----------
@@ -111,7 +111,7 @@ const INCOME_ACTS={
   r20Mute++;try{commit(`${h.name} paid ${money(pay)} towards ${d.name}`)}finally{r20Mute--}shSet(c,['debts',i,'owed'],(+d.owed||0)-pay,`Paid ${money(pay)} towards ${d.name}`)},
  incPay(b){const c=cbGet(b.dataset.c);if(!c||!incCan(c))return;const r=incPayOut(c);if(r)commit('Passive income paid out: '+r)},
  async incPayAll(){if(!incCan())return;const L=incChars().filter(c=>incDue(incFix(c.sh)).w);if(!L.length)return;if(!await confirmDlg('Pay out everyone\u2019s income',L.map(c=>`${c.sh.name}: ${money(incDue(c.sh).net)}`).join('\n'),'Pay out'))return;
-  const r=L.map(incPayOut).filter(Boolean);if(r.length)commit('Passive income paid out: '+r.join('; '))}};
+  const r=L.map(incPayOut).filter(Boolean);const sc=typeof scSettle==='function'?scSettle():'';if(r.length||sc)commit(['Passive income paid out: '+r.join('; '),sc].filter(Boolean).join('; '))}};
 
 Object.assign(ACTS.pay,INCOME_ACTS);
 /* personal notes */

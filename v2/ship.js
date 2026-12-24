@@ -268,6 +268,32 @@ page('treasury','Treasury',()=>{const n=DB.players.length;
  async payout(){if(!can('creditPayout'))return;const a=num('tEach'),to=$('tTo').value,list=to==='all'?DB.players:[DB.players[+to]];if(!posInt(a))return toast('Enter a positive whole payout.');const tot=a*list.length;if(tot>DB.credits)return toast('That needs '+money(tot)+'; the treasury holds '+money(DB.credits)+'.');
   if(!await confirmDlg('Confirm payout',`Pay ${money(a)} to ${to==='all'?'each of '+list.length+' crew members':list[0].player}, ${money(tot)} in total?`,'Pay'))return;list.forEach(p=>p.credits+=a);DB.credits-=tot;commit(`Paid ${money(a)} from ship funds to ${to==='all'?'every crew member':list[0].player}`)}}});
 
+/* weekly ship costs (hired crew, services) and crew debts (loans for upgrades), paid from the treasury
+   whenever pay is paid out (Pay page) or with Pay now. DB.shipCosts: {costs:[{id,name,weekly}], debts:[{id,name,owed,weekly}], last:day} */
+const SC=()=>{let x=DB.shipCosts;if(!x||typeof x!=='object')x=DB.shipCosts={costs:[],debts:[],last:DB.calendar.day};x.costs=Array.isArray(x.costs)?x.costs:[];x.debts=Array.isArray(x.debts)?x.debts:[];if(x.last==null)x.last=DB.calendar.day;return x};
+const scWeekly=()=>{const x=SC();return x.costs.reduce((a,c)=>a+(+c.weekly||0),0)+x.debts.filter(d=>+d.owed>0).reduce((a,d)=>a+Math.min(+d.weekly||0,+d.owed||0),0)};
+function scDue(){const x=SC(),w=Math.max(0,Math.floor((DB.calendar.day-x.last)/7)),costs=w*x.costs.reduce((a,c)=>a+(+c.weekly||0),0),pays=x.debts.map(d=>Math.min(+d.owed||0,w*(+d.weekly||0)));return {w,costs,pays,total:costs+pays.reduce((a,b)=>a+b,0)}}
+/* pay the unpaid weeks from the treasury; returns a history line, or '' when nothing is due */
+function scSettle(){const x=SC(),D=scDue();if(!D.w)return '';if(!D.total){x.last+=D.w*7;return ''}DB.credits-=D.total;x.debts.forEach((d,i)=>{d.owed=Math.max(0,(+d.owed||0)-D.pays[i])});x.last+=D.w*7;
+ return `ship weekly costs for ${D.w} week${D.w===1?'':'s'}: ${money(D.total)} from the treasury${DB.credits<0?' (the treasury is now overdrawn)':''}`}
+const scOK=()=>can('creditAdjust');
+page('shipcosts','Weekly costs and debts',()=>{const x=SC(),D=scDue(),ok=scOK(),d=ok?'':'disabled',debt=x.debts.reduce((a,b)=>a+(+b.owed||0),0);
+ view('shipcosts',head('Weekly costs and debts','Hired crew, services and loan repayments the ship pays every week. They come out of the treasury whenever pay is paid out on the Pay page, or with Pay now.')+`
+ <div class="card"><div class="row"><div class="grow"><small class="muted">Every week</small><div class="big">${money(scWeekly())}</div></div><div class="grow"><small class="muted">Unpaid</small><div class="big">${money(D.total)}</div><span class="muted small">${D.w} week${D.w===1?'':'s'} since the last payment</span></div>${debt?`<div class="grow"><small class="muted">Still owed</small><div class="big bad">${money(debt)}</div></div>`:''}</div>
+  <div class="acts"><button class="btn" data-act="scPay" ${ok&&D.w?'':'disabled'}>Pay now from the treasury</button></div></div>
+ <div class="grid2"><div class="card"><h3>Weekly costs</h3><p class="muted small">Wages for crew hired onto the ship, berthing, services: anything paid every week.</p>
+  <table class="sctab"><tbody>${x.costs.map((c,i)=>`<tr><td><input data-on="scSet" data-l="costs" data-i="${i}" data-f="name" maxlength="80" value="${esc(c.name)}" ${d} aria-label="Cost"></td><td class="n"><input type="number" min="0" step="1" data-on="scSet" data-l="costs" data-i="${i}" data-f="weekly" value="${+c.weekly||0}" ${d} aria-label="Credits a week"></td><td class="n">${ok?`<button class="btn small alt" data-act="scDel" data-l="costs" data-i="${i}" aria-label="Remove">\u00d7</button>`:''}</td></tr>`).join('')||'<tr><td class="muted" colspan="3">None</td></tr>'}</tbody></table>
+  ${ok?`<button class="btn small alt" data-act="scAdd" data-l="costs">Add a weekly cost</button>`:''}</div>
+ <div class="card"><h3>Ship debts</h3><p class="muted small">Loans the crew took out together, such as for upgrades. Set a weekly payment and it is paid off over time.</p>
+  <table class="sctab"><thead><tr><th>Owed to</th><th class="n">Owed</th><th class="n">Weekly payment</th><th></th></tr></thead><tbody>${x.debts.map((c,i)=>`<tr><td><input data-on="scSet" data-l="debts" data-i="${i}" data-f="name" maxlength="80" value="${esc(c.name)}" ${d} aria-label="Owed to"></td><td class="n"><input type="number" min="0" step="1" data-on="scSet" data-l="debts" data-i="${i}" data-f="owed" value="${+c.owed||0}" ${d} aria-label="Owed"></td><td class="n"><input type="number" min="0" step="1" data-on="scSet" data-l="debts" data-i="${i}" data-f="weekly" value="${+c.weekly||0}" ${d} aria-label="Weekly payment"></td><td class="n">${ok?`<button class="btn small alt" data-act="scExtra" data-i="${i}" ${+c.owed?'':'disabled'}>Pay extra</button><button class="btn small alt" data-act="scDel" data-l="debts" data-i="${i}" aria-label="Remove">\u00d7</button>`:''}</td></tr>`).join('')||'<tr><td class="muted" colspan="4">None</td></tr>'}</tbody></table>
+  ${ok?`<button class="btn small alt" data-act="scAdd" data-l="debts">Add a debt</button>`:''}</div></div>`)},{acts:{
+ scSet(el){if(!scOK())return;const x=SC(),it=x[el.dataset.l][+el.dataset.i];if(!it)return;const f=el.dataset.f;if(f==='name'){const v=el.value.trim();if(!v)return render();it.name=v}else it[f]=Math.max(0,Math.round(+el.value||0));commit(`Ship ${el.dataset.l==='costs'?'weekly cost':'debt'} ${it.name}: ${f==='name'?'renamed':f+' '+money(it[f])}`)},
+ scAdd(b){if(!scOK())return;const x=SC(),l=b.dataset.l;x[l].push(l==='costs'?{id:uid(),name:'Hired crew member',weekly:0}:{id:uid(),name:'Loan',owed:0,weekly:0});commit(`Added a ship ${l==='costs'?'weekly cost':'debt'}`)},
+ async scDel(b){if(!scOK())return;const x=SC(),l=b.dataset.l,it=x[l][+b.dataset.i];if(!it||!await confirmDlg('Remove',`Remove ${it.name}?`,'Remove',true))return;x[l].splice(+b.dataset.i,1);commit(`Removed ship ${l==='costs'?'weekly cost':'debt'} ${it.name}`)},
+ async scPay(){if(!scOK())return;const D=scDue();if(!D.w)return;if(!await confirmDlg('Pay weekly costs',`Pay ${money(D.total)} from the treasury for ${D.w} week${D.w===1?'':'s'}? The treasury holds ${money(DB.credits)}.`,'Pay'))return;const t=scSettle();commit(t?'Paid '+t:'Weekly costs brought up to date')},
+ async scExtra(b){if(!scOK())return;const x=SC(),it=x.debts[+b.dataset.i];if(!it)return;const v=await textDlg('Pay extra on '+it.name,`Amount from the treasury (${money(DB.credits)} available, ${money(it.owed)} owed)`,String(Math.min(+it.owed||0,Math.max(0,DB.credits))),'number');if(v==null)return;
+  const n=Math.min(Math.round(+v),+it.owed||0);if(!(n>0))return toast('Enter a positive amount.');if(n>DB.credits)return toast('The treasury only holds '+money(DB.credits)+'.');DB.credits-=n;it.owed-=n;commit(`Paid ${money(n)} extra towards ship debt ${it.name}`)}}});
+
 /* hull and repairs */
 function repairCost(type,h,e,s){if(type==='hull'){if(!Number.isSafeInteger(h)||h<10||h%10)return {error:'Enter a positive multiple of 10 Hull points (1 ton of parts per 10 Hull).'};return {tons:h/10,desc:`${h} Hull restored (Routine 6+ Mechanic, 1 hour per point; 1 ton of spare parts per 10 Hull)`}}
  if(!Number.isInteger(e)||!Number.isInteger(s)||s<1||s>6)return {error:'Enter a whole-number Effect and a Severity from 1 to 6.'};const adj=e-s;if(adj<1)return {error:'Effect minus Severity is below 1. The rules give no parts cost, so the GM decides.'};return {tons:roundT((6-Math.min(6,adj))*.2),desc:`Critical hit repair: Effect ${e} − Severity ${s} = ${adj} (Engineer or Mechanic, 1D hours)`}}
@@ -295,8 +321,9 @@ page('hull','Hull & Repairs',()=>{const S=DB.set,hp=100*DB.hull/S.hullMax,R=DB.r
   let left=c.tons;for(const x of DB.items.filter(x=>x.category==='repair')){const n=Math.min(left,x.tons);x.tons=roundT(x.tons-n);left=roundT(left-n)}DB.items=DB.items.filter(x=>x.category!=='repair'||x.tons>=.01);
   if(R.type==='hull')DB.hull=Math.min(DB.set.hullMax,DB.hull+R.h);commit(`${c.desc}; used ${fmt(c.tons)} t of spare parts`)}}});
 
-comboPage('stores','Quartermaster','The ship\'s money and shared gear: the treasury and the communal locker. Personal credits and lockers are on the Crew page.',[
+comboPage('stores','Quartermaster','The ship\'s money and shared gear: the treasury, weekly costs and debts, and the communal locker. Personal credits and lockers are on the Crew page.',[
  {id:'treasury',title:'Treasury',sub:()=>money(DB.credits)},
+ {id:'shipcosts',title:'Weekly costs and debts',sub:()=>{const t=scWeekly();return t?money(t)+' a week':'none'}},
  {id:'lockers',title:'Communal locker',sub:()=>{const n=(DB.lockers||[]).filter(x=>x.owner==='communal').length;return n+' item'+(n===1?'':'s')}}]);
 
 /* ---- critical hits ----
