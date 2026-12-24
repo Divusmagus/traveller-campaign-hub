@@ -404,7 +404,7 @@ function* muster(S,cid){const c=CAR[cid],cr=S.careers[cid];const n=benRolls(S,ci
 /* ---------- the whole creation ---------- */
 function* flow(S,C){
  S.step='identity';
- let a=yield formP('identity','Name and species');S.name=a.name;S.species=a.species;log(S,`${a.name}, ${a.species}.`);
+ let a=yield formP('identity','Name and species');S.name=a.name;S.species=a.species;S.fv=+a.fv||1;log(S,`${a.name}, ${a.species}.`);
  if(a.quick){for(const c of CHS)S.chars[c]=7;S.age=30;S.careerTerms=3;S.term=3;S.quick=true;for(const k of ['Gun Combat','Pilot','Electronics','Medic'])S.skills[k]=0;log(S,'Quick test character: all characteristics 7, straight to the group steps.');S.step='leftover';
   while(true){const g=yield {k:'wait',gate:'package',title:'Skill package'};if(g.t==='gate'){S.pkg=g.v;break}}
   if(S.pkg)for(const s of S.pkg.skills||[])yield* gainSkill(S,s,1);S.step='done';S.done=true;while(true)yield {k:'done',title:'Finished (test)'}}
@@ -437,10 +437,12 @@ function* flow(S,C){
     {const f=freshFor(S.termsDone);opts.push({v:'finish',label:S.termsDone?'Finish: stop here and answer the Call':'Answer the Call at 18',desc:`You are ${S.age}.${f?` Fresh Start: +${f.perks} perk points, ${f.chars} characteristic point${f.chars>1?'s':''}, inheritance DM+${f.dm}${S.termsDone?'':', Raw Talent'}.`:''}`,group:'Finish'})}}}
   let path;
   if(forced){path=forced.draft?'draft':'car:'+forced.career;log(S,'This term is decided for you.')}
+  /* newer characters (fv 2): staying in a career was already chosen at the end of the last term, so no one-option screen */
+  else if(S.fv>=2&&S.cur&&opts.length===1&&opts[0].v==='cont')path='cont';
   else{const banner=!S.cur&&S.banner;S.banner=null;path=yield choice(S.cur?'Next term':'Start a new term',opts,{kind:'path',banner,text:S.cur?'':`Term ${S.term+1}. You are ${S.age}.`})}
   if(path==='finish')break;
-  if(path==='cont'&&S.cur&&S.careers[S.cur.career].asg){const c=CAR[S.cur.career];if(c.flags.changeAsg==='same'&&c.assignments.length>1){const v=yield choice('Change assignment?',[{v:'',label:'Stay in '+c.assignments.find(x=>x.id===S.careers[c.id].asg).name},...c.assignments.filter(x=>x.id!==S.careers[c.id].asg&&(!x.species||x.species.includes(S.species))).map(x=>({v:x.id,label:'Try for '+x.name,desc:'Qualification roll; keep your rank'}))]);
-   if(v){const q=c.qual[0];const rr=yield* roll(S,`Change to ${c.assignments.find(x=>x.id===v).name}`,'2D',{dms:[[q.c,dm(S.chars[q.c])]],target:q.t});if(rr.ok){S.careers[c.id].asg=v;S.cur.asg=v;log(S,'Assignment changed.')}}}}
+  if(path==='cont'&&S.cur&&S.careers[S.cur.career].asg){const c=CAR[S.cur.career];if(c.flags.changeAsg==='same'&&c.assignments.length>1){const v=S.fv>=2?(S.wantAsg||''):yield choice('Change assignment?',[{v:'',label:'Stay in '+c.assignments.find(x=>x.id===S.careers[c.id].asg).name},...c.assignments.filter(x=>x.id!==S.careers[c.id].asg&&(!x.species||x.species.includes(S.species))).map(x=>({v:x.id,label:'Try for '+x.name,desc:'Qualification roll; keep your rank'}))]);
+   S.wantAsg=null;if(v){const q=c.qual[0];const rr=yield* roll(S,`Change to ${c.assignments.find(x=>x.id===v).name}`,'2D',{dms:[[q.c,dm(S.chars[q.c])]],target:q.t});if(rr.ok){S.careers[c.id].asg=v;S.cur.asg=v;log(S,'Assignment changed.')}}}}
   S.term++;S.awkPen=false;S.trainPen=false;S.cur&&(S.cur.fresh=false);H(S).title=`Term ${S.term}`;S.eduTriedThisTerm=false;
   // anagathics
   if(S.age>=30&&path!=='car:prisoner'){const v=yield choice('Anagathics this term?',[{v:S.flags.ana?'keep':'no',label:S.flags.ana?'Keep taking them':'No'},S.flags.ana?{v:'stop',label:'Stop taking them',desc:'Immediate ageing roll'}:{v:'start',label:'Try to start (SOC 10+)',desc:'Slows ageing; two survival rolls and 1D \u00d7 Cr200,000 per term'}]);
@@ -469,6 +471,11 @@ function* flow(S,C){
   const cid=S.cur.career;S.mustLeave=false;
   if(res.left){if(S.T.mishapLeave)log(S,'The mishap ends this career.');yield* muster(S,cid)}
   else if(res.mustStay){log(S,'You must stay for another term.')}
+  else if(S.fv>=2){const c=CAR[cid],an=(c.assignments.find(x=>x.id===S.careers[cid].asg)||{}).name,cr=S.careers[cid];
+   const o=[{v:'stay',label:`Stay in the ${c.name}${an?' ('+an+')':''}`,desc:`${cr.terms} term${cr.terms===1?'':'s'} served \u00b7 ${rankTitle(S,cid)}`}];
+   if(c.flags.changeAsg==='same'&&c.assignments.length>1)for(const x of c.assignments)if(x.id!==cr.asg&&(!x.species||x.species.includes(S.species)))o.push({v:'asg:'+x.id,label:`Stay, but try for ${x.name}`,desc:`Qualification roll at the start of next term (${c.qual[0].c} ${c.qual[0].t}+); you keep your rank`});
+   o.push({v:'leave',label:'Leave and muster out'});
+   const v=yield choice('Continue in this career?',o);if(v==='leave')yield* muster(S,cid);else if(v.startsWith('asg:'))S.wantAsg=v.slice(4)}
   else{const v=yield choice('Continue in this career?',[{v:'stay',label:`Stay in the ${CAR[cid].name}`},{v:'leave',label:'Leave and muster out'}]);if(v==='leave')yield* muster(S,cid)}
   S.termsDone++}
  // close out
