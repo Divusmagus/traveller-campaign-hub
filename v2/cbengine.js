@@ -496,7 +496,7 @@ function* flow(S,C){
  S.step='perks';
  S.perkPts=perkPoints(S);const pk=yield formP('perks','Spend perk points',{pts:S.perkPts});S.perks=pk.perks||[];S.perkPts-=pk.spent||0;log(S,`Perks: ${S.perks.length?S.perks.join(', '):'none'}; ${S.perkPts} perk point${S.perkPts===1?'':'s'} kept.`);
  S.step='equip';const eq=yield formP('equip','Starting equipment (up to Cr2,000)',{cash:S.cash});S.equip=eq.items||[];const spent=S.equip.reduce((a,b)=>a+(+b.cost||0),0);S.cash-=spent;log(S,`Equipment bought for Cr${spent.toLocaleString('en-US')}.`);
- S.step='goal';const go=yield formP('goal','Why did you answer the Call?');S.goal=go.goal;S.birth=go.birth;log(S,'Why I answered the Call: '+S.goal);
+ S.step='goal';const go=yield formP('goal','Why did you answer the Call?');S.goal=go.goal;S.birth=go.birth;{const o=go.birth?Math.max(-2,Math.min(2,Math.round(+go.birth.off||0))):0;if(o&&S.age+o>=18){S.age+=o;log(S,`Age at the Call: ${S.age} (${o>0?'+':'\u2212'}${Math.abs(o)} for the time between terms).`)}}log(S,'Why I answered the Call: '+S.goal);
  S.step='done';S.done=true;
  while(true)yield {k:'done',title:'Finished'}}
 function perkPoints(S){let p=Math.max(3,5+dm(S.chars.INT));p+=S.fresh?S.fresh.perks:0;return p+(S.perkBought||0)+((S.pkg&&S.pkg.points)||0)}
