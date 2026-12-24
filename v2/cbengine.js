@@ -384,13 +384,16 @@ function* benefit(S,cid,row,text){const c=CAR[cid];text=text.trim();
  if(/^Scout Ship$/.test(text)){yield* conv('Reserve Scout status + 1 Chit',function*(){S.reserveScout=true;addAssoc(S,'Contact',1,'Scout Service');S.chits+=1;log(S,'Reserve Scout status (free nav data at friendly ports) and 1 Requisition Chit.')});return}
  if(/^Ship.s Boat/.test(text)){yield* conv('Your own small craft (or 2 Chits if no hangar room)',function*(){S.items.push({name:'Small craft (ship\u2019s boat)',note:'Kept in the frigate\u2019s hangar if there is room; otherwise 2 Requisition Chits'});log(S,'Your own small craft.')});return}
  S.items.push({name:text,note:`${c.name} benefit`});log(S,`Benefit: ${text}.`)}
+/* how a core Benefit result reads in the campaign (the conversion happens when it is rolled) */
+function benShow(x){if(/Ship Shares?$/i.test(x))return x+' (Requisition Chits)';if(/^(Free Trader|Far Trader|Yacht|Lab Ship)$/.test(x))return x+' \u2192 Holding + 2 Chits';
+ if(/^Scout Ship$/.test(x))return x+' \u2192 Reserve Scout + 1 Chit';if(/^Ship.s Boat/.test(x))return x+' \u2192 your own small craft';if(/TAS Membership/.test(x))return 'Wayfarers\u2019 Circle membership';return x}
 function* muster(S,cid){const c=CAR[cid],cr=S.careers[cid];const n=benRolls(S,cid);cr.left=true;S.lastLeft=cid;S.lastLeftTerm=S.term;
  log(S,`Mustering out of the ${c.name}: ${n} Benefit roll${n===1?'':'s'}.`);
  const rk=Math.max(rankOf(S,cid),cr.maxRank||0);
  for(let i=0;i<n;i++){
   const cashOK=S.cashRolls<3;const dms=[];if(rk>=5)dms.push(['rank 5+',1]);
   const pend=S.benDM.filter(b=>!b.used&&(!b.career||b.career===cid));
-  const col=yield choice(`Benefit roll ${i+1} of ${n}`,[{v:'cash',label:'Cash',desc:c.muster.cash.map((x,j)=>`${j+1}: Cr${x.toLocaleString('en-US')}`).join(' \u00b7 '),disabled:!cashOK,why:'Cash only 3 times in a lifetime'},{v:'ben',label:'Benefits',desc:c.muster.ben.map((x,j)=>`${j+1}: ${x}`).join(' \u00b7 ')}],{text:`Cash rolls used: ${S.cashRolls} of 3.`});
+  const col=yield choice(`Benefit roll ${i+1} of ${n}`,[{v:'cash',label:'Cash',desc:c.muster.cash.map((x,j)=>`${j+1}: Cr${x.toLocaleString('en-US')}`).join(' \u00b7 '),disabled:!cashOK,why:'Cash only 3 times in a lifetime'},{v:'ben',label:'Benefits',desc:c.muster.ben.map((x,j)=>`${j+1}: ${benShow(x)}`).join(' \u00b7 ')}],{text:`Cash rolls used: ${S.cashRolls} of 3.`});
   if(col==='cash'&&lvl(S,'Gambler')>=0)dms.push(['Gambler',1]);
   if(pend.length){const v=yield choice('Use a bonus on this roll?',[{v:'',label:'No bonus'},...pend.map(b=>({v:b.id,label:`DM+${b.n}`,desc:b.career?'From this career':'From a Life Event'}))]);if(v){const b=S.benDM.find(x=>x.id===v);b.used=true;dms.push(['bonus',b.n])}}
   const r=yield* roll(S,`${c.name} ${col==='cash'?'Cash':'Benefit'} roll`,'1D',{dms,rr:1});const row=Math.min(7,Math.max(1,r.total))-1;
