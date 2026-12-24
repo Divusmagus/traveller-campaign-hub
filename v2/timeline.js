@@ -2,22 +2,23 @@
    (journeys, missions, front updates, intel and the GM's own events), drawn as a zoomable
    digital timeline. Hover an entry for its details; select it to read or edit it. */
 let tlView='lore',tlSel=null,tlPPU={lore:null,camp:null},tlScroll={lore:null,camp:null};
-const TL_TAG={H:{name:'Real history',c:'#9fb6c6'},P:{name:'Setting history',c:'#35d6ec'},C:{name:'Campaign canon',c:'#f0a62a'}};
+const TL_TAG={H:{name:'Real history',c:'#9fb6c6'},P:{name:'Setting history',c:'#35d6ec'},C:{name:'Campaign canon',c:'#f0a62a'},X:{name:'Characters',c:'#58d39a'}};
+const TL_GM='#ff4a55';/* GM-only events are red, character events green */
 const tagKey=t=>/C/.test(t||'')?'C':/^H/.test(t||'')?'H':'P';
 const loreData=()=>DB.lore||LORE_DEFAULT;
 const MS_DAY=864e5;
 function dayOfDate(str){const a=Date.parse(DB.calendar.start+'T12:00:00Z'),b=Date.parse(String(str||'').slice(0,10)+'T12:00:00Z');return isFinite(a)&&isFinite(b)?Math.round((b-a)/MS_DAY):null}
 const shortDate=day=>{const d=new Date(dateOf(day)+'T12:00:00Z');return isFinite(d)?d.toLocaleDateString('en-US',{timeZone:'UTC',month:'short',day:'numeric'}):'Day '+day};
-const STATUS_C={active:'#f0a62a',available:'#8fb4c2',completed:'#58d39a',failed:'#ff6b75',hidden:'#a77ad1'};
+const STATUS_C={active:'#f0a62a',available:'#8fb4c2',completed:'#58d39a',failed:'#ff6b75',hidden:'#ff4a55'};
 const TRACKS=[{id:'events',name:'Events',c:'#e6eef3'},{id:'front',name:'War front',c:'#ff5a64'},{id:'travel',name:'Journeys',c:'#35d6ec'},{id:'missions',name:'Missions',c:'#f0a62a'},{id:'intel',name:'Intel',c:'#b892f0'},{id:'enc',name:'Encounters',c:'#ff9a4a',gm:true}];
 
 /* everything that goes on the timeline, in the view's own unit (years or campaign days) */
 function tlItems(){
  if(tlView==='lore'){const L=loreData();
   return {unit:'year',eras:L.eras.map(e=>({id:e.id,a:+e.y0,b:+e.y1+1,title:e.title,text:e.text||'',color:e.color||'#4f7a9a',n:e.n||''})),
-   items:L.events.filter(e=>!e.gm||gm()).map(e=>({id:e.id,track:'lore',a:+e.y0+(e.y1?0:.5),b:e.y1?+e.y1+1:null,title:e.title,text:e.text||'',when:e.label||String(e.y0),tag:tagKey(e.tag),tagText:e.tag||'P',c:TL_TAG[tagKey(e.tag)].c,src:'lore'})).concat(typeof cbTimeline==='function'?cbTimeline('lore'):[])}}
+   items:L.events.filter(e=>!e.gm||gm()).map(e=>({id:e.id,track:'lore',a:+e.y0+(e.y1?0:.5),b:e.y1?+e.y1+1:null,title:e.title,text:e.text||'',when:e.label||String(e.y0),tag:tagKey(e.tag),tagText:e.tag||'P',c:e.gm?TL_GM:TL_TAG[tagKey(e.tag)].c,src:'lore'})).concat(typeof cbTimeline==='function'?cbTimeline('lore'):[])}}
  const out=[],today=DB.calendar.day,C=loreData().camp||[];
- for(const e of C.concat(gm()?(DB.gmEvents||[]):[]))out.push({id:e.id,track:'events',a:+e.d0,b:e.d1!=null&&e.d1!==''?+e.d1+1:null,title:e.title,text:e.text||'',when:shortDate(e.d0)+(e.d1!=null&&e.d1!==''?' – '+shortDate(e.d1):''),c:e.gmOnly?'#a77ad1':'#e6eef3',src:e.gmOnly?'gmEvent':'camp',gmOnly:!!e.gmOnly});
+ for(const e of C.concat(gm()?(DB.gmEvents||[]):[]))out.push({id:e.id,track:'events',a:+e.d0,b:e.d1!=null&&e.d1!==''?+e.d1+1:null,title:e.title,text:e.text||'',when:shortDate(e.d0)+(e.d1!=null&&e.d1!==''?' – '+shortDate(e.d1):''),c:e.gmOnly?TL_GM:'#e6eef3',src:e.gmOnly?'gmEvent':'camp',gmOnly:!!e.gmOnly});
  (DB.front||[]).forEach((f,k)=>out.push({id:'front-'+f.id,track:'front',a:+f.day,title:f.note||'Front update '+(k+1),text:`Front update ${k+1} of ${DB.front.length}. Open it on the Star Chart to see the territory on that date.`,when:shortDate(f.day),c:'#ff5a64',src:'front',ref:f.id}));
  for(const j of DB.travelLog||[])out.push({id:'trip-'+j.id,track:'travel',a:+j.d0,b:+j.d1,title:`${j.fromName||'?'} → ${j.toName||'deep space'}`,text:`${j.pc} parsecs in ${j.weeks} week${j.weeks===1?'':'s'}. ${j.sleep?j.sleep+' in cryosleep. ':''}Fuel used ${fmt(j.fuel)} t, food ${fmt(j.food)} t.`,when:shortDate(j.d0)+' – '+shortDate(j.d1),c:'#35d6ec',src:'trip'});
  for(const m of DB.missions.filter(m=>gm()||m.status!=='hidden')){const tl=(m.timeline||[]).map(t=>({...t,d:dayOfDate(t.date)})).filter(t=>t.d!=null);if(!tl.length)continue;

@@ -343,8 +343,8 @@ page('builder','Builder',renderBuilder,{acts:{
 function cbTimeline(view){const out=[];for(const c of cbList()){if(c.test)continue;const S0=cbRun(c).S;if(!S0.done||!S0.birth)continue;
  /* the hub sheet is the master copy: its name, species and birthday win when it has them */
  const h=c.sh,S=h&&h.birth&&h.birth.y?{...S0,name:h.name||S0.name,species:h.species||S0.species,birth:{d:h.birth.d,m:h.birth.m}}:S0;const B=h&&h.birth&&h.birth.y?+h.birth.y:cbBirthYear(S0);const who=S.name;
- if(view==='lore'){out.push({id:'cb-born-'+c.id,track:'lore',a:B+.5,b:null,title:`${who} is born`,text:`${who} (${S.species}), played by ${cbPlayerName(c.player)}. Birthday ${S.birth.d} ${['January','February','March','April','May','June','July','August','September','October','November','December'][S.birth.m-1]}.`,when:String(B),tag:'C',tagText:'Character',c:'#58d39a',src:'char'});
-  for(const t of S.tl||[]){const y0=B+18+4*(t.n-1);out.push({id:`cb-${c.id}-t${t.n}`,track:'lore',a:y0,b:y0+4,title:`${who}: ${t.label}`,text:`${t.rank?t.rank+'. ':''}${t.grad===false?'Did not graduate. ':t.grad?'Graduated. ':''}${t.mishap?'Left after a mishap. ':''}${(t.events||[]).join(' ')}`,when:`${y0}\u2013${y0+4}`,tag:'C',tagText:'Character',c:'#58d39a',src:'char'})}}
+ if(view==='lore'){out.push({id:'cb-born-'+c.id,track:'lore',a:B+.5,b:null,title:`${who} is born`,text:`${who} (${S.species}), played by ${cbPlayerName(c.player)}. Birthday ${S.birth.d} ${['January','February','March','April','May','June','July','August','September','October','November','December'][S.birth.m-1]}.`,when:String(B),tag:'X',tagText:'Character',c:'#58d39a',src:'char'});
+  for(const t of S.tl||[]){const y0=B+18+4*(t.n-1);out.push({id:`cb-${c.id}-t${t.n}`,track:'lore',a:y0,b:y0+4,title:`${who}: ${t.label}`,text:`${t.rank?t.rank+'. ':''}${t.grad===false?'Did not graduate. ':t.grad?'Graduated. ':''}${t.mishap?'Left after a mishap. ':''}${(t.events||[]).join(' ')}`,when:`${y0}\u2013${y0+4}`,tag:'X',tagText:'Character',c:'#58d39a',src:'char'})}}
  else{const start=Date.parse(DB.calendar.start+'T12:00:00Z');const y0=+String(DB.calendar.start).slice(0,4);for(let y=y0;y<y0+6;y++){const d=Date.UTC(y,S.birth.m-1,S.birth.d,12);const day=Math.round((d-start)/864e5);if(day<0)continue;out.push({id:`cb-bd-${c.id}-${y}`,track:'events',a:day,b:null,title:`${who}'s birthday (${y-B})`,text:`${who} turns ${y-B}.`,when:shortDate(day),c:'#58d39a',src:'char'})}}}
  return out}
 
@@ -399,7 +399,8 @@ function cbQualPreview(S,id){const c=CB.CAR[id],d=[];if(c.flags.qualDmPrev){cons
 const cbMajor=r=>r&&r.dice!=='chars'&&/event|mishap|life event|unusual|injury|qualify|graduation|draft|entry|survival|advancement|commission/i.test(r.title||'');
 const cbNoteKey=r=>`${r.ai}:${(r.d||[]).join('')}`;
 function cbNoteBox(c,r){if(!cbMajor(r))return '';const k=cbNoteKey(r),t=(c.story||{})[k]||'';
- if(!cbCan(c))return t?`<div class="cbnote">\u270e ${esc(t)}</div>`:'';
+ /* once the character is finished, notes are edited in the story (Edit the story), so the history only shows them */
+ if(!cbCan(c)||cbRun(c).S.done)return t?`<div class="cbnote">\u270e ${esc(t)}</div>`:'';
  return `<label class="cbnotein"><span>Story note <span class="muted small">(optional: what happened, in your own words)</span></span><textarea class="cbNoteIn" data-k="${esc(k)}" rows="2" placeholder="What was this moment like for your character?">${esc(t)}</textarea></label>`}
 let cbNoteT=null;
 document.addEventListener('input',e=>{const el=e.target;if(!el.classList)return;const box=el.classList.contains('cbNoteIn')?'story':el.classList.contains('cbAsIn')?'who':null;if(!box)return;const c=cbGet(CBV.tab);if(!cbCan(c))return;c[box]=c[box]||{};const v=el.value;if(v.trim())c[box][el.dataset.k]=v;else delete c[box][el.dataset.k];clearTimeout(cbNoteT);cbNoteT=setTimeout(()=>{persist();if(typeof schedulePush==='function')schedulePush(300)},600)});
@@ -414,9 +415,9 @@ function cbStoryHTML(c,S){const s=cbStory(c,S);if(!s.length&&!S.goal)return '';
 
 /* who a Contact, Ally, Rival or Enemy is: a short line, written when they appear or later on the sheet */
 const cbAsKey=a=>`${a.id}:${a.term}`;
-function cbAssocBoxes(c,S,ri){const L=S.assoc.filter(a=>a.roll===ri);if(!L.length)return '';const can=cbCan(c),W=c.who||{};
+function cbAssocBoxes(c,S,ri){const L=S.assoc.filter(a=>a.roll===ri);if(!L.length)return '';const can=cbCan(c)&&!S.done,W=c.who||{};
  return L.map(a=>can?`<label class="cbnotein"><span>Who is your new ${esc(a.type)}? <span class="muted small">(a name and a line about them)</span></span><input class="cbAsIn" data-k="${esc(cbAsKey(a))}" value="${esc(W[cbAsKey(a)]||'')}" placeholder="e.g. Sgt. Varo, my academy mentor"></label>`:W[cbAsKey(a)]?`<div class="cbnote">${esc(a.type)}: ${esc(W[cbAsKey(a)])}</div>`:'').join('')}
-function cbAssocSheet(c,S){if(!S.assoc.length)return '';const can=cbCan(c),W=c.who||{};
+function cbAssocSheet(c,S){if(!S.assoc.length)return '';const can=cbCan(c)&&!!(CBV.storyEd&&CBV.storyEd[c.id]),W=c.who||{};
  return `<h4>Contacts, Allies, Rivals and Enemies</h4><ul class="small cbaslist">${S.assoc.map(a=>`<li><b>${esc(a.type)}</b>${a.note?' <span class="muted">('+esc(a.note)+')</span>':''} <span class="muted">term ${a.term}</span>${can?`<input class="cbAsIn" data-k="${esc(cbAsKey(a))}" value="${esc(W[cbAsKey(a)]||'')}" placeholder="Who are they?">`:W[cbAsKey(a)]?': '+esc(W[cbAsKey(a)]):''}</li>`).join('')}</ul>`}
 /* the story on the sheet: every note can be edited, and every term can take extra notes */
 function cbStoryEditHTML(c,S){const st=c.story||{},can=cbCan(c),B=cbBirthYear(S);CBV.storyEd=CBV.storyEd||{};const ed=can&&CBV.storyEd[c.id];
