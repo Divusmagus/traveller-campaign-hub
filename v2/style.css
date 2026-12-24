@@ -551,3 +551,5 @@ div.ebar{display:flex;align-items:center;gap:6px}div.ebar .grow{flex:1}div.ebar 
 .hopts{font-size:12px;width:100%}.hopts summary{cursor:pointer;color:#7f95a2}.hopts .f{margin-top:4px}.hopts select{min-height:36px;font-size:14px}.hopts p{margin:2px 0 0}
 .shopts{float:left;max-width:260px}.shopts .hopts{border:1px solid var(--line);border-radius:7px;padding:4px 8px}
 .sctab td:first-child{min-width:150px;width:100%}.sctab td.n input{width:96px}.sctab td.n{white-space:nowrap}
+.incbox{display:flex;gap:16px;align-items:center;flex-wrap:wrap;border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:8px 0}
+.incbox span{display:flex;flex-direction:column}.incbox b{font-size:18px}

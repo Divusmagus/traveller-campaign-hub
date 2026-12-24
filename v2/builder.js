@@ -340,7 +340,9 @@ page('builder','Builder',renderBuilder,{acts:{
 }});
 
 /* characters on the timeline: birth and every term (years), and birthdays on the campaign calendar */
-function cbTimeline(view){const out=[];for(const c of cbList()){if(c.test)continue;const S=cbRun(c).S;if(!S.done||!S.birth)continue;const B=cbBirthYear(S);const who=S.name;
+function cbTimeline(view){const out=[];for(const c of cbList()){if(c.test)continue;const S0=cbRun(c).S;if(!S0.done||!S0.birth)continue;
+ /* the hub sheet is the master copy: its name, species and birthday win when it has them */
+ const h=c.sh,S=h&&h.birth&&h.birth.y?{...S0,name:h.name||S0.name,species:h.species||S0.species,birth:{d:h.birth.d,m:h.birth.m}}:S0;const B=h&&h.birth&&h.birth.y?+h.birth.y:cbBirthYear(S0);const who=S.name;
  if(view==='lore'){out.push({id:'cb-born-'+c.id,track:'lore',a:B+.5,b:null,title:`${who} is born`,text:`${who} (${S.species}), played by ${cbPlayerName(c.player)}. Birthday ${S.birth.d} ${['January','February','March','April','May','June','July','August','September','October','November','December'][S.birth.m-1]}.`,when:String(B),tag:'C',tagText:'Character',c:'#58d39a',src:'char'});
   for(const t of S.tl||[]){const y0=B+18+4*(t.n-1);out.push({id:`cb-${c.id}-t${t.n}`,track:'lore',a:y0,b:y0+4,title:`${who}: ${t.label}`,text:`${t.rank?t.rank+'. ':''}${t.grad===false?'Did not graduate. ':t.grad?'Graduated. ':''}${t.mishap?'Left after a mishap. ':''}${(t.events||[]).join(' ')}`,when:`${y0}\u2013${y0+4}`,tag:'C',tagText:'Character',c:'#58d39a',src:'char'})}}
  else{const start=Date.parse(DB.calendar.start+'T12:00:00Z');const y0=+String(DB.calendar.start).slice(0,4);for(let y=y0;y<y0+6;y++){const d=Date.UTC(y,S.birth.m-1,S.birth.d,12);const day=Math.round((d-start)/864e5);if(day<0)continue;out.push({id:`cb-bd-${c.id}-${y}`,track:'events',a:day,b:null,title:`${who}'s birthday (${y-B})`,text:`${who} turns ${y-B}.`,when:shortDate(day),c:'#58d39a',src:'char'})}}}
