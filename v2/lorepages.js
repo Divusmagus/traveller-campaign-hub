@@ -182,9 +182,9 @@ function pickPictureBlob(){return new Promise(res=>{const f=document.createEleme
  const img=new Image(),url=URL.createObjectURL(file);img.onload=()=>{const m=1600,k=Math.min(1,m/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,c.width,c.height);g.drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);
   let q=.86;const step=()=>c.toBlob(b=>{if(b&&b.size>650000&&q>.45){q-=.1;step()}else res(b?{blob:b,canvas:c,q}:null)},'image/jpeg',q);step()};
  img.onerror=()=>{URL.revokeObjectURL(url);toast('That file could not be read as a picture.');res(null)};img.src=url};f.click()})}
-async function uploadPicture(){const p=await pickPictureBlob();if(!p)return null;
+async function uploadPicture(sub){const p=await pickPictureBlob();if(!p)return null;
  if(!(typeof online==='function'&&online()&&NET.client&&NET.client.storage)){const d=p.canvas.toDataURL('image/jpeg',Math.min(p.q,.8));return d}
- const path=`${CAMPAIGN_ID}/${uid()}${uid()}.jpg`;toast('Uploading picture…');
+ const path=`${CAMPAIGN_ID}/${sub?sub+'/':''}${uid()}${uid()}.jpg`;toast('Uploading picture…');
  try{const {error}=await NET.client.storage.from('hub-images').upload(path,p.blob,{contentType:'image/jpeg',cacheControl:'31536000',upsert:false});if(error)throw error}
- catch(e){const m=String(e&&e.message||e);toast(/bucket|not found/i.test(m)?'Picture storage is not set up yet: run v2/supabase/hub2_images.sql in Supabase once.':/row-level|policy|unauthor/i.test(m)?'You do not have permission to upload pictures.':'The picture could not be uploaded: '+m);return null}
+ catch(e){const m=String(e&&e.message||e);toast(/bucket|not found/i.test(m)?'Picture storage is not set up yet: run v2/supabase/hub2_images.sql in Supabase once.':sub==='chars'&&/row-level|policy|unauthor/i.test(m)?'Character pictures are not set up yet: the GM runs v2/supabase/hub2_char_images.sql in Supabase once.':/row-level|policy|unauthor/i.test(m)?'You do not have permission to upload pictures.':'The picture could not be uploaded: '+m);return null}
  toast('Picture uploaded.');return NET.client.storage.from('hub-images').getPublicUrl(path).data.publicUrl}

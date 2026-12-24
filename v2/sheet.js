@@ -24,7 +24,7 @@ function shFrom(c){const S=cbRun(c).S,W=c.who||{};
   conns:S.conns.map(x=>({with:cbName(cbGet(x.with))||x.withName||x.with,skill:x.skill})),
   pension:+S.pension||0,debt:+S.debt||0,chits:+S.chits||0,holdings:(S.holdings||[]).map(h=>({name:h.name,weekly:+h.weekly||0})),wayfarer:!!S.wayfarer,
   gear:S.equip.map(e=>({name:e.name,qty:+e.qty||1,cost:+e.cost||0,note:''})).concat(S.items.filter(x=>!x.sig).map(x=>({name:x.name,qty:1,cost:0,note:x.note||''}))),
-  cash0:+S.cash||0}}
+  cash0:+S.cash||0,pic:((shPlayer(c)||{}).pic)||'',pics:[]}}
 
 /* copy the sheet's characteristics and skills to the crew stats every hub roll reads, keeping damage */
 function shToSt(c){const p=shPlayer(c),h=c&&c.sh;if(!p||!h)return;const old=p.st&&p.st.c?p.st:null,cc={};
@@ -32,7 +32,7 @@ function shToSt(c){const p=shPlayer(c),h=c&&c.sh;if(!p||!h)return;const old=p.st
  const sk=Object.entries(h.skills).map(([k,l])=>{const m=/^(.+?)\s*\((.+)\)$/.exec(k);return {s:m?m[1]:k,sp:m?m[2]:'',l:+l||0}});
  const last=h.careers[h.careers.length-1]||{};
  p.st={c:cc,sk,sp:h.species,car:last.name||'',rank:last.rank||'',at:new Date().toISOString(),src:'hub'};
- if(h.name&&p.name!==h.name)p.name=h.name}
+ if(h.name&&p.name!==h.name)p.name=h.name;if(h.pic&&okPic(h.pic)&&p.pic!==h.pic)p.pic=h.pic}
 
 /* the owner (or the GM) makes the sheet once the builder is finished */
 function shEnsure(){let made=0;for(const c of cbList()){if(c.sh||!cbCan(c)||!shDone(c))continue;
@@ -73,7 +73,7 @@ function renderSheets(){setTimeout(shEnsure,0);const tabs=shTabs();if(!SHV.tab||
 
 function shHTML(c,can){const h=c.sh,p=shPlayer(c),E=can&&SHV.edit,age=shAge(h),dmg=k=>{const s=p&&pSt(p);return s&&s.c[k]?Math.max(0,+s.c[k].i||0):0};
  const tools=can?`<div class="acts shtools"><button class="btn small ${E?'':'alt'}" data-act="shEdit">${E?'Done editing':'Edit sheet'}</button>${gm()?`<button class="btn small alt" data-act="shRebuild">Rebuild from the Builder</button>`:''}</div>`:'';
- const pic=p&&okPic(p.pic)?`<img class="shpic" src="${esc(p.pic)}" alt="">`:'';
+ const pu=okPic(h.pic)?h.pic:p&&okPic(p.pic)?p.pic:'',pic=`<div class="shpicbox">${pu?`<img class="shpic" src="${esc(pu)}" alt="Portrait of ${esc(h.name)}" data-act="shPic" data-u="${esc(pu)}" data-c="${esc(h.name)}">`:can?'<div class="shpic shnopic">No portrait</div>':''}${can?`<button class="btn small alt" data-act="shPortrait">${pu?'Change portrait':'Upload portrait'}</button>`:''}</div>`;
  const born=h.birth?`born ${h.birth.d} ${SH_MON[h.birth.m-1]} ${h.birth.y}`:'';
  const header=`<div class="shhead">${pic}<div class="grow">
   ${E?`<div class="row"><label class="f grow">Name${shIn(['name'],h.name,{label:'Name',max:60})}</label><label class="f">Species${shIn(['species'],h.species,{label:'Species',max:30})}</label></div>`
@@ -118,11 +118,19 @@ function shHTML(c,can){const h=c.sh,p=shPlayer(c),E=can&&SHV.edit,age=shAge(h),d
   ${psi}
   <div class="grid2">${shSec('Contacts, Allies, Rivals and Enemies',assoc)}${shSec('Money',mon)}</div>
   ${shSec('Gear',gear)}
+  ${shSec('Pictures',shPicsHTML(c,can,E))}
  </div>${cbStoryEditHTML(c,S)}${logH}`}
+function shPicsHTML(c,can,E){const L=(c.sh.pics||[]).filter(m=>okPic(m.u));
+ return `${L.length?`<div class="shpics">${L.map((m,i)=>`<figure><img src="${esc(m.u)}" alt="${esc(m.c||'')}" loading="lazy" data-act="shPic" data-u="${esc(m.u)}" data-c="${esc(m.c||'')}">${E?`${shIn(['pics',i,'c'],m.c,{label:'Caption',max:120,ph:'Caption'})}<div class="row"><button class="btn small alt" data-act="shPicPortrait" data-i="${i}">Use as portrait</button><button class="btn small alt" data-act="shDelRow" data-l="pics" data-i="${i}" aria-label="Remove picture">\u00d7</button></div>`:m.c?`<figcaption>${esc(m.c)}</figcaption>`:''}</figure>`).join('')}</div>`:'<p class="muted small">No pictures yet.</p>'}
+ ${can?`<button class="btn small" data-act="shAddPic">Upload a picture</button> <span class="muted small">Art, gear, places, people: anything for this character.</span>`:''}`}
 const moneyStr=n=>'Cr'+Math.round(+n||0).toLocaleString('en-US');
 const shVal=(has,v)=>!has?'none':v==null?'none':typeof v==='object'?(Array.isArray(v)?v.length+' items':'\u2026'):String(v);
 
 page('sheets','Sheets',renderSheets,{acts:{
+ shPic(b){showPic(b.dataset.u,b.dataset.c)},
+ async shAddPic(){const c=cbGet(SHV.tab);if(!c||!cbCan(c))return;const u=await uploadPicture('chars');if(!u)return;const c2=cbGet(SHV.tab);if(c2)shSet(c2,['pics'],[...(c2.sh.pics||[]),{u,c:''}],'Added a picture')},
+ async shPortrait(){const c=cbGet(SHV.tab);if(!c||!cbCan(c))return;const u=await uploadPicture('chars');if(!u)return;const c2=cbGet(SHV.tab);if(c2){shSet(c2,['pics'],[...(c2.sh.pics||[]),{u,c:'Portrait'}],'Added a picture');shSet(c2,['pic'],u,'New portrait')}},
+ shPicPortrait(b){const c=cbGet(SHV.tab);if(!c)return;const m=(c.sh.pics||[])[+b.dataset.i];if(m)shSet(c,['pic'],m.u,'New portrait')},
  shTab(b){SHV.tab=b.dataset.v;SHV.edit=false;render()},
  shEdit(){SHV.edit=!SHV.edit;render()},
  shField(el){const c=cbGet(SHV.tab);if(!c||!c.sh)return;const path=JSON.parse(el.dataset.p);let v=el.value;
@@ -139,13 +147,13 @@ page('sheets','Sheets',renderSheets,{acts:{
  shAddRow(b){const c=cbGet(SHV.tab);if(!c)return;const l=b.dataset.l,row=l==='careers'?{name:'New career',asg:'',terms:1,rank:''}:l==='assoc'?{type:'Contact',who:'',note:'',term:null}:{name:'New holding',weekly:0};
   shSet(c,[l],[...c.sh[l],row],l==='careers'?'Added a career':l==='assoc'?'Added a Contact':'Added a Holding')},
  async shDelRow(b){const c=cbGet(SHV.tab);if(!c)return;const l=b.dataset.l,L=c.sh[l].slice(),x=L.splice(+b.dataset.i,1)[0];
-  shSet(c,[l],L,'Removed '+(l==='careers'?'career '+x.name:l==='assoc'?x.type+(x.who?' '+x.who:''):'holding '+x.name))},
+  shSet(c,[l],L,'Removed '+(l==='careers'?'career '+x.name:l==='assoc'?x.type+(x.who?' '+x.who:''):l==='pics'?'a picture':'holding '+x.name))},
  async shRebuild(){const c=cbGet(SHV.tab);if(!c||!gm()||!shDone(c))return;if(!await confirmDlg('Rebuild from the Builder','Replace this sheet with the finished Builder character? Every change made on the sheet since is replaced. You can undo this from the change log.','Rebuild',true))return;
-  shSet(c,[],shFrom(c),'Rebuilt the sheet from the Builder')},
+  shSet(c,[],{...shFrom(c),pic:c.sh.pic||'',pics:c.sh.pics||[]},'Rebuilt the sheet from the Builder')},
  shUndo(b){const c=cbGet(SHV.tab);if(!c)return;const e=(c.shLog||[]).find(x=>x.id===b.dataset.id);if(!e||!shCanUndo(c,e))return;
   shSet(c,e.path,e.had?e.old:undefined,'Undo: '+e.label,e.id)}}});
 
 /* a plain label for a field change */
 function shLabel(path,v){const [a,b,f]=path;const names={name:'Name',species:'Species',goal:'Goal',sig:'Signature item',perkPts:'Perk points',pension:'Pension',debt:'Debt',chits:'Requisition Chits'};
  if(names[a])return `${names[a]} set to ${v}`;if(a==='chars')return `${b} set to ${v}`;if(a==='psi')return `PSI set to ${v}`;if(a==='skills')return `${b} set to ${v}`;if(a==='talents')return `${b} set to ${v}`;
- if(a==='careers')return `Career ${f} set to ${v}`;if(a==='assoc')return f==='who'?`Who the ${(cbGet(SHV.tab).sh.assoc[b]||{}).type||'Contact'} is: ${v}`:`Changed to ${v}`;if(a==='holdings')return `Holding ${f} set to ${v}`;return 'Changed '+path.join(' ')}
+ if(a==='careers')return `Career ${f} set to ${v}`;if(a==='assoc')return f==='who'?`Who the ${(cbGet(SHV.tab).sh.assoc[b]||{}).type||'Contact'} is: ${v}`:`Changed to ${v}`;if(a==='holdings')return `Holding ${f} set to ${v}`;if(a==='pics')return `Picture caption: ${v}`;if(a==='pic')return 'New portrait';return 'Changed '+path.join(' ')}
