@@ -47,9 +47,14 @@
    "file": "music/When%20We%20Called.mp3"
   },
   {
-   "era": "Battle of Teyara",
+   "era": "After Teyara",
    "title": "We Are Humans",
    "file": "music/We%20Are%20Humans.mp3"
+  },
+  {
+   "era": "After Teyara",
+   "title": "There Is a Price We Will Not Pay",
+   "file": "music/There%20Is%20a%20Price%20We%20Will%20Not%20Pay.mp3"
   },
   {
    "era": "After Teyara",
