@@ -89,20 +89,28 @@ function shHTML(c,can){const h=c.sh,p=shPlayer(c),E=can&&SHV.edit,age=shAge(h),d
  const tools=(p&&typeof dmgPrefHTML==='function'?`<div class="shopts">${dmgPrefHTML(p)}</div>`:'')+(can?`<div class="acts shtools"><button class="btn small ${E?'':'alt'}" data-act="shEdit">${E?'Done editing':'Edit sheet'}</button>${gm()?`<button class="btn small alt" data-act="shRebuild">Rebuild from the Builder</button>`:''}</div>`:'');
  const pu=okPic(h.pic)?h.pic:p&&okPic(p.pic)?p.pic:'',pic=`<div class="shpicbox">${pu?`<img class="shpic" src="${esc(pu)}" alt="Portrait of ${esc(h.name)}" data-act="shPic" data-u="${esc(pu)}" data-c="${esc(h.name)}">`:can?'<div class="shpic shnopic">No portrait</div>':''}${can?`<button class="btn small alt" data-act="shPortrait">${pu?'Change portrait':'Upload portrait'}</button>`:''}</div>`;
  const born=h.birth?`born ${h.birth.d} ${SH_MON[h.birth.m-1]} ${h.birth.y}`:'';
- const header=`<div class="shhead">${pic}<div class="grow">
+ const spArt=((DB.lorePages||[]).find(x=>x.cat==='races'&&h.species&&String(x.title||'').toLowerCase().startsWith(h.species.toLowerCase()))||{}).img;
+ const last=h.careers[h.careers.length-1];
+ const banner=!E?`<div class="shbanner" ${spArt&&okPic(spArt)?`style="--art:url('${esc(spArt).replace(/'/g,'%27')}')"`:''}>
+  <div class="shbpic">${pu?`<img src="${esc(pu)}" alt="Portrait of ${esc(h.name)}" data-act="shPic" data-u="${esc(pu)}" data-c="${esc(h.name)}">`:`<span>${esc((h.name||'?').charAt(0))}</span>`}</div>
+  <div class="shbtxt"><small>${esc(h.species||'')}${last?' · '+esc(last.name)+(last.rank?' · '+esc(last.rank):''):''}</small><h3>${esc(h.name)}</h3>
+   <p>${age!=null?'Age '+age:''}${born?' · '+born:''} · played by ${esc(cbPlayerName(c.player))}</p>
+   ${h.sig?`<span class="shbchip">${icon('star')} ${esc(h.sig)}</span>`:''}</div></div>
+  ${h.goal?`<blockquote class="shgoal"><small>Why they answered the Call</small>${esc(h.goal)}</blockquote>`:''}${can?`<div class="acts shpicacts"><button class="btn small alt" data-act="shPortrait">${pu?'Change portrait':'Upload portrait'}</button></div>`:''}`:'';
+ const header=E?`<div class="shhead">${pic}<div class="grow">
   ${E?`<div class="row"><label class="f grow">Name${shIn(['name'],h.name,{label:'Name',max:60})}</label><label class="f">Species${shIn(['species'],h.species,{label:'Species',max:30})}</label></div>`
    :`<h3>${esc(h.name)}</h3>`}
   <p class="muted">${E?'':esc(h.species)+' \u00b7 '}${age!=null?'age '+age:''}${born?' \u00b7 '+born:''} \u00b7 played by ${esc(cbPlayerName(c.player))}</p>
   ${E?`<div class="row"><label class="f grow">Goal: why they answered the Call${shIn(['goal'],h.goal,{label:'Goal',max:300})}</label></div><div class="row"><label class="f grow">Signature item${shIn(['sig'],h.sig,{label:'Signature item',max:80})}</label></div>`
-   :`${h.goal?`<p><b>Goal:</b> ${esc(h.goal)}</p>`:''}${h.sig?`<p><b>Signature item:</b> ${esc(h.sig)}</p>`:''}`}
- </div></div>`;
+   :''}
+ </div></div>`:banner;
  const chars=`<div class="cbchars big shchars">${CB.CHS.map(k=>{const b=+h.chars[k]||0,d=dmg(k),cur=Math.max(0,b-d);
   return E?`<div class="${d?'dmg':''}">${shIn(['chars',k],b,{t:'num',min:0,max:20,label:k,cls:'shnum'})}<span>${k} ${shDM(cur)}${d?` \u00b7 \u2212${d}`:''}</span></div>`
-   :`<button class="shchar ${d?'dmg':''}" ${can?`data-act="shRoll" data-ch="${k}" title="Roll ${CH_NAME[k]}"`:'disabled'}><b>${cur}${d?`<span class="bad"> / ${b}</span>`:''}</b><span>${k} ${shDM(cur)}${d?` \u00b7 \u2212${d}`:''}</span></button>`}).join('')}
-  ${h.psi.awake?(E?`<div>${shIn(['psi','psi'],h.psi.psi,{t:'num',min:0,max:20,label:'PSI',cls:'shnum'})}<span>PSI ${shDM(h.psi.psi)}</span></div>`:`<button class="shchar" ${can?'data-act="shRoll" data-ch="PSI" title="Roll PSI"':'disabled'}><b>${h.psi.psi}</b><span>PSI ${shDM(h.psi.psi)}</span></button>`):''}</div>
+   :`<button class="shchar ${d?'dmg':''} ${PHYS3.includes(k)?'phys':''}" ${can?`data-act="shRoll" data-ch="${k}" title="Roll ${CH_NAME[k]}"`:'disabled'}><small>${k}</small><b>${cur}</b><em>DM ${shDM(cur)}</em>${PHYS3.includes(k)?`<i class="shcbar"><i style="width:${b?Math.round(100*cur/b):0}%"></i></i><span>${d?`\u2212${d} of ${b}`:'unhurt'}</span>`:`<span>${CH_NAME[k]}</span>`}</button>`}).join('')}
+  ${h.psi.awake?(E?`<div>${shIn(['psi','psi'],h.psi.psi,{t:'num',min:0,max:20,label:'PSI',cls:'shnum'})}<span>PSI ${shDM(h.psi.psi)}</span></div>`:`<button class="shchar psi" ${can?'data-act="shRoll" data-ch="PSI" title="Roll PSI"':'disabled'}><small>PSI</small><b>${shPsiCur(h)}</b><em>DM ${CB.sgn(CB.dm(shPsiCur(h)))}</em><i class="shcbar"><i style="width:${h.psi.psi?Math.round(100*shPsiCur(h)/h.psi.psi):0}%"></i></i><span>${shPsiCur(h)} of ${h.psi.psi} points</span></button>`):''}</div>
   ${CB.CHS.some(k=>dmg(k))?`<p class="muted small">Damage is tracked on the Crew page (Quick stats), where it is healed.</p>`:''}`;
  const sk=shSkillRows(h);
- const skills=`<table class="cbtable shskills">${sk.map(([k,v])=>`<tr><td>${!E&&can?`<button class="shsk" data-act="shRoll" data-sk="${esc(k)}" title="Roll ${esc(k)}">${icon('roll')} ${esc(k)}</button>`:esc(k)}</td><td>${E?shIn(['skills',k],v,{t:'num',min:0,max:6,label:k,cls:'shnum'})+` <button class="btn small alt" data-act="shDelSkill" data-k="${esc(k)}" aria-label="Remove ${esc(k)}">\u00d7</button>`:v}</td></tr>`).join('')||'<tr><td class="muted">No skills</td></tr>'}</table>
+ const skills=`<table class="cbtable shskills">${sk.map(([k,v])=>`<tr><td>${!E&&can?`<button class="shsk" data-act="shRoll" data-sk="${esc(k)}" title="Roll ${esc(k)}">${icon('roll')} ${esc(k)}</button>`:esc(k)}</td><td class="n">${E?shIn(['skills',k],v,{t:'num',min:0,max:6,label:k,cls:'shnum'})+` <button class="btn small alt" data-act="shDelSkill" data-k="${esc(k)}" aria-label="Remove ${esc(k)}">\u00d7</button>`:shPips(v)}</td></tr>`).join('')||'<tr><td class="muted">No skills</td></tr>'}</table>
   ${E?`<div class="row"><input id="shNewSk" list="shSkList" placeholder="Add a skill, e.g. Pilot (Spacecraft)" maxlength="60"><datalist id="shSkList">${shSkillOpts().map(o=>`<option value="${esc(o)}">`).join('')}</datalist><input id="shNewLv" type="number" min="0" max="6" value="0" style="width:64px" aria-label="Level"><button class="btn small" data-act="shAddSkill">Add skill</button></div>
    <p class="muted small">Skills with specialities: the base skill stays at 0 and only the specialities rise.</p>`:''}`;
  const careers=`<ul class="small shcar">${h.careers.map((r,i)=>E?`<li class="row">${shIn(['careers',i,'name'],r.name,{label:'Career',max:40})}${shIn(['careers',i,'asg'],r.asg,{label:'Assignment',max:40,ph:'Assignment'})}${shIn(['careers',i,'rank'],r.rank,{label:'Rank',max:40,ph:'Rank'})}<label class="f">Terms${shIn(['careers',i,'terms'],r.terms,{t:'num',min:0,max:20,label:'Terms',cls:'shnum'})}</label><button class="btn small alt" data-act="shDelRow" data-l="careers" data-i="${i}" aria-label="Remove career">\u00d7</button></li>`
@@ -228,6 +236,9 @@ function shStudy(c,skill,level){if(!c||!c.sh)return false;const k=String(skill).
  if(!cbCan(c))return false;if(m&&!(base in c.sh.skills))shPut(c.sh,['skills',base],0);
  const old=c.sh.skills[hit];c.shLog=c.shLog||[];c.shLog.push({id:uid(),at:Date.now(),by:cbMyId(),label:`Study: ${hit} ${level}`,path:['skills',hit],old:old===undefined?null:old,had:old!==undefined,nw:level,has:true});
  c.sh.skills[hit]=Math.max(+old||0,level);shToSt(c);cbSave();return true}
+/* a skill level as pips: filled for each level, hollow up to 4 (level 0 is a single ring) */
+const PHYS3=['STR','DEX','END'];
+function shPips(v){v=Math.max(0,+v||0);const n=Math.max(4,v);return `<span class="shpips" title="Level ${v}" aria-label="Level ${v}">${Array.from({length:n},(_,i)=>`<i class="${i<v?'on':''}"></i>`).join('')}<b>${v}</b></span>`}
 const moneyStr=n=>'Cr'+Math.round(+n||0).toLocaleString('en-US');
 const shVal=(has,v)=>!has?'none':v==null?'none':typeof v==='object'?(Array.isArray(v)?v.length+' items':'\u2026'):String(v);
 
