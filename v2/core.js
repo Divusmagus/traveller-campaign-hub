@@ -105,7 +105,7 @@ function copyDlg(title,text,note){return dialog(title,`${note?`<p class="muted">
 function copyText(ta){navigator.clipboard.writeText(ta.value).then(()=>toast('Copied.'),()=>{ta.select();toast('Copy was blocked here. The text is selected, so copy it by hand.')})}
 
 /* pages and routing */
-const GROUPS=[{id:'ship',label:'Ship',pages:['overview','loadout','cargo','stores']},{id:'galaxy',label:'Galaxy',pages:['chart','sysview','systems','travel','trade']},{id:'ops',label:'Operations',pages:['missions','intelligence','salvage','encounters','shipyard']},{id:'crew',label:'Characters',pages:['crewstats','studies','pay','notes','builder']},{id:'chron',label:'Lore',pages:['timeline','lore-races','lore-events','lore-tech','lore-handouts']},{id:'records',label:'Records',pages:['history','permissions','roll20','gm-settings']}];
+const GROUPS=[{id:'ship',label:'Ship',pages:['overview','loadout','cargo','stores']},{id:'galaxy',label:'Galaxy',pages:['chart','sysview','systems','travel','trade']},{id:'ops',label:'Operations',pages:['missions','intelligence','salvage','encounters','shipyard']},{id:'crew',label:'Characters',pages:['crewstats','sheets','studies','pay','notes','builder']},{id:'chron',label:'Lore',pages:['timeline','lore-races','lore-events','lore-tech','lore-handouts']},{id:'records',label:'Records',pages:['history','permissions','roll20','gm-settings']}];
 const PAGES={},ACTS={};let current='overview';
 function page(id,label,renderFn,opts={}){PAGES[id]={id,label,render:renderFn,gm:!!opts.gm};ACTS[id]=opts.acts||{}}
 /* a page drawn into another one: its own header shrinks to its intro line */

@@ -1,0 +1,151 @@
+/* Full character sheet (phase 2, parts 1–2).
+   The hub copy is the master: c.sh on the character's row, made from the finished builder character.
+   Players edit their own sheet; the GM edits every sheet. Every change goes in c.shLog and can be undone.
+   Base characteristics and skills are copied to the player's crew stats (p.st), which every hub roll uses;
+   characteristic damage stays in the crew stats (Quick stats on the Crew page). */
+const SHV={tab:null,edit:false};
+const SH_MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const SH_ASSOC=['Contact','Ally','Rival','Enemy'];
+const shClone=o=>JSON.parse(JSON.stringify(o));
+const shDone=c=>!!c&&cbRun(c).S.step==='done';
+const shPlayer=c=>c?DB.players.find(p=>p.id===c.player):null;
+const shHas=pid=>{const c=cbGet(pid);return !!(c&&c.sh)};
+
+/* ---------- making the sheet from the builder ---------- */
+function shFrom(c){const S=cbRun(c).S,W=c.who||{};
+ const car=Object.entries(S.careers).map(([id,r])=>({id,r,title:CB.rankTitle(S,id)})).concat((S.stints||[]).map(r=>({id:r.id,r,title:(r.officer?'Officer rank ':'Rank ')+(r.officer?r.oRank:r.rank)})))
+  .map(({id,r,title})=>{const C=CB.CAR[id]||{name:id,assignments:[]};return {name:C.name,asg:(C.assignments.find(a=>a.id===r.asg)||{}).name||'',terms:r.terms,rank:title}});
+ const chars={};for(const k of CB.CHS)chars[k]=+S.chars[k]||0;
+ return {v:1,made:new Date().toISOString(),name:S.name||'',species:S.species||'',birth:S.birth?{d:S.birth.d,m:S.birth.m,y:cbBirthYear(S)}:null,
+  careers:car,goal:S.goal||'',sig:(S.items.find(x=>x.sig)||{}).name||'',
+  chars,psi:{awake:!!S.psi.awake,psi:+S.psi.psi||0,type:S.psi.type||''},
+  skills:{...S.skills},perks:S.perks.slice(),perkPts:+S.perkPts||0,talents:{...S.talents},
+  assoc:S.assoc.map(a=>({type:a.type,who:W[cbAsKey(a)]||'',note:a.note||'',term:a.term})),
+  conns:S.conns.map(x=>({with:cbName(cbGet(x.with))||x.withName||x.with,skill:x.skill})),
+  pension:+S.pension||0,debt:+S.debt||0,chits:+S.chits||0,holdings:(S.holdings||[]).map(h=>({name:h.name,weekly:+h.weekly||0})),wayfarer:!!S.wayfarer,
+  gear:S.equip.map(e=>({name:e.name,qty:+e.qty||1,cost:+e.cost||0,note:''})).concat(S.items.filter(x=>!x.sig).map(x=>({name:x.name,qty:1,cost:0,note:x.note||''}))),
+  cash0:+S.cash||0}}
+
+/* copy the sheet's characteristics and skills to the crew stats every hub roll reads, keeping damage */
+function shToSt(c){const p=shPlayer(c),h=c&&c.sh;if(!p||!h)return;const old=p.st&&p.st.c?p.st:null,cc={};
+ for(const k of CHS){const b=k==='PSI'?(h.psi.awake?+h.psi.psi||0:0):+h.chars[k]||0;if(k==='PSI'&&!h.psi.awake)continue;const o=old&&old.c[k];cc[k]={b,i:o?Math.max(0,+o.i||0):0,a:o?+o.a||0:0}}
+ const sk=Object.entries(h.skills).map(([k,l])=>{const m=/^(.+?)\s*\((.+)\)$/.exec(k);return {s:m?m[1]:k,sp:m?m[2]:'',l:+l||0}});
+ const last=h.careers[h.careers.length-1]||{};
+ p.st={c:cc,sk,sp:h.species,car:last.name||'',rank:last.rank||'',at:new Date().toISOString(),src:'hub'};
+ if(h.name&&p.name!==h.name)p.name=h.name}
+
+/* the owner (or the GM) makes the sheet once the builder is finished */
+function shEnsure(){let made=0;for(const c of cbList()){if(c.sh||!cbCan(c)||!shDone(c))continue;
+  c.sh=shFrom(c);c.shLog=[{id:uid(),at:Date.now(),by:cbMyId(),label:'Sheet made from the builder',path:null}];
+  const p=shPlayer(c);if(p&&!(+p.credits)&&c.sh.cash0)p.credits=c.sh.cash0;shToSt(c);made++}
+ if(made){cbSave();render()}}
+
+/* ---------- changes and the change log ---------- */
+function shGet(o,path){let x=o;for(const k of path){if(x==null)return undefined;x=x[k]}return x}
+function shPut(o,path,v){let x=o;for(const k of path.slice(0,-1)){if(x[k]==null)x[k]={};x=x[k]}const last=path[path.length-1];if(v===undefined){if(Array.isArray(x))x.splice(last,1);else delete x[last]}else x[last]=v}
+function shSet(c,path,v,label,undoOf){if(!c||!c.sh||!cbCan(c))return;const old=shGet(c.sh,path);if(JSON.stringify(old)===JSON.stringify(v))return;
+ if(!path.length){if(!v)return;c.sh=shClone(v)}else shPut(c.sh,path,v===undefined?undefined:shClone(v));c.shLog=c.shLog||[];
+ c.shLog.push({id:uid(),at:Date.now(),by:cbMyId(),label,path,old:old===undefined?null:shClone(old),had:old!==undefined,nw:v===undefined?null:shClone(v),has:v!==undefined,undoOf:undoOf||null});
+ if(c.shLog.length>300)c.shLog=c.shLog.slice(-300);shToSt(c);cbSave();render()}
+const shWho=id=>id==='gm'?'GM':cbPlayerName(id);
+const shUndone=(c,e)=>(c.shLog||[]).some(x=>x.undoOf===e.id);
+const shCanUndo=(c,e)=>!!e.path&&!e.undoOf&&!shUndone(c,e)&&(gm()||(cbCan(c)&&e.by===cbMyId()));
+
+/* ---------- display helpers ---------- */
+function shAge(h){if(!h.birth||!h.birth.y)return null;const t=dateOf(DB.calendar.day),y=+t.slice(0,4),m=+t.slice(5,7),d=+t.slice(8,10);if(!y)return null;return y-h.birth.y-((m<h.birth.m||(m===h.birth.m&&d<h.birth.d))?1:0)}
+const shSkillRows=h=>Object.entries(h.skills).filter(([k])=>!(CB_T.skills[k]&&Object.keys(h.skills).some(x=>x.startsWith(k+' (')))).sort((a,b)=>a[0].localeCompare(b[0]));
+const shSkillOpts=()=>Object.entries(CB_T.skills).flatMap(([k,v])=>Array.isArray(v)&&v.length?v.map(s=>`${k} (${s})`):[k]).concat((CB_T.languages||[]).map(l=>`Language (${l})`));
+const shPerk=n=>(CB_T.perks||[]).find(p=>p.name===n);
+const shDM=v=>CB.sgn(CB.dm(v));
+const shIn=(path,val,o={})=>`<input class="shin ${o.cls||''}" data-on="shField" data-p="${esc(JSON.stringify(path))}" data-t="${o.t||'text'}" ${o.t==='num'?`type="number" step="1" ${o.min!=null?`min="${o.min}"`:''} ${o.max!=null?`max="${o.max}"`:''}`:`maxlength="${o.max||120}"`} value="${esc(val??'')}" ${o.ph?`placeholder="${esc(o.ph)}"`:''} aria-label="${esc(o.label||'')}">`;
+const shSec=(title,inner,extra='')=>`<section class="shsec"><h4>${title}${extra}</h4>${inner}</section>`;
+
+/* ---------- the page ---------- */
+function shTabs(){const t=DB.players.map(p=>{const c=cbGet(p.id);return {id:p.id,label:(c&&c.sh?c.sh.name:p.name)+' \u00b7 '+(p.player||p.name),mine:p.id===cbMyId(),has:!!(c&&c.sh)}});
+ if(gm())for(const c of cbList())if(c.test&&(c.sh||shDone(c)))t.push({id:c.id,label:'Test: '+(c.sh?c.sh.name:cbName(c)),test:true,has:!!c.sh});return t}
+
+function renderSheets(){setTimeout(shEnsure,0);const tabs=shTabs();if(!SHV.tab||!tabs.some(t=>t.id===SHV.tab))SHV.tab=(tabs.find(t=>t.mine)||tabs.find(t=>t.has)||tabs[0]||{}).id;
+ const c=cbGet(SHV.tab),can=cbCan(c),tabH=`<div class="cbtabs">${tabs.map(t=>`<button class="chip" aria-pressed="${t.id===SHV.tab}" data-act="shTab" data-v="${esc(t.id)}">${esc(t.label)}${t.mine?' (you)':''}${t.has?'':' \u00b7 not built'}</button>`).join('')}</div>`;
+ let body;
+ if(!c||!c.sh)body=`<p class="empty">${c&&!shDone(c)?'This character is still in the Builder. The sheet appears once they answer the Call.':'No character yet. Build one on the Builder tab.'}</p>`;
+ else body=shHTML(c,can);
+ view('sheets',head('Character sheets','Each character\u2019s full sheet. The hub copy is the master copy: rolls on the hub use these characteristics and skills. Players edit their own sheet; the GM can edit and undo anything.')+tabH+body)}
+
+function shHTML(c,can){const h=c.sh,p=shPlayer(c),E=can&&SHV.edit,age=shAge(h),dmg=k=>{const s=p&&pSt(p);return s&&s.c[k]?Math.max(0,+s.c[k].i||0):0};
+ const tools=can?`<div class="acts shtools"><button class="btn small ${E?'':'alt'}" data-act="shEdit">${E?'Done editing':'Edit sheet'}</button>${gm()?`<button class="btn small alt" data-act="shRebuild">Rebuild from the Builder</button>`:''}</div>`:'';
+ const pic=p&&okPic(p.pic)?`<img class="shpic" src="${esc(p.pic)}" alt="">`:'';
+ const born=h.birth?`born ${h.birth.d} ${SH_MON[h.birth.m-1]} ${h.birth.y}`:'';
+ const header=`<div class="shhead">${pic}<div class="grow">
+  ${E?`<div class="row"><label class="f grow">Name${shIn(['name'],h.name,{label:'Name',max:60})}</label><label class="f">Species${shIn(['species'],h.species,{label:'Species',max:30})}</label></div>`
+   :`<h3>${esc(h.name)}</h3>`}
+  <p class="muted">${E?'':esc(h.species)+' \u00b7 '}${age!=null?'age '+age:''}${born?' \u00b7 '+born:''} \u00b7 played by ${esc(cbPlayerName(c.player))}</p>
+  ${E?`<div class="row"><label class="f grow">Goal: why they answered the Call${shIn(['goal'],h.goal,{label:'Goal',max:300})}</label></div><div class="row"><label class="f grow">Signature item${shIn(['sig'],h.sig,{label:'Signature item',max:80})}</label></div>`
+   :`${h.goal?`<p><b>Goal:</b> ${esc(h.goal)}</p>`:''}${h.sig?`<p><b>Signature item:</b> ${esc(h.sig)}</p>`:''}`}
+ </div></div>`;
+ const chars=`<div class="cbchars big shchars">${CB.CHS.map(k=>{const b=+h.chars[k]||0,d=dmg(k),cur=Math.max(0,b-d);
+  return `<div class="${d?'dmg':''}">${E?shIn(['chars',k],b,{t:'num',min:0,max:20,label:k,cls:'shnum'}):`<b>${cur}${d?`<span class="bad"> / ${b}</span>`:''}</b>`}<span>${k} ${shDM(cur)}${d?` \u00b7 \u2212${d}`:''}</span></div>`}).join('')}
+  ${h.psi.awake?`<div>${E?shIn(['psi','psi'],h.psi.psi,{t:'num',min:0,max:20,label:'PSI',cls:'shnum'}):`<b>${h.psi.psi}</b>`}<span>PSI ${shDM(h.psi.psi)}</span></div>`:''}</div>
+  ${CB.CHS.some(k=>dmg(k))?`<p class="muted small">Damage is tracked on the Crew page (Quick stats), where it is healed.</p>`:''}`;
+ const sk=shSkillRows(h);
+ const skills=`<table class="cbtable shskills">${sk.map(([k,v])=>`<tr><td>${esc(k)}</td><td>${E?shIn(['skills',k],v,{t:'num',min:0,max:6,label:k,cls:'shnum'})+` <button class="btn small alt" data-act="shDelSkill" data-k="${esc(k)}" aria-label="Remove ${esc(k)}">\u00d7</button>`:v}</td></tr>`).join('')||'<tr><td class="muted">No skills</td></tr>'}</table>
+  ${E?`<div class="row"><input id="shNewSk" list="shSkList" placeholder="Add a skill, e.g. Pilot (Spacecraft)" maxlength="60"><datalist id="shSkList">${shSkillOpts().map(o=>`<option value="${esc(o)}">`).join('')}</datalist><input id="shNewLv" type="number" min="0" max="6" value="0" style="width:64px" aria-label="Level"><button class="btn small" data-act="shAddSkill">Add skill</button></div>
+   <p class="muted small">Skills with specialities: the base skill stays at 0 and only the specialities rise.</p>`:''}`;
+ const careers=`<ul class="small shcar">${h.careers.map((r,i)=>E?`<li class="row">${shIn(['careers',i,'name'],r.name,{label:'Career',max:40})}${shIn(['careers',i,'asg'],r.asg,{label:'Assignment',max:40,ph:'Assignment'})}${shIn(['careers',i,'rank'],r.rank,{label:'Rank',max:40,ph:'Rank'})}<label class="f">Terms${shIn(['careers',i,'terms'],r.terms,{t:'num',min:0,max:20,label:'Terms',cls:'shnum'})}</label><button class="btn small alt" data-act="shDelRow" data-l="careers" data-i="${i}" aria-label="Remove career">\u00d7</button></li>`
+   :`<li><b>${esc(r.name)}</b>${r.asg?' ('+esc(r.asg)+')':''}: ${r.terms} term${r.terms===1?'':'s'}, ${esc(r.rank)}</li>`).join('')||'<li class="muted">No careers</li>'}</ul>${E?`<button class="btn small alt" data-act="shAddRow" data-l="careers">Add a career</button>`:''}`;
+ const perks=`<ul class="small shperks">${h.perks.map((n,i)=>{const P=shPerk(n);return `<li><details><summary><b>${esc(n)}</b>${P?` <span class="muted">${esc(P.skill)} ${P.lvl} \u00b7 ${P.cost} pt${P.cost===1?'':'s'}</span>`:''}${E?` <button class="btn small alt" data-act="shDelPerk" data-i="${i}" aria-label="Remove ${esc(n)}">\u00d7</button>`:''}</summary>${P?`<p>${esc(P.text)}</p>`:'<p class="muted">Not in the perk list.</p>'}</details></li>`}).join('')||'<li class="muted">No perks yet</li>'}</ul>
+  <p class="small"><b>${h.perkPts}</b> unspent perk point${h.perkPts===1?'':'s'} banked${E&&gm()?` \u00b7 set to ${shIn(['perkPts'],h.perkPts,{t:'num',min:0,max:99,label:'Perk points',cls:'shnum'})}`:''}</p>
+  ${E&&gm()?`<div class="row"><input id="shNewPerk" list="shPerkList" placeholder="Add a perk (GM)" maxlength="60"><datalist id="shPerkList">${(CB_T.perks||[]).map(p=>`<option value="${esc(p.name)}">`).join('')}</datalist><button class="btn small" data-act="shAddPerk">Add perk</button></div>`:''}`;
+ const tal=Object.entries(h.talents);
+ const psi=h.psi.awake||tal.length?shSec('Psionics',`<p class="small">${h.psi.awake?`Awakened${h.psi.type?' ('+esc(h.psi.type)+')':''}, PSI ${h.psi.psi}`:'Not awakened'}</p>
+  <table class="cbtable">${tal.map(([k,v])=>`<tr><td>${esc(k)}</td><td>${E?shIn(['talents',k],v,{t:'num',min:0,max:6,label:k,cls:'shnum'})+` <button class="btn small alt" data-act="shDelTal" data-k="${esc(k)}" aria-label="Remove ${esc(k)}">\u00d7</button>`:v}</td></tr>`).join('')||'<tr><td class="muted">No talents</td></tr>'}</table>
+  ${E&&h.psi.awake?`<div class="row"><select id="shNewTal">${Object.keys(CB.TALENTS).filter(k=>!(k in h.talents)).map(k=>`<option>${esc(k)}</option>`).join('')}</select><button class="btn small" data-act="shAddTal">Add talent</button></div>`:''}`):'';
+ const assoc=`<ul class="small shassoc">${h.assoc.map((a,i)=>E?`<li class="row"><select data-on="shField" data-p="${esc(JSON.stringify(['assoc',i,'type']))}" data-t="text" aria-label="Type">${SH_ASSOC.map(t=>`<option ${t===a.type?'selected':''}>${t}</option>`).join('')}</select>${shIn(['assoc',i,'who'],a.who,{label:'Who',max:200,ph:'Who are they?',cls:'grow'})}<button class="btn small alt" data-act="shDelRow" data-l="assoc" data-i="${i}" aria-label="Remove">\u00d7</button></li>`
+   :`<li><b>${esc(a.type)}</b>${a.who?': '+esc(a.who):' <span class="muted">(not described yet)</span>'}${a.note?` <span class="muted">(${esc(a.note)})</span>`:''}</li>`).join('')||'<li class="muted">None</li>'}</ul>${E?`<button class="btn small alt" data-act="shAddRow" data-l="assoc">Add a Contact, Ally, Rival or Enemy</button>`:''}
+  ${h.conns.length?`<p class="small"><b>Connections:</b> ${h.conns.map(x=>`${esc(x.with)} (${esc(x.skill)})`).join(', ')}</p>`:''}`;
+ const pw=h.pension?Math.round(h.pension/52):0;
+ const mon=`<p class="small"><b>Cash:</b> ${p?moneyStr(p.credits):'\u2014'} <span class="muted">(changed on the Crew page, Personal credits)</span></p>
+  ${E?`<div class="row"><label class="f">Pension Cr/yr${shIn(['pension'],h.pension,{t:'num',min:0,label:'Pension',cls:'shnum'})}</label><label class="f">Debt Cr${shIn(['debt'],h.debt,{t:'num',min:0,label:'Debt',cls:'shnum'})}</label><label class="f">Requisition Chits${shIn(['chits'],h.chits,{t:'num',min:0,label:'Chits',cls:'shnum'})}</label></div>`
+   :`<p class="small">${h.pension?`Pension ${moneyStr(h.pension)}/yr (${moneyStr(pw)} a week)`:'No pension'} \u00b7 ${h.debt?'debt '+moneyStr(h.debt):'no debt'} \u00b7 Requisition Chits ${h.chits}${h.wayfarer?' \u00b7 Wayfarers\u2019 Circle Full Member':''}</p>`}
+  ${h.holdings.length||E?`<ul class="small">${h.holdings.map((x,i)=>E?`<li class="row">${shIn(['holdings',i,'name'],x.name,{label:'Holding',max:60})}<label class="f">Cr/week${shIn(['holdings',i,'weekly'],x.weekly,{t:'num',min:0,label:'Weekly',cls:'shnum'})}</label><button class="btn small alt" data-act="shDelRow" data-l="holdings" data-i="${i}" aria-label="Remove">\u00d7</button></li>`:`<li>Holding: ${esc(x.name)}, ${moneyStr(x.weekly)} a week</li>`).join('')}</ul>${E?`<button class="btn small alt" data-act="shAddRow" data-l="holdings">Add a Holding</button>`:''}`:''}`;
+ const gear=`<ul class="small">${h.gear.map(g=>`<li>${g.qty>1?g.qty+' \u00d7 ':''}${esc(g.name)}${g.note?` <span class="muted">(${esc(g.note)})</span>`:''}</li>`).join('')||'<li class="muted">No gear</li>'}</ul><p class="muted small">Full inventory, armour, weapons and encumbrance are coming next.</p>`;
+ const S=cbRun(c).S;
+ const log=(c.shLog||[]).slice().reverse();
+ const logH=`<details class="frame shlog"><summary class="ptitle">Change log <span class="muted small">${log.length} change${log.length===1?'':'s'}</span><i class="chev"></i></summary>
+  <ul class="small">${log.slice(0,120).map(e=>`<li><span class="muted">${esc(new Date(e.at).toLocaleString())} \u00b7 ${esc(shWho(e.by))}</span> ${esc(e.label)}${e.path&&e.path.length&&!e.undoOf?` <span class="muted">(${esc(shVal(e.had,e.old))} \u2192 ${esc(shVal(e.has,e.nw))})</span>`:''}${shUndone(c,e)?' <span class="muted">\u00b7 undone</span>':''}${shCanUndo(c,e)?` <button class="btn small alt" data-act="shUndo" data-id="${e.id}">Undo</button>`:''}</li>`).join('')||'<li class="muted">No changes yet</li>'}</ul></details>`;
+ return `<div class="frame shsheet">${tools}${header}
+  ${shSec('Characteristics',chars)}
+  <div class="grid2">${shSec('Skills',skills)}<div>${shSec('Careers',careers)}${shSec('Perks',perks)}</div></div>
+  ${psi}
+  <div class="grid2">${shSec('Contacts, Allies, Rivals and Enemies',assoc)}${shSec('Money',mon)}</div>
+  ${shSec('Gear',gear)}
+ </div>${cbStoryEditHTML(c,S)}${logH}`}
+const moneyStr=n=>'Cr'+Math.round(+n||0).toLocaleString('en-US');
+const shVal=(has,v)=>!has?'none':v==null?'none':typeof v==='object'?(Array.isArray(v)?v.length+' items':'\u2026'):String(v);
+
+page('sheets','Sheets',renderSheets,{acts:{
+ shTab(b){SHV.tab=b.dataset.v;SHV.edit=false;render()},
+ shEdit(){SHV.edit=!SHV.edit;render()},
+ shField(el){const c=cbGet(SHV.tab);if(!c||!c.sh)return;const path=JSON.parse(el.dataset.p);let v=el.value;
+  if(el.dataset.t==='num'){v=Math.round(+v);if(!Number.isFinite(v))return render();const mn=el.min!==''?+el.min:-Infinity,mx=el.max!==''?+el.max:Infinity;v=Math.max(mn,Math.min(mx,v))}else v=v.trim();
+  shSet(c,path,v,shLabel(path,v))},
+ shAddSkill(){const c=cbGet(SHV.tab),k=($('shNewSk').value||'').trim().replace(/\s+/g,' '),l=Math.max(0,Math.min(6,Math.round(+$('shNewLv').value||0)));if(!c||!k)return;
+  const m=/^(.+?)\s*\((.+)\)$/.exec(k);if(m&&!(m[1] in c.sh.skills)){const base=Object.keys(CB_T.skills).find(x=>x.toLowerCase()===m[1].toLowerCase())||m[1];if(Array.isArray(CB_T.skills[base])&&!(base in c.sh.skills))shPut(c.sh,['skills',base],0)}
+  if(k in c.sh.skills)return toast(k+' is already on the sheet.');shSet(c,['skills',k],l,`Added ${k} ${l}`)},
+ shDelSkill(b){const c=cbGet(SHV.tab);if(c)shSet(c,['skills',b.dataset.k],undefined,'Removed '+b.dataset.k)},
+ shAddPerk(){const c=cbGet(SHV.tab),n=($('shNewPerk').value||'').trim();if(!c||!n||!gm())return;if(c.sh.perks.includes(n))return toast('Already has '+n+'.');shSet(c,['perks'],[...c.sh.perks,n],'Added perk '+n)},
+ shDelPerk(b){const c=cbGet(SHV.tab);if(!c)return;const L=c.sh.perks.slice(),n=L.splice(+b.dataset.i,1)[0];shSet(c,['perks'],L,'Removed perk '+n)},
+ shAddTal(){const c=cbGet(SHV.tab),k=$('shNewTal')&&$('shNewTal').value;if(c&&k)shSet(c,['talents',k],0,`Added talent ${k} 0`)},
+ shDelTal(b){const c=cbGet(SHV.tab);if(c)shSet(c,['talents',b.dataset.k],undefined,'Removed talent '+b.dataset.k)},
+ shAddRow(b){const c=cbGet(SHV.tab);if(!c)return;const l=b.dataset.l,row=l==='careers'?{name:'New career',asg:'',terms:1,rank:''}:l==='assoc'?{type:'Contact',who:'',note:'',term:null}:{name:'New holding',weekly:0};
+  shSet(c,[l],[...c.sh[l],row],l==='careers'?'Added a career':l==='assoc'?'Added a Contact':'Added a Holding')},
+ async shDelRow(b){const c=cbGet(SHV.tab);if(!c)return;const l=b.dataset.l,L=c.sh[l].slice(),x=L.splice(+b.dataset.i,1)[0];
+  shSet(c,[l],L,'Removed '+(l==='careers'?'career '+x.name:l==='assoc'?x.type+(x.who?' '+x.who:''):'holding '+x.name))},
+ async shRebuild(){const c=cbGet(SHV.tab);if(!c||!gm()||!shDone(c))return;if(!await confirmDlg('Rebuild from the Builder','Replace this sheet with the finished Builder character? Every change made on the sheet since is replaced. You can undo this from the change log.','Rebuild',true))return;
+  shSet(c,[],shFrom(c),'Rebuilt the sheet from the Builder')},
+ shUndo(b){const c=cbGet(SHV.tab);if(!c)return;const e=(c.shLog||[]).find(x=>x.id===b.dataset.id);if(!e||!shCanUndo(c,e))return;
+  shSet(c,e.path,e.had?e.old:undefined,'Undo: '+e.label,e.id)}}});
+
+/* a plain label for a field change */
+function shLabel(path,v){const [a,b,f]=path;const names={name:'Name',species:'Species',goal:'Goal',sig:'Signature item',perkPts:'Perk points',pension:'Pension',debt:'Debt',chits:'Requisition Chits'};
+ if(names[a])return `${names[a]} set to ${v}`;if(a==='chars')return `${b} set to ${v}`;if(a==='psi')return `PSI set to ${v}`;if(a==='skills')return `${b} set to ${v}`;if(a==='talents')return `${b} set to ${v}`;
+ if(a==='careers')return `Career ${f} set to ${v}`;if(a==='assoc')return f==='who'?`Who the ${(cbGet(SHV.tab).sh.assoc[b]||{}).type||'Contact'} is: ${v}`:`Changed to ${v}`;if(a==='holdings')return `Holding ${f} set to ${v}`;return 'Changed '+path.join(' ')}

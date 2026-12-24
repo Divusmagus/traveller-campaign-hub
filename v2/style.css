@@ -490,3 +490,14 @@ div.ebar{display:flex;align-items:center;gap:6px}div.ebar .grow{flex:1}div.ebar 
 .cbstory h4{margin:12px 0 4px}.cbstory p{margin:4px 0;line-height:1.5}
 .cbaslist li{margin:4px 0}.cbaslist input{display:block;width:100%;margin-top:2px}.cbsterm{margin:6px 0;border-bottom:1px solid var(--line);padding-bottom:6px}.cbsterm summary{cursor:pointer;padding:4px 0}
 .cbintro ol,.cbintro ul{padding-left:20px}.cbintro li{margin:4px 0}.cbintro h4{margin:14px 0 4px}.cbintro p{line-height:1.55}.cbintro details summary{cursor:pointer}
+/* full character sheet */
+.shsheet{position:relative}.shtools{justify-content:flex-end;margin-bottom:4px}
+.shhead{display:flex;gap:12px;align-items:flex-start}.shhead h3{margin:0}.shhead p{margin:4px 0}
+.shpic{width:96px;height:96px;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
+.shsec{margin:12px 0 0}.shsec h4{margin:0 0 4px;font-size:15px;border-bottom:1px solid var(--line);padding-bottom:2px}
+.shchars div.dmg{border-color:var(--bad,#ff4a55)}
+.shin{min-width:0}.shnum{width:64px}.shchars .shnum{width:100%;text-align:center;font-size:20px}
+.shcar li.row,.shassoc li.row{gap:6px;flex-wrap:wrap;margin:4px 0}.shassoc .grow{flex:1 1 200px}
+.shperks details summary{cursor:pointer}.shperks details p{margin:4px 0 6px 12px}
+.shlog ul{max-height:360px;overflow:auto;padding-left:18px}.shlog li{margin:3px 0}
+@media (max-width:640px){.shhead{flex-direction:column}.shpic{width:72px;height:72px}}

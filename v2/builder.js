@@ -241,7 +241,7 @@ function cbSheetHTML(c,S){const sk=cbSkillList(S);
  </div></div></div>`}
 function cbBirthYear(S){if(!S.birth)return null;const after=S.birth.m>CB.CALL.m||(S.birth.m===CB.CALL.m&&S.birth.d>CB.CALL.d);return CB.CALL.y-S.age-(after?1:0)}
 
-function renderBuilder(){const tabs=cbTabs();if(!CBV.tab||!tabs.some(t=>t.id===CBV.tab))CBV.tab=(tabs.find(t=>t.mine)||tabs[0]||{}).id;
+function renderBuilder(){if(typeof shEnsure==='function')setTimeout(shEnsure,0);const tabs=cbTabs();if(!CBV.tab||!tabs.some(t=>t.id===CBV.tab))CBV.tab=(tabs.find(t=>t.mine)||tabs[0]||{}).id;
  const c=cbGet(CBV.tab),mineTab=cbOwn(CBV.tab);
  const tabH=`<div class="cbtabs">${tabs.map(t=>`<button class="chip" aria-pressed="${t.id===CBV.tab}" data-act="cbTab" data-v="${t.id}">${esc(t.label)}${t.mine?' (you)':''}</button>`).join('')}</div>`;
  const gmTools=gm()?`<details class="frame cbgm"><summary class="ptitle">GM tools <i class="chev"></i></summary><div class="row">
