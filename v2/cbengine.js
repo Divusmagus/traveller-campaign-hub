@@ -547,4 +547,4 @@ function replay(actions,ctx={}){const S=fresh();const g=flow(S,ctx);let i=0,res;
  return {S,prompt:null,at:i}}
 function diceFor(p){const R=n=>1+Math.floor(Math.random()*n);
  if(p.dice==='chars')return [0,1,2,3,4,5].map(i=>i<2?[R(6),R(6),R(6)]:[R(6),R(6)]);const [n,s]=DICE[p.dice]||[2,6];return Array.from({length:n},()=>R(s))}
-return {BADLUCK,replay,diceFor,CAR,dm,sgn,CHS,PHYS,MENT,TALENTS,benRolls,rankTitle,rankOf,lvl,describe,perkPoints,totalSkill,skillCap,CALL,FLOAT,topSplit}})();
+return {SKCHAR,BADLUCK,replay,diceFor,CAR,dm,sgn,CHS,PHYS,MENT,TALENTS,benRolls,rankTitle,rankOf,lvl,describe,perkPoints,totalSkill,skillCap,CALL,FLOAT,topSplit}})();

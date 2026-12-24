@@ -509,3 +509,9 @@ div.ebar{display:flex;align-items:center;gap:6px}div.ebar .grow{flex:1}div.ebar 
 .shpics figcaption{font-size:12px;color:var(--mute)}
 .cbstory .cbsthead{margin:14px 0 2px;font:600 13px 'Barlow Condensed',sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
 .cbstory .cbstp{margin:0 0 6px;line-height:1.6;font-size:16px}
+.shchar{border:1px solid var(--line);border-radius:8px;text-align:center;padding:4px;background:transparent;color:var(--ink);cursor:pointer;font:inherit}
+.shchar b{display:block;font-size:26px}.shchar span{font-size:12px;color:var(--mute)}.shchar:hover:not([disabled]){border-color:var(--cyan);background:#0c1a22}.shchar.dmg{border-color:var(--bad,#ff4a55)}.shchar[disabled]{cursor:default}
+.shsk{background:none;border:0;color:var(--ink);font:inherit;cursor:pointer;padding:0;display:inline-flex;gap:6px;align-items:center;text-align:left}.shsk svg{width:14px;height:14px;opacity:.6}.shsk:hover{color:var(--cyan)}.shsk:hover svg{opacity:1}
+.shrollany{margin-left:8px;vertical-align:middle}.shrollany svg{width:14px;height:14px}
+.shrolls{padding-left:18px}.shrolls li{margin:3px 0}
+.shbig{font-size:56px;font-weight:700;text-align:center;margin:4px 0}.shc{text-align:center}

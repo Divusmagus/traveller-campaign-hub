@@ -83,11 +83,12 @@ function shHTML(c,can){const h=c.sh,p=shPlayer(c),E=can&&SHV.edit,age=shAge(h),d
    :`${h.goal?`<p><b>Goal:</b> ${esc(h.goal)}</p>`:''}${h.sig?`<p><b>Signature item:</b> ${esc(h.sig)}</p>`:''}`}
  </div></div>`;
  const chars=`<div class="cbchars big shchars">${CB.CHS.map(k=>{const b=+h.chars[k]||0,d=dmg(k),cur=Math.max(0,b-d);
-  return `<div class="${d?'dmg':''}">${E?shIn(['chars',k],b,{t:'num',min:0,max:20,label:k,cls:'shnum'}):`<b>${cur}${d?`<span class="bad"> / ${b}</span>`:''}</b>`}<span>${k} ${shDM(cur)}${d?` \u00b7 \u2212${d}`:''}</span></div>`}).join('')}
-  ${h.psi.awake?`<div>${E?shIn(['psi','psi'],h.psi.psi,{t:'num',min:0,max:20,label:'PSI',cls:'shnum'}):`<b>${h.psi.psi}</b>`}<span>PSI ${shDM(h.psi.psi)}</span></div>`:''}</div>
+  return E?`<div class="${d?'dmg':''}">${shIn(['chars',k],b,{t:'num',min:0,max:20,label:k,cls:'shnum'})}<span>${k} ${shDM(cur)}${d?` \u00b7 \u2212${d}`:''}</span></div>`
+   :`<button class="shchar ${d?'dmg':''}" ${can?`data-act="shRoll" data-ch="${k}" title="Roll ${CH_NAME[k]}"`:'disabled'}><b>${cur}${d?`<span class="bad"> / ${b}</span>`:''}</b><span>${k} ${shDM(cur)}${d?` \u00b7 \u2212${d}`:''}</span></button>`}).join('')}
+  ${h.psi.awake?(E?`<div>${shIn(['psi','psi'],h.psi.psi,{t:'num',min:0,max:20,label:'PSI',cls:'shnum'})}<span>PSI ${shDM(h.psi.psi)}</span></div>`:`<button class="shchar" ${can?'data-act="shRoll" data-ch="PSI" title="Roll PSI"':'disabled'}><b>${h.psi.psi}</b><span>PSI ${shDM(h.psi.psi)}</span></button>`):''}</div>
   ${CB.CHS.some(k=>dmg(k))?`<p class="muted small">Damage is tracked on the Crew page (Quick stats), where it is healed.</p>`:''}`;
  const sk=shSkillRows(h);
- const skills=`<table class="cbtable shskills">${sk.map(([k,v])=>`<tr><td>${esc(k)}</td><td>${E?shIn(['skills',k],v,{t:'num',min:0,max:6,label:k,cls:'shnum'})+` <button class="btn small alt" data-act="shDelSkill" data-k="${esc(k)}" aria-label="Remove ${esc(k)}">\u00d7</button>`:v}</td></tr>`).join('')||'<tr><td class="muted">No skills</td></tr>'}</table>
+ const skills=`<table class="cbtable shskills">${sk.map(([k,v])=>`<tr><td>${!E&&can?`<button class="shsk" data-act="shRoll" data-sk="${esc(k)}" title="Roll ${esc(k)}">${icon('roll')} ${esc(k)}</button>`:esc(k)}</td><td>${E?shIn(['skills',k],v,{t:'num',min:0,max:6,label:k,cls:'shnum'})+` <button class="btn small alt" data-act="shDelSkill" data-k="${esc(k)}" aria-label="Remove ${esc(k)}">\u00d7</button>`:v}</td></tr>`).join('')||'<tr><td class="muted">No skills</td></tr>'}</table>
   ${E?`<div class="row"><input id="shNewSk" list="shSkList" placeholder="Add a skill, e.g. Pilot (Spacecraft)" maxlength="60"><datalist id="shSkList">${shSkillOpts().map(o=>`<option value="${esc(o)}">`).join('')}</datalist><input id="shNewLv" type="number" min="0" max="6" value="0" style="width:64px" aria-label="Level"><button class="btn small" data-act="shAddSkill">Add skill</button></div>
    <p class="muted small">Skills with specialities: the base skill stays at 0 and only the specialities rise.</p>`:''}`;
  const careers=`<ul class="small shcar">${h.careers.map((r,i)=>E?`<li class="row">${shIn(['careers',i,'name'],r.name,{label:'Career',max:40})}${shIn(['careers',i,'asg'],r.asg,{label:'Assignment',max:40,ph:'Assignment'})}${shIn(['careers',i,'rank'],r.rank,{label:'Rank',max:40,ph:'Rank'})}<label class="f">Terms${shIn(['careers',i,'terms'],r.terms,{t:'num',min:0,max:20,label:'Terms',cls:'shnum'})}</label><button class="btn small alt" data-act="shDelRow" data-l="careers" data-i="${i}" aria-label="Remove career">\u00d7</button></li>`
@@ -95,9 +96,9 @@ function shHTML(c,can){const h=c.sh,p=shPlayer(c),E=can&&SHV.edit,age=shAge(h),d
  const perks=`<ul class="small shperks">${h.perks.map((n,i)=>{const P=shPerk(n);return `<li><details><summary><b>${esc(n)}</b>${P?` <span class="muted">${esc(P.skill)} ${P.lvl} \u00b7 ${P.cost} pt${P.cost===1?'':'s'}</span>`:''}${E?` <button class="btn small alt" data-act="shDelPerk" data-i="${i}" aria-label="Remove ${esc(n)}">\u00d7</button>`:''}</summary>${P?`<p>${esc(P.text)}</p>`:'<p class="muted">Not in the perk list.</p>'}</details></li>`}).join('')||'<li class="muted">No perks yet</li>'}</ul>
   <p class="small"><b>${h.perkPts}</b> unspent perk point${h.perkPts===1?'':'s'} banked${E&&gm()?` \u00b7 set to ${shIn(['perkPts'],h.perkPts,{t:'num',min:0,max:99,label:'Perk points',cls:'shnum'})}`:''}</p>
   ${E&&gm()?`<div class="row"><input id="shNewPerk" list="shPerkList" placeholder="Add a perk (GM)" maxlength="60"><datalist id="shPerkList">${(CB_T.perks||[]).map(p=>`<option value="${esc(p.name)}">`).join('')}</datalist><button class="btn small" data-act="shAddPerk">Add perk</button></div>`:''}`;
- const tal=Object.entries(h.talents);
+ const tal=Object.entries(h.talents);/* talents roll with PSI */
  const psi=h.psi.awake||tal.length?shSec('Psionics',`<p class="small">${h.psi.awake?`Awakened${h.psi.type?' ('+esc(h.psi.type)+')':''}, PSI ${h.psi.psi}`:'Not awakened'}</p>
-  <table class="cbtable">${tal.map(([k,v])=>`<tr><td>${esc(k)}</td><td>${E?shIn(['talents',k],v,{t:'num',min:0,max:6,label:k,cls:'shnum'})+` <button class="btn small alt" data-act="shDelTal" data-k="${esc(k)}" aria-label="Remove ${esc(k)}">\u00d7</button>`:v}</td></tr>`).join('')||'<tr><td class="muted">No talents</td></tr>'}</table>
+  <table class="cbtable">${tal.map(([k,v])=>`<tr><td>${!E&&can?`<button class="shsk" data-act="shRoll" data-sk="${esc(k)}" data-tal="1" title="Roll ${esc(k)}">${icon('roll')} ${esc(k)}</button>`:esc(k)}</td><td>${E?shIn(['talents',k],v,{t:'num',min:0,max:6,label:k,cls:'shnum'})+` <button class="btn small alt" data-act="shDelTal" data-k="${esc(k)}" aria-label="Remove ${esc(k)}">\u00d7</button>`:v}</td></tr>`).join('')||'<tr><td class="muted">No talents</td></tr>'}</table>
   ${E&&h.psi.awake?`<div class="row"><select id="shNewTal">${Object.keys(CB.TALENTS).filter(k=>!(k in h.talents)).map(k=>`<option>${esc(k)}</option>`).join('')}</select><button class="btn small" data-act="shAddTal">Add talent</button></div>`:''}`):'';
  const assoc=`<ul class="small shassoc">${h.assoc.map((a,i)=>E?`<li class="row"><select data-on="shField" data-p="${esc(JSON.stringify(['assoc',i,'type']))}" data-t="text" aria-label="Type">${SH_ASSOC.map(t=>`<option ${t===a.type?'selected':''}>${t}</option>`).join('')}</select>${shIn(['assoc',i,'who'],a.who,{label:'Who',max:200,ph:'Who are they?',cls:'grow'})}<button class="btn small alt" data-act="shDelRow" data-l="assoc" data-i="${i}" aria-label="Remove">\u00d7</button></li>`
    :`<li><b>${esc(a.type)}</b>${a.who?': '+esc(a.who):' <span class="muted">(not described yet)</span>'}${a.note?` <span class="muted">(${esc(a.note)})</span>`:''}</li>`).join('')||'<li class="muted">None</li>'}</ul>${E?`<button class="btn small alt" data-act="shAddRow" data-l="assoc">Add a Contact, Ally, Rival or Enemy</button>`:''}
@@ -114,11 +115,12 @@ function shHTML(c,can){const h=c.sh,p=shPlayer(c),E=can&&SHV.edit,age=shAge(h),d
   <ul class="small">${log.slice(0,120).map(e=>`<li><span class="muted">${esc(new Date(e.at).toLocaleString())} \u00b7 ${esc(shWho(e.by))}</span> ${esc(e.label)}${e.path&&e.path.length&&!e.undoOf?` <span class="muted">(${esc(shVal(e.had,e.old))} \u2192 ${esc(shVal(e.has,e.nw))})</span>`:''}${shUndone(c,e)?' <span class="muted">\u00b7 undone</span>':''}${shCanUndo(c,e)?` <button class="btn small alt" data-act="shUndo" data-id="${e.id}">Undo</button>`:''}</li>`).join('')||'<li class="muted">No changes yet</li>'}</ul></details>`;
  return `<div class="frame shsheet">${tools}${header}
   ${shSec('Characteristics',chars)}
-  <div class="grid2">${shSec('Skills',skills,shSkillTotal(h))}<div>${shSec('Careers',careers)}${shSec('Perks',perks)}</div></div>
+  <div class="grid2">${shSec('Skills',skills,shSkillTotal(h)+(can&&!E?` <button class="btn small alt shrollany" data-act="shRoll">${icon('roll')} Roll a check</button>`:''))}<div>${shSec('Careers',careers)}${shSec('Perks',perks)}</div></div>
   ${psi}
   <div class="grid2">${shSec('Contacts, Allies, Rivals and Enemies',assoc)}${shSec('Money',mon)}</div>
   ${shSec('Gear',gear)}
   ${shSec('Pictures',shPicsHTML(c,can,E))}
+  ${shSec('Recent rolls',shRollsHTML(c))}
  </div>${cbStoryEditHTML(c,S)}${logH}`}
 function shPicsHTML(c,can,E){const L=(c.sh.pics||[]).filter(m=>okPic(m.u));
  return `${L.length?`<div class="shpics">${L.map((m,i)=>`<figure><img src="${esc(m.u)}" alt="${esc(m.c||'')}" loading="lazy" data-act="shPic" data-u="${esc(m.u)}" data-c="${esc(m.c||'')}">${E?`${shIn(['pics',i,'c'],m.c,{label:'Caption',max:120,ph:'Caption'})}<div class="row"><button class="btn small alt" data-act="shPicPortrait" data-i="${i}">Use as portrait</button><button class="btn small alt" data-act="shDelRow" data-l="pics" data-i="${i}" aria-label="Remove picture">\u00d7</button></div>`:m.c?`<figcaption>${esc(m.c)}</figcaption>`:''}</figure>`).join('')}</div>`:'<p class="muted small">No pictures yet.</p>'}
@@ -126,11 +128,43 @@ function shPicsHTML(c,can,E){const L=(c.sh.pics||[]).filter(m=>okPic(m.u));
 /* Core Rulebook: total skill levels never above 3 × (INT + EDU) */
 function shSkillTotal(h){const t=Object.values(h.skills).reduce((a,v)=>a+Math.max(0,+v||0),0),cap=3*((+h.chars.INT||0)+(+h.chars.EDU||0));
  return ` <span class="small ${t>cap?'bad':'muted'}" title="Core Rulebook: a Traveller's total skill levels can never be more than 3 \u00d7 (INT + EDU). New skills past the limit can only be learned at level 0.">${t} of ${cap} levels${t>cap?' (over the limit)':''}</span>`}
+/* ---------- rolls from the sheet ---------- */
+const SH_DIFF=[['Simple',2],['Easy',4],['Routine',6],['Average',8],['Difficult',10],['Very Difficult',12],['Formidable',14]];
+const shBase=k=>String(k).replace(/\s*\(.*$/,'');
+const shDefChar=k=>CB.SKCHAR[shBase(k)]||'INT';
+/* level for a check: the skill (or speciality) on the sheet; a base skill with specialities rolls at 0; untrained is −3 less Jack-of-all-Trades */
+function shLevel(h,k,tal){if(tal)return {lv:+h.talents[k]||0,txt:k};if(k in h.skills)return {lv:+h.skills[k]||0,txt:k};
+ const b=shBase(k);if(b in h.skills||Object.keys(h.skills).some(x=>x.startsWith(b+' (')))return {lv:0,txt:k+' (trained)'};
+ const j=Math.max(0,+h.skills['Jack-of-all-Trades']||0);return {lv:Math.min(0,-3+j),txt:k+' (untrained'+(j?', Jack-of-all-Trades '+j:'')+')',un:true}}
+function shCharDM(c,k){const p=shPlayer(c),h=c.sh;if(k==='PSI')return CB.dm(+h.psi.psi||0);const C=p&&pChar(p,k);return C?C.dm:CB.dm(+h.chars[k]||0)}
+async function shRollDlg(c,o){const h=c.sh,list=[...new Set(Object.keys(h.skills).concat(shSkillOpts()))].sort(),chars=CB.CHS.concat(h.psi.awake?['PSI']:[]);
+ const sk=o.sk||'',ch=o.ch||(o.tal?'PSI':sk?shDefChar(sk):'');
+ const body=`${o.tal?`<p><b>${esc(sk)}</b> (psionic talent, PSI ${h.psi.psi})</p><input type="hidden" id="shrSk" value="${esc(sk)}">`:`<label class="f">Skill<input id="shrSk" list="shrSkL" value="${esc(sk)}" placeholder="None: a plain characteristic check"><datalist id="shrSkL">${list.map(x=>`<option value="${esc(x)}">`).join('')}</datalist></label>`}
+  <div class="row"><label class="f">Characteristic<select id="shrCh"><option value="">None</option>${chars.map(x=>`<option ${x===ch?'selected':''}>${x}</option>`).join('')}</select></label>
+  <label class="f">Difficulty<select id="shrDf">${SH_DIFF.map(([n,t])=>`<option value="${t}" ${t===8?'selected':''}>${n} (${t}+)</option>`).join('')}</select></label></div>
+  <div class="row"><label class="f">Boon or Bane<select id="shrBb"><option value="">Neither</option><option value="boon">Boon (roll 3, keep best 2)</option><option value="bane">Bane (roll 3, keep worst 2)</option></select></label>
+  <label class="f">Other DM<input id="shrDm" type="number" min="-12" max="12" step="1" value="0"></label></div>
+  <label class="f">What for (optional)<input id="shrFor" maxlength="80" placeholder="e.g. Pick the lock"></label>`;
+ return dialog(o.tal?'Psionic check':'Roll a check',body,[{label:'Cancel',cls:'alt',value:null},{label:'Roll',value:()=>({sk:$('shrSk').value.trim(),ch:$('shrCh').value,t:+$('shrDf').value,bb:$('shrBb').value,dm:Math.max(-12,Math.min(12,Math.round(+$('shrDm').value||0))),why:$('shrFor').value.trim(),tal:!!o.tal})}])}
+function shDoRoll(c,v){const h=c.sh,parts=[];let label='';
+ if(v.sk){const L=shLevel(h,v.sk,v.tal);parts.push([L.lv,L.txt]);label=v.sk}
+ if(v.ch){parts.push([shCharDM(c,v.ch),v.ch]);label=label?label+' + '+v.ch:v.ch}
+ if(v.dm)parts.push([v.dm,'other DM']);if(!label)label='2D';
+ const n=v.bb?3:2,d=Array.from({length:n},()=>1+Math.floor(Math.random()*6)),srt=d.slice().sort((a,b)=>b-a),kept=v.bb==='boon'?srt.slice(0,2):v.bb==='bane'?srt.slice(-2):d;
+ const raw=kept[0]+kept[1],total=raw+parts.reduce((a,x)=>a+x[0],0),eff=total-v.t,diff=(SH_DIFF.find(x=>x[1]===v.t)||['',v.t])[0];
+ const r={id:uid(),at:Date.now(),by:cbMyId(),label,why:v.why||'',dice:d,kept,bb:v.bb||'',parts,total,t:v.t,diff,eff,ok:eff>=0};
+ c.shRolls=(c.shRolls||[]).concat([r]).slice(-30);cbSave();
+ if(typeof r20Say==='function'){const who=h.name;r20Say('rolls',`${who}: ${label}${r.why?' ('+r.why+')':''}`,`${d.join('+')}${v.bb?' ('+v.bb+')':''}${parts.map(x=>` ${CB.sgn(x[0])} ${x[1]}`).join('')} = ${total} vs ${diff} ${v.t}+`,{gm:!!c.test,roll:{dice:raw,parts:parts.length?parts.map(x=>[x[0],x[1]]):[[0,'no DMs']],total,who,effect:`Effect ${eff<0?'\u2212':'+'}${Math.abs(eff)}`,rest:eff>=0?'Success':'Failure'}})}
+ render();return r}
+function shRollLine(r){return `${esc(r.label)}${r.why?` <span class="muted">(${esc(r.why)})</span>`:''}: ${r.dice.join('+')}${r.bb?` <span class="muted">${r.bb}, kept ${r.kept.join('+')}</span>`:''}${r.parts.map(x=>` ${CB.sgn(x[0])} <span class="muted">${esc(x[1])}</span>`).join('')} = <b>${r.total}</b> vs ${esc(r.diff)} ${r.t}+ \u2192 <b class="${r.ok?'good':'bad'}">${r.ok?'Success':'Failure'}, Effect ${CB.sgn(r.eff)}</b>`}
+function shRollsHTML(c){const L=(c.shRolls||[]).slice().reverse().slice(0,10);return L.length?`<ul class="small shrolls">${L.map(r=>`<li><span class="muted">${esc(new Date(r.at).toLocaleString())}</span> ${shRollLine(r)}</li>`).join('')}</ul>`:'<p class="muted small">No rolls yet. Tap a characteristic or skill to roll it.</p>'}
 const moneyStr=n=>'Cr'+Math.round(+n||0).toLocaleString('en-US');
 const shVal=(has,v)=>!has?'none':v==null?'none':typeof v==='object'?(Array.isArray(v)?v.length+' items':'\u2026'):String(v);
 
 page('sheets','Sheets',renderSheets,{acts:{
  shPic(b){showPic(b.dataset.u,b.dataset.c)},
+ async shRoll(b){const c=cbGet(SHV.tab);if(!c||!c.sh||!cbCan(c))return;const v=await shRollDlg(c,{sk:b.dataset.sk,ch:b.dataset.ch,tal:!!b.dataset.tal});if(!v)return;const c2=cbGet(SHV.tab);if(!c2)return;const r=shDoRoll(c2,v);
+  dialog(r.ok?'Success':'Failure',`<p class="shbig ${r.ok?'good':'bad'}">${r.total}</p><p class="shc">Effect ${CB.sgn(r.eff)} against ${esc(r.diff)} (${r.t}+)</p><p class="small">${shRollLine(r)}</p>`,[{label:'Close',value:null}])},
  cbStoryEd(b){cbStoryEd(b)},
  async shAddPic(){const c=cbGet(SHV.tab);if(!c||!cbCan(c))return;const u=await uploadPicture('chars');if(!u)return;const c2=cbGet(SHV.tab);if(c2)shSet(c2,['pics'],[...(c2.sh.pics||[]),{u,c:''}],'Added a picture')},
  async shPortrait(){const c=cbGet(SHV.tab);if(!c||!cbCan(c))return;const u=await uploadPicture('chars');if(!u)return;const c2=cbGet(SHV.tab);if(c2){shSet(c2,['pics'],[...(c2.sh.pics||[]),{u,c:'Portrait'}],'Added a picture');shSet(c2,['pic'],u,'New portrait')}},
