@@ -36,7 +36,7 @@ function shFrom(c){const S=cbRun(c).S,W=c.who||{};
   skills:{...S.skills},perks:S.perks.slice(),perkPts:+S.perkPts||0,talents:{...S.talents},
   assoc:S.assoc.map(a=>({type:a.type,who:W[cbAsKey(a)]||'',note:a.note||'',term:a.term})),
   conns:S.conns.map(x=>({with:cbName(cbGet(x.with))||x.withName||x.with,skill:x.skill})),
-  pension:+S.pension||0,debt:+S.debt||0,chits:+S.chits||0,holdings:(S.holdings||[]).map(h=>({name:h.name,weekly:+h.weekly||0})),wayfarer:!!S.wayfarer,
+  pension:+S.pension||0,debt:+S.debt||0,income:[],debts:+S.debt>0?[{id:uid(),name:'Debt from before the Call',owed:+S.debt,weekly:0}]:[],incLast:DB.calendar.day,chits:+S.chits||0,holdings:(S.holdings||[]).map(h=>({name:h.name,weekly:+h.weekly||0})),wayfarer:!!S.wayfarer,
   gear:S.equip.map(e=>({id:uid(),name:e.name,qty:+e.qty||1,kg:0,cost:+e.cost||0,type:'item',note:''})).concat(S.items.map(x=>({id:uid(),name:x.name,qty:1,kg:0,cost:0,type:'item',note:x.note||'',sig:!!x.sig}))),
   cash0:+S.cash||0,pic:((shPlayer(c)||{}).pic)||'',pics:[]}}
 
@@ -128,8 +128,8 @@ function shHTML(c,can){const h=c.sh,p=shPlayer(c),E=can&&SHV.edit,age=shAge(h),d
  const pw=h.pension?Math.round(h.pension/52):0;
  const li=shLockerIdx(c),cashOK=li>=0&&can&&lockerCanEdit(String(li));
  const mon=`<p class="small"><b>Cash:</b> <span class="shcash">${p?moneyStr(p.credits):'\u2014'}</span> <span class="muted">(personal credits, the same as on the Crew page)</span></p>${cashOK&&!E?`<div class="row"><input id="shpcAmt" type="number" min="1" step="1" value="100" style="width:120px" aria-label="Amount"><button class="btn small alt" data-act="shCash" data-s="-1">Spend</button><button class="btn small" data-act="shCash" data-s="1">Receive</button></div>`:''}
-  ${E?`<div class="row"><label class="f">Pension Cr/yr${shIn(['pension'],h.pension,{t:'num',min:0,label:'Pension',cls:'shnum'})}</label><label class="f">Debt Cr${shIn(['debt'],h.debt,{t:'num',min:0,label:'Debt',cls:'shnum'})}</label><label class="f">Requisition Chits${shIn(['chits'],h.chits,{t:'num',min:0,label:'Chits',cls:'shnum'})}</label></div>`
-   :`<p class="small">${h.pension?`Pension ${moneyStr(h.pension)}/yr (${moneyStr(pw)} a week)`:'No pension'} \u00b7 ${h.debt?'debt '+moneyStr(h.debt):'no debt'} \u00b7 Requisition Chits ${h.chits}${h.wayfarer?' \u00b7 Wayfarers\u2019 Circle Full Member':''}</p>`}
+  ${E?`<div class="row"><label class="f">Pension Cr/yr${shIn(['pension'],h.pension,{t:'num',min:0,label:'Pension',cls:'shnum'})}</label><label class="f">Requisition Chits${shIn(['chits'],h.chits,{t:'num',min:0,label:'Chits',cls:'shnum'})}</label></div>`
+   :`<p class="small">${h.pension?`Pension ${moneyStr(h.pension)}/yr (${moneyStr(pw)} a week)`:'No pension'} \u00b7 ${(()=>{const d=Array.isArray(h.debts)?h.debts.reduce((a,x)=>a+(+x.owed||0),0):+h.debt||0;return d?'<span class="bad">debts '+moneyStr(d)+'</span>':'no debts'})()} \u00b7 Requisition Chits ${h.chits}${h.wayfarer?' \u00b7 Wayfarers\u2019 Circle Full Member':''}</p>`}
   ${h.holdings.length||E?`<ul class="small">${h.holdings.map((x,i)=>E?`<li class="row">${shIn(['holdings',i,'name'],x.name,{label:'Holding',max:60})}<label class="f">Cr/week${shIn(['holdings',i,'weekly'],x.weekly,{t:'num',min:0,label:'Weekly',cls:'shnum'})}</label><button class="btn small alt" data-act="shDelRow" data-l="holdings" data-i="${i}" aria-label="Remove">\u00d7</button></li>`:`<li>Holding: ${esc(x.name)}, ${moneyStr(x.weekly)} a week</li>`).join('')}</ul>${E?`<button class="btn small alt" data-act="shAddRow" data-l="holdings">Add a Holding</button>`:''}`:''}`;
  const gear=shGearHTML(c,can,E);
  const S=cbRun(c).S;
@@ -140,7 +140,7 @@ function shHTML(c,can){const h=c.sh,p=shPlayer(c),E=can&&SHV.edit,age=shAge(h),d
   ${shSec('Characteristics',chars)}
   <div class="grid2">${shSec('Skills',skills,shSkillTotal(h)+(can&&!E?` <button class="btn small alt shrollany" data-act="shRoll">${icon('roll')} Roll a check</button>`:''))}<div>${shSec('Careers',careers)}${shSec('Perks',perks)}</div></div>
   ${psi}
-  <div class="grid2">${shSec('Contacts, Allies, Rivals and Enemies',assoc)}${shSec('Money',mon)}</div>
+  <div class="grid2">${shSec('Contacts, Allies, Rivals and Enemies',assoc)}${shSec('Money',mon+(!E?`<p class="small"><button class="btn small alt" data-act="shGoPay">Income and debts on the Pay page</button></p>`:''))}</div>
   ${shSec('Gear',gear,shEncHTML(c))}
   ${shSec('Pictures',shPicsHTML(c,can,E))}
   ${shSec('Recent rolls',shRollsHTML(c))}
@@ -233,6 +233,7 @@ const shVal=(has,v)=>!has?'none':v==null?'none':typeof v==='object'?(Array.isArr
 
 page('sheets','Sheets',renderSheets,{acts:{
  shPic(b){showPic(b.dataset.u,b.dataset.c)},
+ shGoPay(){go('pay')},
  shFromCp(){if(typeof CPV!=='undefined'){CPV.cat='weapon';CPV.q=''}go('compendium')},
  async shBuyPerk(){const c=cbGet(SHV.tab);if(!c||!cbCan(c))return;const h=c.sh,L=shPerkChoices(h),by={};for(const x of L)(by[x.pk.skill]=by[x.pk.skill]||[]).push(x);
   const v=await dialog('Buy a perk',`<p class="small">You have <b>${h.perkPts}</b> perk point${h.perkPts===1?'':'s'}. A level 1 perk needs the skill at 1; a level 3 perk needs 3 levels (specialities add up) and that skill's level 1 perk.</p><label class="check"><input type="checkbox" id="pkAll" onchange="document.querySelectorAll('.pkno').forEach(e=>e.hidden=!this.checked)"> Show perks I can't take yet</label>

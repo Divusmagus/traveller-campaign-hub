@@ -543,3 +543,7 @@ div.ebar{display:flex;align-items:center;gap:6px}div.ebar .grow{flex:1}div.ebar 
 .hbar small{color:#7f95a2;font-weight:600}.hbar span{height:9px;border:1px solid #23394a;border-radius:5px;overflow:hidden;background:#06101a}.hbar i{display:block;height:100%;background:#4ad0a0}
 .hbar.mid i{background:#ffb84a}.hbar.low i{background:#ff4a55}.hbar b{font-size:13px;text-align:right}.hbar em{font-style:normal;font-size:11px;color:#ff8a94}
 .hacts{display:flex;gap:6px}
+/* pay page: personal income and debts */
+.paysec{margin:18px 0 8px;font-size:16px;letter-spacing:.06em}
+.inccard h4{margin:12px 0 4px}.inctab{width:100%}.inctab td{padding:4px 6px;vertical-align:middle}.inctab .btn{margin:1px}
+.incdue{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;padding-top:8px;border-top:1px solid var(--line)}
