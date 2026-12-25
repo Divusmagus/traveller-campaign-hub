@@ -146,6 +146,7 @@ function shHTML(c,can){const h=c.sh,p=shPlayer(c),E=can&&SHV.edit,age=shAge(h),d
   <ul class="small">${log.slice(0,120).map(e=>`<li><span class="muted">${esc(new Date(e.at).toLocaleString())} \u00b7 ${esc(shWho(e.by))}</span> ${esc(e.label)}${e.path&&e.path.length&&!e.undoOf?` <span class="muted">(${esc(shVal(e.had,e.old))} \u2192 ${esc(shVal(e.has,e.nw))})</span>`:''}${shUndone(c,e)?' <span class="muted">\u00b7 undone</span>':''}${shCanUndo(c,e)?` <button class="btn small alt" data-act="shUndo" data-id="${e.id}">Undo</button>`:''}</li>`).join('')||'<li class="muted">No changes yet</li>'}</ul></details>`;
  return `<div class="frame shsheet">${tools}${header}
   ${shSec('Characteristics',chars)}
+  ${shSec('Conditions',shCondHTML(c,can))}
   <div class="grid2">${shSec('Skills',skills,shSkillTotal(h)+(can&&!E?` <button class="btn small alt shrollany" data-act="shRoll">${icon('roll')} Roll a check</button>`:''))}<div>${shSec('Careers',careers)}${shSec('Perks',perks)}</div></div>
   ${psi}
   <div class="grid2">${shSec('Contacts, Allies, Rivals and Enemies',assoc)}${shSec('Money',mon+(!E?`<p class="small"><button class="btn small alt" data-act="shGoPay">Income and debts on the Pay page</button></p>`:''))}</div>
@@ -175,7 +176,15 @@ function shR20Payload(c){const h=c.sh,sk={},spm=/^(.*?)\s*\((.*)\)$/;
   else if(g.type==='armour')gear.armour.push({name:g.name,protection:g.prot,mass:g.kg||'',notes:notes(g)});else gear.items.push({name:g.name,qty:g.qty,mass:g.kg||'',notes:g.note})});
  const ch={};CB.CHS.forEach(k=>{if(h.chars[k]!=null)ch[k]=+h.chars[k]||0});
  return {a:'fill',species:h.species||'',goal:h.goal||'',sig:h.sig||'',chars:ch,psi:h.psi&&h.psi.awake?{base:+h.psi.psi||0,cur:shPsiCur(h)}:null,skills:sk,talents:h.psi&&h.psi.awake?{...h.talents}:{},
-  perks:h.perks.map(n=>{const P=shPerk(n)||{};return {name:n,skill:P.skill||'',level:P.lvl||1,cost:P.cost||0,text:P.text||''}}),perkPts:+h.perkPts||0,gear}}
+  perks:h.perks.map(n=>{const P=shPerk(n)||{};return {name:n,skill:P.skill||'',level:P.lvl||1,cost:P.cost||0,text:P.text||''}}),perkPts:+h.perkPts||0,gear,conds:h.conds||[]}}
+/* homebrew conditions (Marked, Suppressed and the rest): tracked on the sheet and on the Roll20 sheet */
+const shConds=()=>((typeof CB_T!=='undefined'&&CB_T.conditions)||[]).map(x=>({n:x.name||x[0],t:x.text||x.effect||x[1]||''})).filter(x=>x.n);
+function shCondHTML(c,can){const on=(c.sh.conds||[]),all=shConds(),txt=n=>(all.find(x=>x.n===n)||{}).t||'';
+ return `<div class="shconds">${on.length?on.map(n=>`<details class="shcond"><summary><b>${esc(n)}</b></summary><p class="small">${esc(txt(n))}</p>${can?`<button class="btn small alt" data-act="shCondDel" data-n="${esc(n)}">Remove ${esc(n)}</button>`:''}</details>`).join(''):'<p class="muted small">No conditions.</p>'}
+ ${can?`<details class="shcondadd"><summary class="small">Add a condition</summary><div class="row">${all.filter(x=>!on.includes(x.n)).map(x=>`<button class="btn small alt" data-act="shCondAdd" data-n="${esc(x.n)}" title="${esc(x.t)}">${esc(x.n)}</button>`).join('')||'<span class="muted small">All conditions are on.</span>'}</div></details>`:''}
+ <p class="muted small">Unless a perk says otherwise, a condition lasts until the end of the character's next turn.</p></div>`}
+function shCondSet(c,n,on){const L=(c.sh.conds||[]).filter(x=>x!==n);if(on)L.push(n);shSet(c,['conds'],L,(on?'Condition: ':'Condition removed: ')+n);
+ const p=shPlayer(c),i=DB.players.indexOf(p);if(i>=0&&typeof r20Cmd==='function'&&!r20Mute)r20Cmd(i,{a:'cond',name:n,on:!!on})}
 const shPsiCur=h=>h.psi.cur==null?(+h.psi.psi||0):Math.max(0,+h.psi.cur||0);
 function shCharDM(c,k){const p=shPlayer(c),h=c.sh;if(k==='PSI')return CB.dm(shPsiCur(h));const C=p&&pChar(p,k);return C?C.dm:CB.dm(+h.chars[k]||0)}
 async function shRollDlg(c,o){const h=c.sh,list=[...new Set(Object.keys(h.skills).concat(shSkillOpts()))].sort(),chars=CB.CHS.concat(h.psi.awake?['PSI']:[]);
@@ -262,6 +271,8 @@ page('sheets','Sheets',renderSheets,{acts:{
    [{label:'Cancel',cls:'alt',value:null},{label:'Buy',value:()=>{const r=document.querySelector('input[name=pkR]:checked');if(!r){toast('Choose a perk.');return KEEP}return r.value}}]);
   if(!v)return;const c2=cbGet(SHV.tab),pk=(CB_T.perks||[]).find(x=>x.name===v);if(!c2||!pk||pk.cost>c2.sh.perkPts)return;
   shSet(c2,['perks'],[...c2.sh.perks,pk.name],`Bought perk ${pk.name} (${pk.cost} point${pk.cost===1?'':'s'})`);shSet(c2,['perkPts'],c2.sh.perkPts-pk.cost,`Perk points ${c2.sh.perkPts} \u2192 ${c2.sh.perkPts-pk.cost} (${pk.name})`)},
+ shCondAdd(b){const c=cbGet(SHV.tab);if(c&&c.sh)shCondSet(c,b.dataset.n,true)},
+ shCondDel(b){const c=cbGet(SHV.tab);if(c&&c.sh)shCondSet(c,b.dataset.n,false)},
  async shSendR20(){const c=cbGet(SHV.tab);if(!c||!c.sh)return;const p=shPlayer(c),i=DB.players.indexOf(p);
   if(!r20On())return toast('Turn on the Roll20 bridge in GM Settings first.');
   // test characters (and any sheet with no player) name the Roll20 character to fill

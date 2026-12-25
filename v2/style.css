@@ -596,3 +596,10 @@ div.ebar{display:flex;align-items:center;gap:6px}div.ebar .grow{flex:1}div.ebar 
 @media (max-width:640px){.shbanner{flex-direction:row;align-items:center;gap:12px;padding:12px}.shbpic{width:72px;height:72px}.shbpic span{font-size:34px}.shbtxt h3{font-size:26px}.shbtxt p{font-size:13px}
  .shtools{gap:6px}.shtools .btn{font-size:12px;padding:6px 8px;min-height:36px}}
 .cbpeek{gap:6px;margin:0 0 8px}.cbpeek svg{width:14px;height:14px}
+/* sheet: conditions */
+.shconds{display:grid;gap:6px}
+.shcond{border:1px solid var(--line2);border-left:3px solid var(--amber);border-radius:6px;padding:4px 10px;background:#0c1720}
+.shcond summary{cursor:pointer}
+.shcond p{margin:4px 0}
+.shcondadd summary{cursor:pointer;color:var(--cyan)}
+.shcondadd .row{flex-wrap:wrap;gap:6px;margin-top:6px}
