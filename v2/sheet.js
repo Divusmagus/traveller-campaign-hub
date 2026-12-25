@@ -262,10 +262,17 @@ page('sheets','Sheets',renderSheets,{acts:{
    [{label:'Cancel',cls:'alt',value:null},{label:'Buy',value:()=>{const r=document.querySelector('input[name=pkR]:checked');if(!r){toast('Choose a perk.');return KEEP}return r.value}}]);
   if(!v)return;const c2=cbGet(SHV.tab),pk=(CB_T.perks||[]).find(x=>x.name===v);if(!c2||!pk||pk.cost>c2.sh.perkPts)return;
   shSet(c2,['perks'],[...c2.sh.perks,pk.name],`Bought perk ${pk.name} (${pk.cost} point${pk.cost===1?'':'s'})`);shSet(c2,['perkPts'],c2.sh.perkPts-pk.cost,`Perk points ${c2.sh.perkPts} \u2192 ${c2.sh.perkPts-pk.cost} (${pk.name})`)},
- async shSendR20(){const c=cbGet(SHV.tab);if(!c||!c.sh)return;const p=shPlayer(c),i=DB.players.indexOf(p);if(i<0)return toast('This character has no player in the hub.');
+ async shSendR20(){const c=cbGet(SHV.tab);if(!c||!c.sh)return;const p=shPlayer(c),i=DB.players.indexOf(p);
   if(!r20On())return toast('Turn on the Roll20 bridge in GM Settings first.');
-  const ok=await dialog('Send to Roll20',`<p>Fill <b>${esc(p.r20||p.name)}</b>'s Roll20 sheet from this sheet: characteristics, PSI, skills, specialities, talents, perks, weapons, armour and gear.</p><p class="muted small">Damage is not changed. Rows on the Roll20 sheet that are not on this sheet are left alone and listed in the GM's summary. Needs Roll20 sheet v13 and HubBridge 1.8 or later.</p>`,[{label:'Cancel',cls:'alt',value:null},{label:'Send',value:1}]);if(!ok)return;
-  r20Cmd(i,shR20Payload(c));toast('Sent to Roll20.')},
+  // test characters (and any sheet with no player) name the Roll20 character to fill
+  if(i<0&&!gm())return toast('This character has no player in the hub.');
+  const what='characteristics, PSI, skills, specialities, talents, perks, weapons, armour and gear';
+  const body=i>=0?`<p>Fill <b>${esc(p.r20||p.name)}</b>'s Roll20 sheet from this sheet: ${what}.</p>`
+   :`<p>This character has no player, so name the Roll20 character to fill with ${what}.</p><label class="f">Roll20 character name<input id="shR20N" maxlength="80" value="${esc(c.r20name||c.sh.name||'')}"></label>`;
+  const ok=await dialog('Send to Roll20',body+`<p class="muted small">Damage is not changed. Rows on the Roll20 sheet that are not on this sheet are left alone and listed in the GM's summary. Needs Roll20 sheet v13 and HubBridge 1.8 or later.</p>`,[{label:'Cancel',cls:'alt',value:null},{label:'Send',value:()=>i>=0?1:($('shR20N').value.trim()||null)}]);if(!ok)return;
+  if(i>=0)r20Cmd(i,shR20Payload(c));
+  else{const data={id:uid(),...shR20Payload(c)};if(c.r20name!==ok){c.r20name=ok;cbSave()}r20Queue({k:'cmd',ty:'sheet',to:ok,pi:null,title:c.sh.name,text:r20Desc(data),data,gm:true})}
+  toast('Sent to Roll20.')},
  async shAward(){const c=cbGet(SHV.tab);if(!c||!gm())return;const v=await dialog('Award perk points',`<div class="row"><label class="f">Points<input id="awN" type="number" min="1" max="20" step="1" value="1"></label><label class="f grow">What for<input id="awW" maxlength="120" placeholder="e.g. Held the line at Teyara"></label></div><p class="muted small">Negative amounts take points away.</p>`,[{label:'Cancel',cls:'alt',value:null},{label:'Award',value:()=>({n:Math.round(+$('awN').value||0),w:$('awW').value.trim()})}]);
   if(!v||!v.n)return;const c2=cbGet(SHV.tab),n=Math.max(0,c2.sh.perkPts+v.n);shSet(c2,['perkPts'],n,`${v.n>0?'Awarded':'Removed'} ${Math.abs(v.n)} perk point${Math.abs(v.n)===1?'':'s'}${v.w?': '+v.w:''}`);
   if(typeof r20Say==='function'&&v.n>0)r20Say('other',`${c2.sh.name}: +${v.n} perk point${v.n===1?'':'s'}`,v.w||'Awarded by the GM',{gm:!!c2.test})},
