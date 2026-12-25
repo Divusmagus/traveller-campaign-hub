@@ -76,7 +76,7 @@ const shSec=(title,inner,extra='')=>`<section class="shsec"><h4>${title}${extra}
 
 /* ---------- the page ---------- */
 function shTabs(){const t=DB.players.map(p=>{const c=cbGet(p.id);return {id:p.id,label:(c&&c.sh?c.sh.name:p.name)+' \u00b7 '+(p.player||p.name),mine:p.id===cbMyId(),has:!!(c&&c.sh)}});
- if(gm())for(const c of cbList())if(c.test&&(c.sh||shDone(c)))t.push({id:c.id,label:'Test: '+(c.sh?c.sh.name:cbName(c)),test:true,has:!!c.sh});return t}
+ if(gm()&&!DB.set.hideTest)for(const c of cbList())if(c.test&&(c.sh||shDone(c)))t.push({id:c.id,label:'Test: '+(c.sh?c.sh.name:cbName(c)),test:true,has:!!c.sh});return t}
 
 function renderSheets(){setTimeout(shEnsure,0);const tabs=shTabs();if(!SHV.tab||!tabs.some(t=>t.id===SHV.tab))SHV.tab=(tabs.find(t=>t.mine)||tabs.find(t=>t.has)||tabs[0]||{}).id;
  const c=cbGet(SHV.tab),can=cbCan(c),tabH=`<div class="cbtabs">${tabs.map(t=>`<button class="chip" aria-pressed="${t.id===SHV.tab}" data-act="shTab" data-v="${esc(t.id)}">${esc(t.label)}${t.mine?' (you)':''}${t.has?'':' \u00b7 not built'}</button>`).join('')}</div>`;

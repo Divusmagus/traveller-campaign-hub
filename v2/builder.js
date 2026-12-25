@@ -14,9 +14,9 @@ const cbName=c=>{if(!c)return '';const st=cbRun(c);return st.S.name||(c.test?'Te
 const cbPlayerName=pid=>{const p=DB.players.find(x=>x.id===pid);return p?p.player||p.name:pid==='gm'?'GM':pid};
 /* the characters that build together: everyone's real characters, or the GM's test group */
 function cbGroup(c){if(c.test){const ids=['test',...(cbSet().testGroup||[]).map(p=>'test-'+p)];return ids.map(id=>cbGet(id)).filter(Boolean)}
- return DB.players.map(p=>cbGet(p.id)||{id:p.id,player:p.id,missing:true})}
-function cbTabs(){const t=DB.players.map(p=>({id:p.id,label:cbGet(p.id)?cbName(cbGet(p.id))+' \u00b7 '+(p.player||p.name):p.player||p.name,sub:p.player||'',mine:p.id===cbMyId()}));
- const m=cbMyId();if(gm())t.push({id:'test',label:'Test lab',sub:'GM only',test:true});
+ return DB.players.filter(p=>!p.test).map(p=>cbGet(p.id)||{id:p.id,player:p.id,missing:true})}
+function cbTabs(){const t=DB.players.filter(p=>!p.test).map(p=>({id:p.id,label:cbGet(p.id)?cbName(cbGet(p.id))+' \u00b7 '+(p.player||p.name):p.player||p.name,sub:p.player||'',mine:p.id===cbMyId()}));
+ const m=cbMyId();if(gm()&&!DB.set.hideTest)t.push({id:'test',label:'Test lab',sub:'GM only',test:true});
  for(const pid of cbSet().testGroup||[])if(gm()||pid===m)t.push({id:'test-'+pid,label:'Test: '+cbPlayerName(pid),sub:'test',test:true});return t}
 function cbSave(){persist();if(typeof schedulePush==='function')schedulePush(20)}
 function cbNew(id){const test=id.startsWith('test');const pid=id==='test'?'gm':id.startsWith('test-')?id.slice(5):id;
@@ -250,7 +250,7 @@ function renderBuilder(){if(typeof shEnsure==='function')setTimeout(shEnsure,0);
   ${c?`<select id="cbUnl">${CB_CAREERS.filter(x=>x.species).map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select><button class="btn small alt" data-act="cbUnlock">Unlock career</button>
   <button class="btn small alt" data-act="cbGmRp" data-n="1">+1 Reroll Point</button><button class="btn small alt" data-act="cbGmRp" data-n="-1">\u22121 Reroll Point</button><button class="btn small alt" data-act="cbGmNote">Add a note</button><button class="btn small alt" data-act="cbRelease">End prison sentence</button><button class="btn small" data-act="cbEdit">Correct anything…</button>
   <button class="btn small danger" data-act="cbReset">${c.test?'Reset test character':'Restart this character'}</button>`:''}</div>
-  <div class="row"><span class="muted small">Test with a player (they get a quick test character for the group steps):</span>${DB.players.map(p=>`<label class="check"><input type="checkbox" data-on="cbTestP" value="${p.id}" ${(cbSet().testGroup||[]).includes(p.id)?'checked':''}> ${esc(p.player||p.name)}</label>`).join('')}</div>
+  <div class="row"><span class="muted small">Test with a player (they get a quick test character for the group steps):</span>${DB.players.filter(p=>!p.test).map(p=>`<label class="check"><input type="checkbox" data-on="cbTestP" value="${p.id}" ${(cbSet().testGroup||[]).includes(p.id)?'checked':''}> ${esc(p.player||p.name)}</label>`).join('')}</div>
   <div class="row"><label class="check"><input type="checkbox" data-on="cbHideTab" ${cbSet().hidden?'checked':''}> Hide the Builder from players</label><label class="check"><input type="checkbox" data-on="cbMusicT" ${cbSet().noMusic?'':'checked'}> Play species songs when players choose their species</label></div><p class="muted small">You can also choose for any player in their tab, enter dice by hand for a roll, override the species gate and decide the package.</p></details>`:'';
  if(cbSet().hidden&&!gm()){view('builder',head('Character builder','The GM has closed the builder.')+`<div class="frame"><p>All characters are finished. Their sheets are on the Crew page.</p></div>`);return}
  let body=gm()&&CBV.tab.startsWith('test')?`<p><button class="btn small danger" data-act="cbLabReset">Reset the test lab</button> <span class="muted small">Deletes all test characters so you can start fresh.</span></p>`:'';
