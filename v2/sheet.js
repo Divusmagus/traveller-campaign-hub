@@ -60,7 +60,32 @@ function shPut(o,path,v){let x=o;for(const k of path.slice(0,-1)){if(x[k]==null)
 function shSet(c,path,v,label,undoOf){if(!c||!c.sh||!cbCan(c))return;const old=shGet(c.sh,path);if(JSON.stringify(old)===JSON.stringify(v))return;
  if(!path.length){if(!v)return;c.sh=shClone(v)}else shPut(c.sh,path,v===undefined?undefined:shClone(v));c.shLog=c.shLog||[];
  c.shLog.push({id:uid(),at:Date.now(),by:cbMyId(),label,path,old:old===undefined?null:shClone(old),had:old!==undefined,nw:v===undefined?null:shClone(v),has:v!==undefined,undoOf:undoOf||null});
- if(c.shLog.length>300)c.shLog=c.shLog.slice(-300);shToSt(c);cbSave();render()}
+ if(c.shLog.length>300)c.shLog=c.shLog.slice(-300);shToSt(c);cbSave();render();shQueuePush(c)}
+/* ---------- two-way link with the Roll20 sheet ----------
+   Hub to Roll20: every change made on the hub sheet sends the whole sheet (the mod's fill) a moment later.
+   Roll20 to hub: the Roll20 sheet posts its state after a player edits it; shApplySnap writes it here. */
+const SH_PUSH={};
+function shQueuePush(c){if(typeof r20Mute!=='undefined'&&r20Mute)return;if(typeof r20On!=='function'||!r20On()||!c||!c.sh)return;const p=shPlayer(c),i=DB.players.indexOf(p);if(i<0)return;
+ clearTimeout(SH_PUSH[c.id]);SH_PUSH[c.id]=setTimeout(()=>shPushNow(c.id),2500)}
+function shPushNow(id){const c=cbGet(id);if(!c||!c.sh)return;const p=shPlayer(c),i=DB.players.indexOf(p);if(i<0||!r20On())return;
+ r20Cmd(i,shR20Payload(c));c.r20sent=(c.sh.gear||[]).map(g=>g.id).filter(Boolean);cbSave()}
+const shNormK=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+function shHubSkill(k){const all=Object.keys((typeof CB_T!=='undefined'&&CB_T.skills)||{});return all.find(x=>shNormK(x)===shNormK(k))||k}
+function shApplySnap(c,d){if(!c||!c.sh||!d)return 'No hub sheet';const h=c.sh,done=[];const set=(path,v,label)=>{const o=shGet(h,path);if(JSON.stringify(o)!==JSON.stringify(v)){shSet(c,path,v,'From Roll20: '+label);done.push(label)}};
+ r20Mute++;try{
+  CB.CHS.forEach(k=>{const v=Math.round(+(d.chars||{})[k]||0);if(v>0)set(['chars',k],v,k+' '+v)});
+  if(d.psi&&h.psi&&h.psi.awake){if(+d.psi.base>0)set(['psi','psi'],+d.psi.base,'PSI '+d.psi.base);if(d.psi.cur!=null)set(['psi','cur'],Math.max(0,+d.psi.cur||0),'PSI points '+d.psi.cur)}
+  if(d.skills){const sk={};Object.keys(d.skills).forEach(k=>{const x=d.skills[k]||{},n=shHubSkill(k),sp=Object.keys(x.specs||{});if(sp.length)sp.forEach(s=>sk[n+' ('+s+')']=Math.round(+x.specs[s]||0));else sk[n]=Math.round(+x.lvl||0)});set(['skills'],sk,'skills')}
+  if(d.talents||d.ctal){const t={...(d.talents||{})};(d.ctal||[]).forEach(x=>{if(x.n&&!/:/.test(x.n))t[x.n]=Math.round(+x.l||0)});if(Object.keys(t).length||Object.keys(h.talents||{}).length)set(['talents'],t,'talents')}
+  if(Array.isArray(d.perks))set(['perks'],d.perks.filter(Boolean),'perks');if(d.perkPts!=null)set(['perkPts'],Math.round(+d.perkPts||0),'perk points '+d.perkPts);
+  if(d.w||d.a||d.it){const old=(h.gear||[]).map(shG),sent=new Set(c.r20sent||[]),used=new Set(),out=[];
+   const strip=(g,n)=>{n=String(n||'');return g.traits&&n.startsWith(g.traits+'; ')?n.slice(g.traits.length+2):n===g.traits?'':n};
+   [['weapon',d.w||[]],['armour',d.a||[]],['item',d.it||[]]].forEach(([type,L])=>L.forEach(r=>{if(!r.n)return;let g=(r.h&&old.find(x=>x.id===r.h&&!used.has(x.id)))||old.find(x=>!used.has(x.id)&&x.type===type&&shNormK(x.name)===shNormK(r.n));
+    g=g?{...g}:shG({type,name:r.n});used.add(g.id);g.name=r.n;g.on=!!r.on;g.note=strip(g,r.no);
+    if(type==='weapon'){g.dmg=r.d||'';g.range=r.r||'';g.mag=r.m||''}else if(type==='armour'){g.prot=+r.p||0;g.kg=+r.kg||0}else{g.qty=Math.max(1,+r.q||1);g.kg=+r.kg||0}out.push(g)}));
+   old.forEach(g=>{if(!used.has(g.id)&&!sent.has(g.id))out.push(g)});
+   if(JSON.stringify(out)!==JSON.stringify(old))set(['gear'],out,'gear');c.r20sent=out.filter(g=>used.has(g.id)).map(g=>g.id);cbSave()}
+ }finally{r20Mute--}return done.length?'Updated '+done.join(', '):'Already up to date'}
 const shWho=id=>id==='gm'?'GM':cbPlayerName(id);
 const shUndone=(c,e)=>(c.shLog||[]).some(x=>x.undoOf===e.id);
 const shCanUndo=(c,e)=>!!e.path&&!e.undoOf&&!shUndone(c,e)&&(gm()||(cbCan(c)&&e.by===cbMyId()));
@@ -172,11 +197,12 @@ function shLevel(h,k,tal){if(tal)return {lv:+h.talents[k]||0,txt:k};if(k in h.sk
 function shR20Payload(c){const h=c.sh,sk={},spm=/^(.*?)\s*\((.*)\)$/;
  Object.keys(h.skills).forEach(k=>{const m=spm.exec(k),b=m?m[1]:k;sk[b]=sk[b]||{lvl:0,specs:{}};if(m)sk[b].specs[m[2]]=+h.skills[k]||0;else sk[b].lvl=+h.skills[k]||0});
  const STRSK=/^(melee|athletics)/i,gear={weapons:[],armour:[],items:[]},notes=g=>[g.traits,g.note].filter(Boolean).join('; ');
- (h.gear||[]).map(shG).forEach(g=>{if(g.type==='weapon')gear.weapons.push({name:g.name,damage:g.dmg,range:g.range,magazine:g.mag,skill:g.skill?shLevel(h,g.skill).lv:0,dm:STRSK.test(g.skill)?'STR':'DEX',mass:g.kg||'',notes:notes(g)});
-  else if(g.type==='armour')gear.armour.push({name:g.name,protection:g.prot,mass:g.kg||'',notes:notes(g)});else gear.items.push({name:g.name,qty:g.qty,mass:g.kg||'',notes:g.note})});
+ (h.gear||[]).map(shG).forEach(g=>{if(g.type==='weapon')gear.weapons.push({hid:g.id,on:!!g.on,name:g.name,damage:g.dmg,range:g.range,magazine:g.mag,skill:g.skill?shLevel(h,g.skill).lv:0,dm:STRSK.test(g.skill)?'STR':'DEX',mass:g.kg||'',notes:notes(g)});
+  else if(g.type==='armour')gear.armour.push({hid:g.id,on:!!g.on,name:g.name,protection:g.prot,mass:g.kg||'',notes:notes(g)});else gear.items.push({hid:g.id,on:!!g.on,name:g.name,qty:g.qty,mass:g.kg||'',notes:g.note})});
  const ch={};CB.CHS.forEach(k=>{if(h.chars[k]!=null)ch[k]=+h.chars[k]||0});
  return {a:'fill',species:h.species||'',goal:h.goal||'',sig:h.sig||'',chars:ch,psi:h.psi&&h.psi.awake?{base:+h.psi.psi||0,cur:shPsiCur(h)}:null,skills:sk,talents:h.psi&&h.psi.awake?{...h.talents}:{},
-  perks:h.perks.map(n=>{const P=shPerk(n)||{};return {name:n,skill:P.skill||'',level:P.lvl||1,cost:P.cost||0,text:P.text||''}}),perkPts:+h.perkPts||0,gear,conds:h.conds||[]}}
+  perks:h.perks.map(n=>{const P=shPerk(n)||{};return {name:n,skill:P.skill||'',level:P.lvl||1,cost:P.cost||0,text:P.text||''}}),perkPts:+h.perkPts||0,gear,conds:h.conds||[],cash:(shPlayer(c)||{}).credits,
+  powers:h.psi&&h.psi.awake?Object.fromEntries(Object.keys(h.talents).filter(t=>SH_POWERS[t]).map(t=>[t,SH_POWERS[t].map(x=>[x[0],x[1]==null?0:x[1],x[2],x[3]])])):{}}}
 /* homebrew conditions (Marked, Suppressed and the rest): tracked on the sheet and on the Roll20 sheet */
 const shConds=()=>((typeof CB_T!=='undefined'&&CB_T.conditions)||[]).map(x=>({n:x.name||x[0],t:x.text||x.effect||x[1]||''})).filter(x=>x.n);
 function shCondHTML(c,can){const on=(c.sh.conds||[]),all=shConds(),txt=n=>(all.find(x=>x.n===n)||{}).t||'';
