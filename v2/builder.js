@@ -255,8 +255,9 @@ function renderBuilder(){if(typeof shEnsure==='function')setTimeout(shEnsure,0);
  if(cbSet().hidden&&!gm()){view('builder',head('Character builder','The GM has closed the builder.')+`<div class="frame"><p>All characters are finished. Their sheets are on the Crew page.</p></div>`);return}
  let body=gm()&&CBV.tab.startsWith('test')?`<p><button class="btn small danger" data-act="cbLabReset">Reset the test lab</button> <span class="muted small">Deletes all test characters so you can start fresh.</span></p>`:'';
  if(!c){body+=mineTab?`<div class="frame cbp"><h3>${CBV.tab.startsWith('test')?'Test character':'Build your Traveller'}</h3><p class="muted">Every roll is made here and sent to Roll20. A roll cannot be repeated except with Reroll Points; the GM can reverse rolls if something goes wrong. Everything saves as you go.</p><button class="btn" data-act="cbStart">Start building</button></div>`:`<div class="frame"><p class="muted">${esc(cbPlayerName(CBV.tab))} has not started yet.</p></div>`}
+ else if(CBV.peek&&CBV.peek[c.id]){body+=CBV.peek[c.id]==='rules'?cbIntroHTML(c,true):cbLoreHTML(c,true)}
  else if(!c.A.length&&(c.intro||0)<2){body+=(c.intro||0)===0?cbIntroHTML(c):cbLoreHTML(c)}
- else{const pre=body;const st=cbRun(c),S=st.S;const lastR=S.rolls[S.rolls.length-1];const lastA=c.A.length-1;
+ else{body+=`<div class="row cbpeek"><button class="btn small alt" data-act="cbPeek" data-v="rules">${icon('book')} Building rules and perks</button><button class="btn small alt" data-act="cbPeek" data-v="story">${icon('book')} The galaxy in 2264</button></div>`;const pre=body;const st=cbRun(c),S=st.S;const lastR=S.rolls[S.rolls.length-1];const lastA=c.A.length-1;
   const rr=lastR&&lastR.ai===lastA&&c.A[lastA]&&c.A[lastA].t==='roll'&&!c.A[lastA].rr&&lastR.rrCost&&cbCan(c)&&S.step!=='done'?`<button class="btn small alt" data-act="cbReroll" ${S.rp<lastR.rrCost?'disabled':''}>Reroll for ${lastR.rrCost} Reroll Point${lastR.rrCost>1?'s':''} (${S.rp} left)</button>`:'';
   const helpB=cbCan(c)&&!gm()?`<button class="btn small alt" data-act="cbHelp">${c.help&&!c.help.done?'Help requested\u2026':'Ask the GM for help'}</button>`:gm()&&c.help&&!c.help.done?`<button class="btn small" data-act="cbHelpDone">Help request: mark done</button>`:'';
   const exp=`<button class="btn small alt" data-act="cbExport">Export as text</button>`;
@@ -268,6 +269,7 @@ function renderBuilder(){if(typeof shEnsure==='function')setTimeout(shEnsure,0);
 function cbLoDraw(S){const L=$('cbLoList');if(!L)return;const spent=cbLo.reduce((t,x)=>t+cbLoCost(S,x),0);L.innerHTML=cbLo.map((x,i)=>`<li>${esc(x.t==='skill'?`${x.skill} to ${x.to}`:x.t==='psi'?'PSI +1':x.t==='perk'?'1 perk point':x.t==='one'?(x.pick==='contact'?'A Contact':'Cr5,000'):`${CB.CAR[x.career].name} benefit row ${x.row+1}: ${CB.CAR[x.career].muster.ben[x.row]}`)} (${cbLoCost(S,x)}) <button class="lnk" data-act="cbLoDel" data-i="${i}">remove</button></li>`).join('');$('cbLoMsg').textContent=`${spent} of ${S.rp} points spent.`}
 
 page('builder','Builder',renderBuilder,{acts:{
+ cbPeek(b){CBV.peek=CBV.peek||{};const c=cbGet(CBV.tab);if(!c)return;CBV.peek[c.id]=b.dataset.v||'';render();const v=document.querySelector('.view:not([hidden])');if(v)v.scrollTop=0},
  cbStoryEd,
  cbTab:el=>{CBV.tab=el.dataset.v;CBV.view='build';render()},
  cbView:el=>{CBV.view=el.dataset.v;render()},
@@ -495,16 +497,16 @@ function cbMd(t){const inl=s=>esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').repla
    else{close();out.push(`<p>${inl(l)}</p>`)}}close()}
  return out.join('')}
 const cbIntroText=()=>cbSet().introText||CB_INTRO_DEFAULT,cbLoreText=()=>cbSet().loreText||CB_LORE_DEFAULT;
-function cbIntroHTML(c){const can=cbCan(c);const by={};for(const pk of CB_T.perks)(by[pk.skill]=by[pk.skill]||[]).push(pk);
+function cbIntroHTML(c,peek){const can=cbCan(c);const by={};for(const pk of CB_T.perks)(by[pk.skill]=by[pk.skill]||[]).push(pk);
  return `<div class="frame cbp cbintro"><h3>Welcome to character creation</h3>${cbListenBtn('rules')}${gm()?'<p><button class="btn small alt" data-act="cbEditText" data-k="introText">Edit this text</button></p>':''}
  ${cbMd(cbIntroText())}
  <h4>Fresh Start bonus</h4><table class="cbtable small"><tr><td>Terms served</td><td>4</td><td>3</td><td>2</td><td>1</td><td>0 (age 18)</td></tr><tr><td>Perk points</td><td>+2</td><td>+4</td><td>+6</td><td>+8</td><td>+10</td></tr><tr><td>Characteristic points</td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td></tr><tr><td>Inheritance DM</td><td>+0</td><td>+1</td><td>+2</td><td>+3</td><td>+4</td></tr></table><p class="small">Inheritance: 2D + SOC DM + the DM above, from Cr5,000 up to Cr50,000. An 18-year-old also gets <b>Raw Talent</b> (one level 1 perk without its skill) and an Ally.</p>
  <h4>All perks</h4><div class="cbperks">${Object.entries(by).map(([k,L])=>`<details class="cbperk"><summary><b>${esc(k)}</b> <span class="muted small">${L.map(x=>esc(x.name)).join(' \u00b7 ')}</span></summary>${L.map(pk=>`<p class="small"><b>${esc(pk.name)}</b> (level ${pk.lvl}, ${pk.cost} point${pk.cost>1?'s':''}): ${esc(pk.text)}</p>`).join('')}</details>`).join('')}</div>
- ${can?'<button class="btn" data-act="cbIntro">Continue</button>':''}</div>`}
-function cbLoreHTML(c){const can=cbCan(c);
+ ${peek?`<button class="btn alt" data-act="cbPeek" data-v="story">The galaxy in 2264</button> <button class="btn" data-act="cbPeek" data-v="">Back to my character</button>`:can?'<button class="btn" data-act="cbIntro">Continue</button>':''}</div>`}
+function cbLoreHTML(c,peek){const can=cbCan(c);
  return `<div class="frame cbp cbintro"><h3>The galaxy in 2264</h3>${cbListenBtn('story')}${gm()?'<p><button class="btn small alt" data-act="cbEditText" data-k="loreText">Edit this text</button></p>':''}
  ${cbMd(cbLoreText())}
- ${can?'<button class="btn alt" data-act="cbIntroBack">Back</button> <button class="btn" data-act="cbIntro">Create my Traveller</button>':''}</div>`}
+ ${peek?`<button class="btn alt" data-act="cbPeek" data-v="rules">Building rules and perks</button> <button class="btn" data-act="cbPeek" data-v="">Back to my character</button>`:can?'<button class="btn alt" data-act="cbIntroBack">Back</button> <button class="btn" data-act="cbIntro">Create my Traveller</button>':''}</div>`}
 
 /* narrated versions of the two intro screens */
 const CB_VOICE={rules:'audio/builder-rules.mp3',story:'audio/builder-story.mp3'};let cbVoice=null,cbVoiceK=null;
