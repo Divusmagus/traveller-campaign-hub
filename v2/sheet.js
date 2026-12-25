@@ -202,7 +202,7 @@ function shR20Payload(c){const h=c.sh,sk={},spm=/^(.*?)\s*\((.*)\)$/;
  const ch={};CB.CHS.forEach(k=>{if(h.chars[k]!=null)ch[k]=+h.chars[k]||0});
  return {a:'fill',species:h.species||'',goal:h.goal||'',sig:h.sig||'',chars:ch,psi:h.psi&&h.psi.awake?{base:+h.psi.psi||0,cur:shPsiCur(h)}:null,skills:sk,talents:h.psi&&h.psi.awake?{...h.talents}:{},
   perks:h.perks.map(n=>{const P=shPerk(n)||{};return {name:n,skill:P.skill||'',level:P.lvl||1,cost:P.cost||0,text:P.text||''}}),perkPts:+h.perkPts||0,gear,conds:h.conds||[],cash:(shPlayer(c)||{}).credits,
-  powers:h.psi&&h.psi.awake?Object.fromEntries(Object.keys(h.talents).filter(t=>SH_POWERS[t]).map(t=>[t,SH_POWERS[t].map(x=>[x[0],x[1]==null?0:x[1],x[2],x[3]])])):{}}}
+  powers:h.psi&&h.psi.awake?Object.fromEntries(Object.keys(h.talents).filter(t=>SH_POWERS[t]).map(t=>[t,SH_POWERS[t].map(x=>[x[0],x[1]==null?0:x[1],x[2],x[3],x[4]||''])])):{}}}
 /* homebrew conditions (Marked, Suppressed and the rest): tracked on the sheet and on the Roll20 sheet */
 const shConds=()=>((typeof CB_T!=='undefined'&&CB_T.conditions)||[]).map(x=>({n:x.name||x[0],t:x.text||x.effect||x[1]||''})).filter(x=>x.n);
 function shCondHTML(c,can){const on=(c.sh.conds||[]),all=shConds(),txt=n=>(all.find(x=>x.n===n)||{}).t||'';
@@ -232,7 +232,7 @@ function shRollCore(c,v){const h=c.sh,parts=v.parts,label=v.label;
  const raw=kept[0]+kept[1],total=raw+parts.reduce((a,x)=>a+x[0],0),eff=total-v.t,diff=(SH_DIFF.find(x=>x[1]===v.t)||['',v.t])[0];
  const r={id:uid(),at:Date.now(),by:cbMyId(),label,why:v.why||'',extra:v.extra||'',dice:d,kept,bb:v.bb||'',parts,total,t:v.t,diff,eff,ok:eff>=0};
  c.shRolls=(c.shRolls||[]).concat([r]).slice(-30);cbSave();
- if(typeof r20Say==='function'){const who=h.name;r20Say('rolls',`${who}: ${label}${r.why?' ('+r.why+')':''}`,`${d.join('+')}${v.bb?' ('+v.bb+')':''}${parts.map(x=>` ${CB.sgn(x[0])} ${x[1]}`).join('')} = ${total} vs ${diff} ${v.t}+${r.extra?' · '+r.extra:''}`,{gm:!!c.test,roll:{dice:raw,parts:parts.length?parts.map(x=>[x[0],x[1]]):[[0,'no DMs']],total,who,effect:`Effect ${eff<0?'\u2212':'+'}${Math.abs(eff)}`,rest:eff>=0?'Success':'Failure'}})}
+ if(typeof r20Say==='function'){const who=h.name;r20Say('rolls',`${who}: ${label}${r.why?' ('+r.why+')':''}`,`${d.join('+')}${v.bb?' ('+v.bb+')':''}${parts.map(x=>` ${CB.sgn(x[0])} ${x[1]}`).join('')} = ${total} vs ${diff} ${v.t}+${r.extra?' · '+r.extra:''}`,{gm:!!c.test,roll:{dice:raw,parts:parts.length?parts.map(x=>[x[0],x[1]]):[[0,'no DMs']],total,who,effect:`Effect ${eff<0?'\u2212':'+'}${Math.abs(eff)}`,rest:eff>=0?'Success':'Failure',...(v.desc?{desc:String(v.desc).slice(0,300)}:{})}})}
  if(!v.noRender)render();return r}
 function shRollLine(r){if(r.dmgRoll)return `${esc(r.label)}: ${r.dice.join('+')}${r.parts.map(x=>' '+CB.sgn(x[0])).join('')} = <b>${r.total}</b> damage`;return `${esc(r.label)}${r.why?` <span class="muted">(${esc(r.why)})</span>`:''}: ${r.dice.join('+')}${r.bb?` <span class="muted">${r.bb}, kept ${r.kept.join('+')}</span>`:''}${r.parts.map(x=>` ${CB.sgn(x[0])} <span class="muted">${esc(x[1])}</span>`).join('')} = <b>${r.total}</b> vs ${esc(r.diff)} ${r.t}+ \u2192 <b class="${r.ok?'good':'bad'}">${r.ok?'Success':'Failure'}, Effect ${CB.sgn(r.eff)}</b>${r.extra?` <span class="muted">\u00b7 ${esc(r.extra)}</span>`:''}`}
 function shRollsHTML(c){const L=(c.shRolls||[]).slice().reverse().slice(0,10);return L.length?`<ul class="small shrolls">${L.map(r=>`<li><span class="muted">${esc(new Date(r.at).toLocaleString())}</span> ${shRollLine(r)}</li>`).join('')}</ul>`:'<p class="muted small">No rolls yet. Tap a characteristic or skill to roll it.</p>'}
@@ -335,7 +335,7 @@ page('sheets','Sheets',renderSheets,{acts:{
   if(!v)return;const c2=cbGet(SHV.tab);if(!c2)return;const h2=c2.sh,cur2=shPsiCur(h2);
   const t=tele&&v.tp===1?10:tele&&v.tp===2?12:w[2],cost=((w[1]==null?v.vc:w[1])*v.mult)+(tele?[0,2,4][v.tp]:0);
   const parts=[[+h2.talents[k]||0,k],[CB.dm(cur2),'PSI']];if(v.dm)parts.push([v.dm,'other DM']);
-  const r=shRollCore(c2,{label:`${w[0]} (${k})`,why:v.why,parts,t,bb:v.bb,noRender:true});
+  const r=shRollCore(c2,{label:`${w[0]} (${k})`,why:v.why,parts,t,bb:v.bb,noRender:true,desc:w[4]||''});
   const free=r.ok&&v.m,spend=r.ok?(free?0:cost):1,after=cur2-spend,over=Math.max(0,-after);
   r.extra=r.ok?(free?'Psionic Mastery: no PSI spent':`spent ${cost} PSI`):'failed: 1 PSI spent';if(over)r.extra+=`, ${over} more than you had: take ${over} damage`;
   if(free)shPut(h2,['psi','mday'],DB.calendar.day);
