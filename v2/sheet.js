@@ -96,7 +96,7 @@ function shHTML(c,can){const h=c.sh,p=shPlayer(c),E=can&&SHV.edit,age=shAge(h),d
   <div class="shbtxt"><small>${esc(h.species||'')}${last?' · '+esc(last.name)+(last.rank?' · '+esc(last.rank):''):''}</small><h3>${esc(h.name)}</h3>
    <p>${age!=null?'Age '+age:''}${born?' · '+born:''} · played by ${esc(cbPlayerName(c.player))}</p>
    ${h.sig?`<span class="shbchip">${icon('star')} ${esc(h.sig)}</span>`:''}</div></div>
-  ${h.goal?`<blockquote class="shgoal"><small>Why they answered the Call</small>${esc(h.goal)}</blockquote>`:''}${can?`<div class="acts shpicacts"><button class="btn small alt" data-act="shPortrait">${pu?'Change portrait':'Upload portrait'}</button></div>`:''}`:'';
+  ${h.goal?`<blockquote class="shgoal"><small>Why they answered the Call</small>${esc(h.goal)}</blockquote>`:''}${can?`<div class="acts shpicacts"><button class="btn small alt" data-act="shPortrait">${pu?'Change portrait':'Upload portrait'}</button>${r20On()?`<button class="btn small alt" data-act="shSendR20" title="Fill this character's Roll20 sheet (sheet v13 and HubBridge 1.8 or later)">Send to Roll20</button>`:''}</div>`:''}`:'';
  const header=E?`<div class="shhead">${pic}<div class="grow">
   ${E?`<div class="row"><label class="f grow">Name${shIn(['name'],h.name,{label:'Name',max:60})}</label><label class="f">Species${shIn(['species'],h.species,{label:'Species',max:30})}</label></div>`
    :`<h3>${esc(h.name)}</h3>`}
@@ -167,6 +167,15 @@ const shDefChar=k=>CB.SKCHAR[shBase(k)]||'INT';
 function shLevel(h,k,tal){if(tal)return {lv:+h.talents[k]||0,txt:k};if(k in h.skills)return {lv:+h.skills[k]||0,txt:k};
  const b=shBase(k);if(b in h.skills||Object.keys(h.skills).some(x=>x.startsWith(b+' (')))return {lv:0,txt:k+' (trained)'};
  const j=Math.max(0,+h.skills['Jack-of-all-Trades']||0);return {lv:Math.min(0,-3+j),txt:k+' (untrained'+(j?', Jack-of-all-Trades '+j:'')+')',un:true}}
+/* the whole sheet, in the form the HubBridge mod's fill command reads */
+function shR20Payload(c){const h=c.sh,sk={},spm=/^(.*?)\s*\((.*)\)$/;
+ Object.keys(h.skills).forEach(k=>{const m=spm.exec(k),b=m?m[1]:k;sk[b]=sk[b]||{lvl:0,specs:{}};if(m)sk[b].specs[m[2]]=+h.skills[k]||0;else sk[b].lvl=+h.skills[k]||0});
+ const STRSK=/^(melee|athletics)/i,gear={weapons:[],armour:[],items:[]},notes=g=>[g.traits,g.note].filter(Boolean).join('; ');
+ (h.gear||[]).map(shG).forEach(g=>{if(g.type==='weapon')gear.weapons.push({name:g.name,damage:g.dmg,range:g.range,magazine:g.mag,skill:g.skill?shLevel(h,g.skill).lv:0,dm:STRSK.test(g.skill)?'STR':'DEX',mass:g.kg||'',notes:notes(g)});
+  else if(g.type==='armour')gear.armour.push({name:g.name,protection:g.prot,mass:g.kg||'',notes:notes(g)});else gear.items.push({name:g.name,qty:g.qty,mass:g.kg||'',notes:g.note})});
+ const ch={};CB.CHS.forEach(k=>{if(h.chars[k]!=null)ch[k]=+h.chars[k]||0});
+ return {a:'fill',species:h.species||'',goal:h.goal||'',sig:h.sig||'',chars:ch,psi:h.psi&&h.psi.awake?{base:+h.psi.psi||0,cur:shPsiCur(h)}:null,skills:sk,talents:h.psi&&h.psi.awake?{...h.talents}:{},
+  perks:h.perks.map(n=>{const P=shPerk(n)||{};return {name:n,skill:P.skill||'',level:P.lvl||1,cost:P.cost||0,text:P.text||''}}),perkPts:+h.perkPts||0,gear}}
 const shPsiCur=h=>h.psi.cur==null?(+h.psi.psi||0):Math.max(0,+h.psi.cur||0);
 function shCharDM(c,k){const p=shPlayer(c),h=c.sh;if(k==='PSI')return CB.dm(shPsiCur(h));const C=p&&pChar(p,k);return C?C.dm:CB.dm(+h.chars[k]||0)}
 async function shRollDlg(c,o){const h=c.sh,list=[...new Set(Object.keys(h.skills).concat(shSkillOpts()))].sort(),chars=CB.CHS.concat(h.psi.awake?['PSI']:[]);
@@ -253,6 +262,10 @@ page('sheets','Sheets',renderSheets,{acts:{
    [{label:'Cancel',cls:'alt',value:null},{label:'Buy',value:()=>{const r=document.querySelector('input[name=pkR]:checked');if(!r){toast('Choose a perk.');return KEEP}return r.value}}]);
   if(!v)return;const c2=cbGet(SHV.tab),pk=(CB_T.perks||[]).find(x=>x.name===v);if(!c2||!pk||pk.cost>c2.sh.perkPts)return;
   shSet(c2,['perks'],[...c2.sh.perks,pk.name],`Bought perk ${pk.name} (${pk.cost} point${pk.cost===1?'':'s'})`);shSet(c2,['perkPts'],c2.sh.perkPts-pk.cost,`Perk points ${c2.sh.perkPts} \u2192 ${c2.sh.perkPts-pk.cost} (${pk.name})`)},
+ async shSendR20(){const c=cbGet(SHV.tab);if(!c||!c.sh)return;const p=shPlayer(c),i=DB.players.indexOf(p);if(i<0)return toast('This character has no player in the hub.');
+  if(!r20On())return toast('Turn on the Roll20 bridge in GM Settings first.');
+  const ok=await dialog('Send to Roll20',`<p>Fill <b>${esc(p.r20||p.name)}</b>'s Roll20 sheet from this sheet: characteristics, PSI, skills, specialities, talents, perks, weapons, armour and gear.</p><p class="muted small">Damage is not changed. Rows on the Roll20 sheet that are not on this sheet are left alone and listed in the GM's summary. Needs Roll20 sheet v13 and HubBridge 1.8 or later.</p>`,[{label:'Cancel',cls:'alt',value:null},{label:'Send',value:1}]);if(!ok)return;
+  r20Cmd(i,shR20Payload(c));toast('Sent to Roll20.')},
  async shAward(){const c=cbGet(SHV.tab);if(!c||!gm())return;const v=await dialog('Award perk points',`<div class="row"><label class="f">Points<input id="awN" type="number" min="1" max="20" step="1" value="1"></label><label class="f grow">What for<input id="awW" maxlength="120" placeholder="e.g. Held the line at Teyara"></label></div><p class="muted small">Negative amounts take points away.</p>`,[{label:'Cancel',cls:'alt',value:null},{label:'Award',value:()=>({n:Math.round(+$('awN').value||0),w:$('awW').value.trim()})}]);
   if(!v||!v.n)return;const c2=cbGet(SHV.tab),n=Math.max(0,c2.sh.perkPts+v.n);shSet(c2,['perkPts'],n,`${v.n>0?'Awarded':'Removed'} ${Math.abs(v.n)} perk point${Math.abs(v.n)===1?'':'s'}${v.w?': '+v.w:''}`);
   if(typeof r20Say==='function'&&v.n>0)r20Say('other',`${c2.sh.name}: +${v.n} perk point${v.n===1?'':'s'}`,v.w||'Awarded by the GM',{gm:!!c2.test})},
