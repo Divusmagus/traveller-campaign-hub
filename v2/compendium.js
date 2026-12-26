@@ -42,6 +42,7 @@ page('compendium','Compendium',()=>{const all=cpAll().filter(e=>gm()||!e.hidden)
  const list=all.filter(e=>CPV.cat==='all'||cpCatOf(e)===CPV.cat||(CPV.cat==='homebrew'&&e.hb&&e.cat==='homebrew')).filter(e=>cpMatch(e,q));
  const shown=list.slice(0,150),byG=new Map();for(const e of shown){const g=e.group||'Other';(byG.get(g)||byG.set(g,[]).get(g)).push(e)}
  view('compendium',head('Compendium','Weapons, armour, equipment and vehicles with their stats, the core rules chapters, and the campaign\u2019s homebrew. Search finds related words too. Open in Roll20 shows the full entry in the compendium; Send to Roll20 posts the stats and link in chat.',gm()?`<button class="btn" data-act="cpNew">Add an entry</button>`:'')+`
+ ${typeof ioHTML==='function'?ioHTML():''}
  <div class="row cpbar"><label class="f grow">Search<input id="cpQ" value="${esc(CPV.q)}" data-live="cpQ" placeholder="e.g. laser, grapple, vacuum, medic"></label></div>
  <div class="cbtabs">${CP_CATS.map(([k,l])=>`<button class="chip" aria-pressed="${CPV.cat===k}" data-act="cpCat" data-v="${k}">${l}</button>`).join('')}</div>
  <p class="muted small">${list.length} entr${list.length===1?'y':'ies'}${list.length>shown.length?`, showing the first ${shown.length}: search to narrow it down`:''}.</p>
