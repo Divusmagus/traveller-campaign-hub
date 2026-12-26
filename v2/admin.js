@@ -38,6 +38,7 @@ page('gm-settings','GM Settings',()=>{const S=DB.set,n=(id,v,st=1,mn=0,ex='')=>`
  ${sec('players','Players and characters',`${DB.players.length} players · names, Roll20 sheets and stats`,`${DB.players.map((p,i)=>`<div class="row"><label class="f">Player ${i+1}<input data-pn="${i}" maxlength="40" value="${esc(p.player)}"></label><label class="f grow">Character<input data-cn="${i}" maxlength="80" value="${esc(p.name)}"></label></div>${typeof playerExtraHTML==='function'?playerExtraHTML(p,i):''}`).join('')}
   <div class="acts"><button class="alt" data-act="addPlayer">Add a player</button>${DB.players.length>1?'<button class="alt danger" data-act="rmPlayer">Remove the last player</button>':''}</div><div class="acts"><button data-act="save">Save settings</button></div>`)}
  ${sec('testchar','Test Traveller',testNote(),testSectionHTML())}
+ ${typeof shopSetHTML==='function'?sec('shops','Shops',shopSetNote(),shopSetHTML()):''}
  ${sec('pay','Military pay',`${money(S.salary)} per week`,`<div class="row"><label class="f">Weekly pay per player (Cr)${n('payRate2',S.salary)}</label><button class="btn alt" data-act="rate">Save rate</button></div>
   <h4>Payroll testing reset</h4><p class="muted small">Clears invoices, unpaid pay and paid-bonus records, and sets the payroll start back to day 0. Personal credits are not changed.</p><button class="btn danger" data-act="payReset">Reset payroll and invoices</button>`)}
  <h3 class="sgroup">Ship and crew</h3>

@@ -59,9 +59,11 @@ page('compendium','Compendium',()=>{const all=cpAll().filter(e=>gm()||!e.hidden)
 /* add a compendium item to a character sheet as gear with its stats */
 async function cpAddToSheet(e){const mine=cbList().filter(c=>c.sh&&cbCan(c)&&(!c.test||gm()));if(!mine.length)return toast('No character sheet you can edit yet.');
  let c=mine[0];if(mine.length>1){const v=await dialog('Add '+e.name,`<label class="f">To whose sheet?<select id="cpTo">${mine.map(x=>`<option value="${esc(x.id)}" ${x.id===(typeof SHV!=='undefined'&&SHV.tab)?'selected':''}>${esc(x.sh.name)}</option>`).join('')}</select></label><label class="f">Quantity<input id="cpQn" type="number" min="1" step="1" value="1"></label>`,[{label:'Cancel',cls:'alt',value:null},{label:'Add',value:()=>({id:$('cpTo').value,q:Math.max(1,Math.round(+$('cpQn').value||1))})}]);if(!v)return;c=cbGet(v.id);e={...e,qty:v.q}}
- const g=shG({name:e.name,qty:e.qty||1,kg:+e.kg||0,cost:+e.cost||0,type:e.cat==='weapon'?'weapon':e.cat==='armour'?'armour':'item',note:e.cat==='equipment'?e.desc:e.cat==='armour'?[e.rad&&'Rad '+e.rad,e.skill&&'Needs '+e.skill].filter(Boolean).join(', '):'',
+ const g=cpGearAdd(c,e,e.qty||1);toast(`${g.name} added to ${c.sh.name}'s sheet.`)}
+/* a compendium item as gear on a sheet, with its stats */
+function cpGearAdd(c,e,qty,why){ const g=shG({name:e.name,qty:qty||1,kg:+e.kg||0,cost:+e.cost||0,type:e.cat==='weapon'?'weapon':e.cat==='armour'?'armour':'item',note:e.cat==='equipment'?e.desc:e.cat==='armour'?[e.rad&&'Rad '+e.rad,e.skill&&'Needs '+e.skill].filter(Boolean).join(', '):'',
   dmg:e.dmg&&/^\d+D/.test(e.dmg)?e.dmg.replace(/\s/g,''):(e.dmg||''),skill:e.cat==='weapon'?e.skill:'',range:e.range||'',mag:e.mag||'',prot:parseInt(String(e.prot||'').replace('+',''))||0,traits:e.cat==='weapon'?e.traits||'':e.cat==='armour'&&/laser/i.test(e.prot||'')?e.prot:''});
- g.cp=e.id;shSet(c,['gear'],[...(c.sh.gear||[]),g],`Added ${g.qty>1?g.qty+' \u00d7 ':''}${g.name} from the compendium`);toast(`${g.name} added to ${c.sh.name}'s sheet.`)}
+ g.cp=e.id;shSet(c,['gear'],[...(c.sh.gear||[]),g],why||`Added ${g.qty>1?g.qty+' \u00d7 ':''}${g.name} from the compendium`);return g}
 
 /* GM: edit any entry (changes stored apart from the built-in data) or add a homebrew one */
 async function cpEditDlg(id){if(!gm())return;const x=cpX(),base=id?cpAll().find(e=>e.id===id):{cat:'homebrew',group:'Homebrew',name:'',desc:'',tags:[],custom:true};if(!base)return;

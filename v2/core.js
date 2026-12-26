@@ -41,7 +41,7 @@ function freshDB(){const w=generateWorlds(),start='2264-06-17';return {v:1,loreP
  set:{encSweep:5,encGather:15,encScoop:10,capacity:50,fuelCap:100,jump:4,hullMax:100,foodRate:.1,minAwake:1,npcCrew:0,jumpFuel:4,jumpBase:2,cryoFuel:1,minFactor:.5,maxFactor:2,travelBonus:10,fuelPrice:500,salary:0,accordLegal:'allow'},
  fuel:100,hull:100,credits:0,
  items:[{id:'i1',name:'Fighter dock',category:'upgrade',tons:9,description:'A dedicated docking facility for a fighter.'},{id:'i5',name:'Fuel refiner',category:'upgrade',tons:2,description:'Refines collected fuel for shipboard use.'},{id:'i6',name:'Drone fabricator',category:'upgrade',tons:3,description:'Fabricates and services deployable drones.'},{id:'i2',name:'Recovered salvage',category:'loot',tons:8,description:''},{id:'i7',name:'Advanced Weapons',category:'loot',tons:3,description:'Kharak weapon crates recovered at Teyara.'},{id:'i3',name:'Food',category:'food',tons:5,description:''},{id:'i4',name:'Repair parts',category:'repair',tons:7,description:''}],
- cats:{loot:'Loot / trade goods',food:'Food',repair:'Repair parts',upgrade:'Ship component (installed)',other:'Other'},
+ cats:{loot:'Loot / trade goods',food:'Food',repair:'Repair parts',upgrade:'Ship component (installed)',spare:'Spare ship part',vehicle:'Vehicle',other:'Other'},
  perms:{...DEFAULT_PERMS},
  lockers:[{id:uid(),owner:'communal',name:'Vacc suit',qty:4,weight:8,notes:'Standard issue'},{id:uid(),owner:'0',name:'Medkit',qty:1,weight:1.5,notes:''}],
  missions:sampleMissions(w.systems,start),notes:[],
@@ -52,7 +52,7 @@ function freshDB(){const w=generateWorlds(),start='2264-06-17';return {v:1,loreP
  salvage:{draft:[],pending:[],groups:[{id:'g1',ship:'fighter',count:1}]},
  pay:{last:0,accrued:0,paid:[],invoices:[]},
  scoop:{world:'',attempts:0,fuel:0,hours:0,events:[],ended:false},
- quote:null,icons:[],chars:[],cb:{},cpx:{},shipCosts:null,lore:clone(LORE_DEFAULT),front:[],travelLog:[],encLog:[],combat:null,gmEvents:[],intel:[],contacts:[],
+ quote:null,icons:[],chars:[],cb:{},cpx:{},parts:[],shop:{},shipCosts:null,lore:clone(LORE_DEFAULT),front:[],travelLog:[],encLog:[],combat:null,gmEvents:[],intel:[],contacts:[],
  travel:{dest:-1,parsecs:7,eff:0,crew:5,sleepers:[],advance:true},
  audit:[]}}
 
@@ -105,7 +105,7 @@ function copyDlg(title,text,note){return dialog(title,`${note?`<p class="muted">
 function copyText(ta){navigator.clipboard.writeText(ta.value).then(()=>toast('Copied.'),()=>{ta.select();toast('Copy was blocked here. The text is selected, so copy it by hand.')})}
 
 /* pages and routing */
-const GROUPS=[{id:'ship',label:'Ship',pages:['overview','loadout','cargo','stores']},{id:'galaxy',label:'Galaxy',pages:['chart','sysview','systems','travel','trade']},{id:'ops',label:'Operations',pages:['missions','intelligence','salvage','encounters','shipyard']},{id:'crew',label:'Characters',pages:['crewstats','sheets','studies','pay','notes','builder']},{id:'chron',label:'Lore',pages:['timeline','lore-races','lore-events','lore-tech','lore-handouts','compendium']},{id:'records',label:'Records',pages:['history','permissions','roll20','gm-settings']}];
+const GROUPS=[{id:'ship',label:'Ship',pages:['overview','loadout','cargo','stores']},{id:'galaxy',label:'Galaxy',pages:['chart','sysview','systems','travel','trade','shops']},{id:'ops',label:'Operations',pages:['missions','intelligence','salvage','encounters','shipyard']},{id:'crew',label:'Characters',pages:['crewstats','sheets','studies','pay','notes','builder']},{id:'chron',label:'Lore',pages:['timeline','lore-races','lore-events','lore-tech','lore-handouts','compendium']},{id:'records',label:'Records',pages:['history','permissions','roll20','gm-settings']}];
 const PAGES={},ACTS={};let current='overview';
 function page(id,label,renderFn,opts={}){PAGES[id]={id,label,render:renderFn,gm:!!opts.gm};ACTS[id]=opts.acts||{}}
 /* a page drawn into another one: its own header shrinks to its intro line */

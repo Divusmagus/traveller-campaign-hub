@@ -603,3 +603,9 @@ div.ebar{display:flex;align-items:center;gap:6px}div.ebar .grow{flex:1}div.ebar 
 .shcond p{margin:4px 0}
 .shcondadd summary{cursor:pointer;color:var(--cyan)}
 .shcondadd .row{flex-wrap:wrap;gap:6px;margin-top:6px}
+/* shops */
+.shophead{display:flex;flex-wrap:wrap;gap:10px 26px;align-items:flex-end}.shophead>div{display:flex;flex-direction:column}.shophead .acts{margin-left:auto}
+.shoptab td{vertical-align:top}.shoptab td.n .btn{margin:0 0 4px 4px}.shoptab .ok{color:#7be3a0}.shoptab .bad{color:#ff8a8f}
+.shoptl label.f{width:70px}.shlaw{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px 14px}.shlaw input{width:80px}
+.shfac{margin:6px 0;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.shfac .pill.bad{border-color:#ff5a64;color:#ff9aa0}.shfac .pill.ok{border-color:#4fc48a;color:#7be3a0}
+.linkbtn{background:none;border:0;color:inherit;cursor:pointer;padding:0 2px;font:inherit}
