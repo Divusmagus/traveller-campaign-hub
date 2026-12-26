@@ -459,7 +459,7 @@ table.rules input{width:100%}table.rules td{vertical-align:middle}
 .bpdet .row{flex-wrap:wrap;gap:8px 10px;margin:10px 0}
 .bpdet label.f input{max-width:100%}
 .pstat{margin:6px 0 10px;display:grid!important;grid-template-columns:1fr 1fr}.pstat button{font-size:13px;letter-spacing:.08em;padding:0 6px}
-.kv{display:grid!important;grid-template-columns:1fr 1.3fr auto;gap:6px!important;margin:6px 0!important}.kv input{min-width:0;width:100%}.bpdet>button{justify-self:start}
+.row.kv{display:grid!important;grid-template-columns:1fr 1.3fr auto;gap:6px!important;margin:6px 0!important}.row.kv input{min-width:0;width:100%}.bpdet>button{justify-self:start}
 .lostats{margin-bottom:16px}
 .lolist{margin-bottom:12px}.lolist td small{display:block;color:#8fa6b3;font-size:13px}
 .lolist tr.damaged td{color:#f5c77a}.lolist tr.offline td,.lolist tr.destroyed td{opacity:.6}
