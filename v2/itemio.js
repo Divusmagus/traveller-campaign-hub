@@ -31,7 +31,7 @@ function ioClean(raw,kind,i){if(!raw||typeof raw!=='object'||Array.isArray(raw))
 function ioPlan(data){const out={items:[],parts:[],errs:[],warns:[]};
  if(!data||typeof data!=='object'){out.errs.push('The file is not a JSON object.');return out}
  if(data.format&&data.format!==IO_FMT)out.warns.push(`The file says its format is "${data.format}"; reading it anyway.`);
- const all=cpAll(),core=new Set(CP_ITEMS.map(e=>e.id)),x=cpX(),parts=shopParts(),seen=new Set();
+ const all=cpAll(),core=new Set([...CP_ITEMS,...(typeof HB_ITEMS!=='undefined'?HB_ITEMS:[])].map(e=>e.id)),x=cpX(),parts=shopParts(),seen=new Set();
  for(const [kind,list] of [['item',data.items],['part',data.parts]]){if(list==null)continue;if(!Array.isArray(list)){out.errs.push(`"${kind}s" must be a list.`);continue}
   list.forEach((raw,i)=>{const r=ioClean(raw,kind,i);if(r.err)return out.errs.push(r.err);if(r.warn)out.warns.push(r.warn);const v=r.v,key=kind+':'+v.id;
    if(seen.has(key))return out.errs.push(`${v.name}: id "${v.id}" appears twice in the file`);seen.add(key);

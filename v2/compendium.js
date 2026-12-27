@@ -17,7 +17,7 @@ function cpHomebrew(){const out=[];
  for(const c of (typeof CB_T!=='undefined'&&CB_T.conditions)||[]){const n=c.name||c[0],d=c.text||c.effect||c[1];if(n)out.push({id:'cd-'+n,cat:'homebrew',group:'Conditions',name:n,desc:d||'',tags:['condition','status'],hb:true})}
  return out}
 /* every entry, with GM changes applied */
-function cpAll(){const x=cpX();return [...CP_ITEMS,...cpHomebrew(),...x.add].map(e=>x.ed[e.id]?{...e,...x.ed[e.id],id:e.id}:e).map(e=>({...e,hidden:x.hide.includes(e.id)}))}
+function cpAll(){const x=cpX();return [...CP_ITEMS,...(typeof HB_ITEMS!=='undefined'?HB_ITEMS:[]),...cpHomebrew(),...x.add].map(e=>x.ed[e.id]?{...e,...x.ed[e.id],id:e.id}:e).map(e=>({...e,hidden:x.hide.includes(e.id)}))}
 const cpCatOf=e=>e.cat==='perk'?'perk':e.cat==='psionics'?'psionics':e.cat;
 function cpMatch(e,q){if(!q)return true;const hay=[e.name,e.group,e.desc,e.traits,e.skill,(e.tags||[]).join(' '),e.r20&&e.r20[1]].join(' ').toLowerCase();return q.toLowerCase().split(/\s+/).filter(Boolean).every(w=>hay.includes(w))}
 const cpCr=n=>n==null||n===''?'':+n?(+n>=1000000?'MCr'+(+n/1000000).toLocaleString('en-US'):'Cr'+(+n).toLocaleString('en-US')):'\u2014';
