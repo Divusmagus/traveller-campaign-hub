@@ -6,8 +6,8 @@ const IO_FMT='traveller-hub-items';
 const IO_CATS=['weapon','armour','equipment','vehicle','homebrew','rule'];
 const IO_ITEM_KEYS=['id','cat','group','name','tl','cost','kg','desc','tags','hidden','shopCat','img','r20',
  'range','dmg','mag','magCost','traits','skill','prot','rad','agility','speed','vrange','crew','passengers','cargo','hull','armour','shipping','equip'];
-const IO_PART_KEYS=['id','type','name','tl','cost','rating','power','tons','notes','stats','shopCat'];
-const IO_NUM={tl:1,cost:1,kg:1,power:1,tons:1};
+const IO_PART_KEYS=['id','type','name','tl','cost','rating','power','tons','notes','stats','shopCat','ammoKind','ammoMax','per','tonsEach','noSale'];
+const IO_NUM={tl:1,cost:1,kg:1,power:1,tons:1,ammoMax:1,per:1,tonsEach:1};
 const ioSlug=t=>String(t||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40);
 
 /* check one entry; returns {v:clean entry} or {err:text} */
@@ -16,13 +16,13 @@ function ioClean(raw,kind,i){if(!raw||typeof raw!=='object'||Array.isArray(raw))
  for(const k of keys){if(raw[k]===undefined||raw[k]===null||raw[k]==='')continue;let x=raw[k];
   if(IO_NUM[k]){x=+x;if(!Number.isFinite(x)||x<0&&k!=='power')return {err:`${kind} ${i+1} (${raw.name||'no name'}): ${k} must be a number`}}
   else if(k==='tags'){x=Array.isArray(x)?x.map(String):String(x).split(/[,\s]+/).filter(Boolean)}
-  else if(k==='hidden'){x=!!x}
+  else if(k==='hidden'||k==='noSale'){x=!!x}
   else if(k==='stats'){if(!Array.isArray(x))return {err:`${kind} ${i+1}: stats must be a list of {"k":"name","v":"value"}`};x=x.map(s=>({k:String(s.k??s.name??''),v:String(s.v??s.value??'')})).filter(s=>s.k)}
   else if(k==='r20'){if(typeof x==='string'){x=cpParse(x);if(!x)continue}else if(!Array.isArray(x)||x.length!==2)continue}
   else x=typeof x==='number'?x:String(x);v[k]=x}
  if(!v.name)return {err:`${kind} ${i+1}: needs a name`};
  if(kind==='item'){if(!IO_CATS.includes(v.cat))return {err:`${v.name}: cat must be one of ${IO_CATS.join(', ')}`};if(!v.group)v.group=v.cat==='homebrew'?'Homebrew':v.cat[0].toUpperCase()+v.cat.slice(1)}
- else{if(!SYS_TYPES[v.type])return {err:`${v.name}: type must be one of ${Object.keys(SYS_TYPES).join(', ')}`};if(v.stats===undefined)v.stats=[]}
+ else{if(!SYS_TYPES[v.type]&&v.type!=='ammo')return {err:`${v.name}: type must be one of ${Object.keys(SYS_TYPES).join(', ')} or ammo`};if(v.stats===undefined)v.stats=[];if(v.type==='ammo'){if(!v.ammoKind)return {err:`${v.name}: ammunition needs an ammoKind`};if(!v.per)v.per=1}}
  if(v.shopCat&&!SHOP_CATS.some(c=>c[0]===v.shopCat)&&!/^part:/.test(v.shopCat))return {err:`${v.name}: shopCat "${v.shopCat}" is not a shop category`};
  if(!v.id)v.id=(kind==='item'?'hb-':'sp-')+ioSlug(v.name);
  return {v,warn:unk.length?`${v.name}: ignored unknown field${unk.length>1?'s':''} ${unk.join(', ')}`:''}}

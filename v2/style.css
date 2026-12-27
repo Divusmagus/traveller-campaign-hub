@@ -609,3 +609,8 @@ div.ebar{display:flex;align-items:center;gap:6px}div.ebar .grow{flex:1}div.ebar 
 .shoptl label.f{width:70px}.shlaw{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px 14px}.shlaw input{width:80px}
 .shfac{margin:6px 0;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.shfac .pill.bad{border-color:#ff5a64;color:#ff9aa0}.shfac .pill.ok{border-color:#4fc48a;color:#7be3a0}
 .linkbtn{background:none;border:0;color:inherit;cursor:pointer;padding:0 2px;font:inherit}
+/* ship ammunition */
+.amrow{display:grid;grid-template-columns:minmax(180px,1.2fr) minmax(140px,1fr) 2fr auto;gap:8px 14px;align-items:center;padding:8px 0;border-bottom:1px solid rgba(120,200,255,.12)}
+.ambar{position:relative;height:20px;border:1px solid rgba(120,200,255,.35);background:rgba(0,0,0,.3)}.ambar i{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,#1f7fa8,#3fc1e8);opacity:.75}.ambar span{position:relative;display:block;text-align:center;font-size:12px;line-height:18px}.ambar.empty{border-color:#ff5a64}
+.amload .pill{margin:2px 4px 2px 0}.amstore td{vertical-align:middle}.pamm{border:1px solid rgba(120,200,255,.2);padding:6px 10px;margin:6px 0}
+@media (max-width:700px){.amrow{grid-template-columns:1fr}}

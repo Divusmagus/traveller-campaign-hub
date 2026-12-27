@@ -147,6 +147,7 @@ function powerHTML(L,st){const ed=gm()||loEdit(),sw=ed||can('powerSwitch'),sev=L
 function loSectionsHTML(L,st){const sec=(k,title,sub,body)=>`<details class="frame losec" data-sec="${k}" id="lo-${k}" ${LO_OPEN[k]?'open':''}><summary class="ptitle">${title} <span class="muted small">${sub}</span><i class="chev"></i></summary><div class="losecbody">${body}</div></details>`;
  const S=DB.set,short=st.draw-st.out;
  return sec('power','Power',st.rP?`${fmt(st.draw)} / ${fmt(st.out)}${short>0?' · short':''}`:'',powerHTML(L,st))
+  +(typeof ammoHTML==='function'?sec('ammo','Ammunition',ammoSub(),ammoHTML()):'')
   +sec('fuel','Fuel',`${fmt(DB.fuel)} / ${fmt(S.fuelCap)} t`,LO_OPEN.fuel?embedPage('fuel'):'')
   +sec('hull','Hull & Repairs',`${fmt(DB.hull)} / ${fmt(S.hullMax)}`,LO_OPEN.hull?embedPage('hull'):'')}
 /* the fuel and hull pages' buttons work from here too */
