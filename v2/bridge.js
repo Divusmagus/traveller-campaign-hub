@@ -46,6 +46,7 @@ const ROLL_DEFAULTS={
  engm:['Overload drive','Engineer (manoeuvre drive) + INT|EDU'],
  engp:['Power plant and shields','Engineer (power plant) + INT|EDU'],
  engj:['Jump drive','Engineer (jump drive) + INT|EDU'],
+ engs:['Boost shields','Engineer (power plant) + INT|EDU'],
  custom:['Other roll','Recon + INT']};
 function rollDef(key){const raw=(DB.set.rollDefs||{})[key]??(ROLL_DEFAULTS[key]||['',''])[1];
  return String(raw).split(';').map(t=>t.trim()).filter(Boolean).map(t=>{const m=/^(.+?)\s*\+\s*([A-Z|\/ ,]+)$/.exec(t);if(m){const sk=/^(.+?)\s*\((.+)\)\s*$/.exec(m[1]);return {s:(sk?sk[1]:m[1]).trim(),sp:sk?sk[2].trim():'',ch:m[2].split(/[|\/ ,]+/).filter(c=>CHS.includes(c))}}
@@ -219,7 +220,7 @@ async function r20Apply(it){const d=it.d,done=(st,note)=>{it.st=st;it.note=note;
    const before={hull:v,sh:+DB.shield||0,c:{}};CRITS().forEach(c=>{before.c[critLoc(c.loc).name]=c.sev});
    const hits=[];for(let k=0;k<Math.min(10,Math.max(0,+d.crits||0));k++){const{r,L}=critRollLoc();if(L)hits.push(`2D ${r}: ${critHit(L.id,1)}`)}
    r.cs=hits.length?before:null;commit(`Roll20: Hull now ${v} / ${DB.set.hullMax}`+(hits.length?`. ${hits.length} critical hit${hits.length>1?'s':''} rolled: ${hits.join('; ')}`:''));return done('ok','Hull set to '+v+(hits.length?`, ${hits.length} crit${hits.length>1?'s':''} rolled`:''))}
-   if(d.t==='shield'){const t=+d.at||Date.now();if(t<(R20SHIP.shield||0))return done('skip','Older than a shield change already applied');R20SHIP.shield=t;saveShipAt();if(+d.max>=0&&d.max!=null&&+d.max!==shieldMax())DB.set.shieldMax=Math.round(+d.max);const v=Math.max(0,Math.min(shieldMax(),Math.round(+d.now)));DB.shield=v;r.cs=null;commit(`Roll20: shields now ${v} / ${shieldMax()}`);return done('ok','Shields set to '+v)}
+   if(d.t==='shield'){const t=+d.at||Date.now();if(t<(R20SHIP.shield||0))return done('skip','Older than a shield change already applied');R20SHIP.shield=t;saveShipAt();if(+d.max>=0&&d.max!=null&&+d.max!==shieldMax())DB.set.shieldMax=Math.round(+d.max);const v=Math.max(0,Math.round(+d.now));DB.shield=v;r.cs=null;commit(`Roll20: shields now ${v} / ${shieldMax()}`);return done('ok','Shields set to '+v)}
    if(d.t==='critclear'){const t=+d.at||Date.now();if(t<(R20SHIP.clear||0))return done('skip','Older than a reset already applied');R20SHIP.clear=t;saveShipAt();const keep=CRITS().filter(c=>(c.r20at||0)>t);DB.crits=keep;r.cs=null;commit('Roll20: critical hits cleared'+(keep.length?` (${keep.length} rolled after the reset kept)`:''));return done('ok','Critical hits cleared')}
    const L=critTable().find(c=>normSk(c.name)===normSk(d.loc)||normSk(c.id)===normSk(d.loc));if(!L)return done('warn','Unknown location '+d.loc);
    if(d.t==='crit6'){commit(`Roll20: ${L.name} hit again at Severity 6: 6D extra damage rolled in Roll20`);return done('ok','Logged')}
