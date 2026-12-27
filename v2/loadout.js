@@ -146,10 +146,9 @@ function powerHTML(L,st){const ed=gm()||loEdit(),sw=ed||can('powerSwitch'),sev=L
   <p class="muted small">Switching systems off or back on takes an Engineer (power) check and a round in combat (Offline System).</p>`}
 function loSectionsHTML(L,st){const sec=(k,title,sub,body)=>`<details class="frame losec" data-sec="${k}" id="lo-${k}" ${LO_OPEN[k]?'open':''}><summary class="ptitle">${title} <span class="muted small">${sub}</span><i class="chev"></i></summary><div class="losecbody">${body}</div></details>`;
  const S=DB.set,short=st.draw-st.out;
- return sec('power','Power',st.rP?`${fmt(st.draw)} / ${fmt(st.out)}${short>0?' · short':''}`:'',powerHTML(L,st))
-  +(typeof ammoHTML==='function'?sec('ammo','Ammunition',ammoSub(),ammoHTML()):'')
+ return sec('power','Power',st.rP?`${fmt(st.draw)} / ${fmt(st.out)}${short>0?' · short':''}`:'',powerHTML(L,st)+(typeof srEngPowerHTML==='function'?srEngPowerHTML():''))
   +sec('fuel','Fuel',`${fmt(DB.fuel)} / ${fmt(S.fuelCap)} t`,LO_OPEN.fuel?embedPage('fuel'):'')
-  +sec('hull','Hull & Repairs',`${fmt(DB.hull)} / ${fmt(S.hullMax)}`,LO_OPEN.hull?embedPage('hull'):'')}
+  +sec('hull','Engineering',`Hull ${fmt(DB.hull)} / ${fmt(S.hullMax)} · drives, jump and repairs`,(typeof srEngHTML==='function'?srEngHTML():'')+(LO_OPEN.hull?embedPage('hull'):''))}
 /* the fuel and hull pages' buttons work from here too */
 for(const k of ['fuel','hull'])for(const [n,f] of Object.entries(ACTS[k]||{}))if(!ACTS.loadout[n])ACTS.loadout[n]=f;
 document.addEventListener('toggle',e=>{const d=e.target;if(!(d instanceof HTMLDetailsElement)||!d.classList.contains('losec')||!d.closest('#v-loadout')||!d.dataset.sec)return;const k=d.dataset.sec,was=!!LO_OPEN[k];LO_OPEN[k]=d.open;try{localStorage.setItem('hub-lo-open',JSON.stringify(LO_OPEN))}catch(x){}if(d.open&&!was&&(k==='fuel'||k==='hull'))render()},true);

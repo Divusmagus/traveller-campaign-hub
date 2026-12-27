@@ -33,7 +33,20 @@ const ROLL_DEFAULTS={
  broker:['Trade (legal market)','Broker + INT; SOC'],
  street:['Trade (underground)','Streetwise + INT; SOC'],
  haggle:['Shop haggling','Broker + INT|SOC; Persuade + INT|SOC'],
- bmkt:['Finding a black market','Streetwise + INT|SOC']};
+ bmkt:['Finding a black market','Streetwise + INT|SOC'],
+ init:['Ship initiative','Pilot (spacecraft) + DEX'],
+ tactics:['Tactics (ship combat)','Tactics (naval) + INT'],
+ lead:['Leadership','Leadership + SOC'],
+ gunner:['Ship attack','Gunner (turret) + DEX'],
+ ortillery:['Ortillery','Gunner (ortillery) + DEX'],
+ screen:['Point defence and sandcasters','Gunner (screen) + DEX'],
+ aid:['Aid gunners','Pilot (spacecraft) + DEX'],
+ lock:['Sensor lock and electronic warfare','Electronics (sensors) + INT|EDU'],
+ ew:['Electronic warfare','Electronics (sensors) + INT|EDU; Electronics (comms) + INT|EDU'],
+ engm:['Overload drive','Engineer (manoeuvre drive) + INT|EDU'],
+ engp:['Power plant and shields','Engineer (power plant) + INT|EDU'],
+ engj:['Jump drive','Engineer (jump drive) + INT|EDU'],
+ custom:['Other roll','Recon + INT']};
 function rollDef(key){const raw=(DB.set.rollDefs||{})[key]??(ROLL_DEFAULTS[key]||['',''])[1];
  return String(raw).split(';').map(t=>t.trim()).filter(Boolean).map(t=>{const m=/^(.+?)\s*\+\s*([A-Z|\/ ,]+)$/.exec(t);if(m){const sk=/^(.+?)\s*\((.+)\)\s*$/.exec(m[1]);return {s:(sk?sk[1]:m[1]).trim(),sp:sk?sk[2].trim():'',ch:m[2].split(/[|\/ ,]+/).filter(c=>CHS.includes(c))}}
   const ch=t.toUpperCase().split(/[|\/ ,]+/).filter(c=>CHS.includes(c));return ch.length?{s:'',sp:'',ch}:null}).filter(Boolean)}
@@ -108,7 +121,7 @@ page('crewstats','Crew',()=>{const G=gm()||can('crewDamage'),E=can('crewDamage')
 
 /* ---------- messages to Roll20 ---------- */
 const R20_TYPES=[['travel','Travel and journeys','all'],['survey','Sweeps, surveys and gathering','all'],['ship','Ship status, repairs and crits','all'],['rolls','Other hub rolls','all'],['money','Credits, pay and lockers','all'],['trade','Trade','all'],['shops','Shops and purchases','all'],['salvage','Salvage','all'],['missions','Missions','all'],['study','Personal study','all'],['builder','Character builder rolls','all'],['intel','Intelligence and contacts','gm'],['encounters','Encounters','gm'],['lore','Lore and pictures you show','all'],['other','Everything else','off']];
-const R20_PAGE={travel:'travel',chart:'travel',sysview:'survey',loadout:'ship',hull:'ship',fuel:'ship',overview:'ship',stores:'money',lockers:'money',treasury:'money',pay:'money',cargo:'money',trade:'trade',salvage:'salvage',missions:'missions',studies:'study',intelligence:'intel',intel:'intel',contacts:'intel',encounters:'encounters',crewstats:'ship'};
+const R20_PAGE={shiprolls:'rolls',travel:'travel',chart:'travel',sysview:'survey',loadout:'ship',hull:'ship',fuel:'ship',overview:'ship',stores:'money',lockers:'money',treasury:'money',pay:'money',cargo:'money',trade:'trade',salvage:'salvage',missions:'missions',studies:'study',intelligence:'intel',intel:'intel',contacts:'intel',encounters:'encounters',crewstats:'ship'};
 const r20Aud=ty=>((DB.set.r20aud||{})[ty])||(R20_TYPES.find(t=>t[0]===ty)||[0,0,'off'])[2];
 const r20On=()=>!!DB.set.r20on;
 const R20LIVE=()=>{const r=DB.r20&&typeof DB.r20==='object'?DB.r20:(DB.r20={});r.out=Array.isArray(r.out)?r.out:[];r.cr=r.cr||{};r.cs=r.cs||null;return r};

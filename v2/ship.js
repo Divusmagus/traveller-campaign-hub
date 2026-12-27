@@ -158,7 +158,8 @@ page('cargo','Cargo',()=>{const S=DB.set,used=usedTons(),deck=deckHTML(),it=DB.i
   <label class="f">Tons<input id="aTons" type="number" min="1" step="1" ${addOK?'':'disabled'}></label>
   <label class="check"><input type="checkbox" id="aFrac" data-on="aFrac" ${addOK?'':'disabled'}> Tenths of a ton</label></div>
   <div class="row"><label class="f grow">Description, optional<input id="aDesc" maxlength="1000" ${addOK?'':'disabled'}></label><button class="btn" data-act="addItem" ${addOK?'':'disabled'}>Add item</button></div>
-  ${addOK?'':'<p class="note">You do not have permission to change cargo. The GM can grant it in Permissions.</p>'}</div>`)},{acts:{
+  ${addOK?'':'<p class="note">You do not have permission to change cargo. The GM can grant it in Permissions.</p>'}</div>
+ ${typeof ammoHTML==='function'?`<div class="card amcard" style="margin-top:20px"><h3>Ammunition <span class="muted small">${ammoSub()}</span></h3>${ammoHTML()}</div>`:''}`)},{acts:{
  pick(b){cargoSel=b.dataset.id;cargoEditing=false;moveId=null;render();const e=$('itemEd');if(e)e.scrollIntoView({block:'nearest',behavior:RM.matches?'auto':'smooth'})},
  closeItem(){cargoSel=null;cargoEditing=false;moveId=null;render()},
  pickIcon(b){if(b.disabled)return;b.parentElement.querySelectorAll('[aria-pressed]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))},
