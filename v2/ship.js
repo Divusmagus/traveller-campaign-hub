@@ -1,5 +1,5 @@
 /* Ship pages: overview and calendar, cargo deck, lockers, fuel and scooping, treasury, hull and repairs. */
-const usedTons=()=>DB.items.reduce((a,x)=>a+(+x.tons||0),0)+(typeof ammoTons==='function'?ammoTons():0);
+const usedTons=()=>DB.items.reduce((a,x)=>a+(x.deployed?0:(+x.tons||0)),0)+(typeof ammoTons==='function'?ammoTons():0);
 const foodTotal=()=>DB.items.filter(x=>x.category==='food').reduce((a,x)=>a+(+x.tons||0),0);
 const spareTotal=()=>DB.items.filter(x=>x.category==='repair').reduce((a,x)=>a+(+x.tons||0),0);
 const roundT=n=>Math.round((+n||0)*1000)/1000;

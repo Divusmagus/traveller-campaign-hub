@@ -15,7 +15,7 @@ const SHOP_CATS=[
  ['firearm','Other firearms',6],['shotgun','Shotguns',7],
  ['blade','Blades',8],['stun','Stunners',8],['armour','Other visible armour',8],
  ['melee','Other melee weapons',9],
- ['vacc','Vacc suits',null],['augment','Augments',null],['weapopt','Weapon options',null],['armopt','Armour options',null],['gear','Other equipment',null],['vehicle','Vehicles',null]];
+ ['vacc','Vacc suits',null],['drugi','Illegal drugs',0],['drugm','Military drugs',3],['drugr','Restricted drugs',6],['drug','Legal drugs',null],['augment','Augments',null],['weapopt','Weapon options',null],['armopt','Armour options',null],['gear','Other equipment',null],['vehicle','Vehicles',null]];
 const SHOP_TLD=[-6,-5,-4,-3,-2,-1,0,1,2,3,4];
 const SHOP_DEF={tl:{'-6':1,'-5':2,'-4':3,'-3':5,'-2':8,'-1':15,'0':30,'1':45,'2':60,'3':75,'4':85},law:{},rules:{},bmMul:3,limMul:.35,limPrice:1.5,lowTl:15};
 const SHOP_PORT={A:1.5,B:1.2,C:1,D:.6,E:.3,X:0};
