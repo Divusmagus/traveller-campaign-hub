@@ -196,7 +196,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&online())
 /* ---------- header pill and connection dialog ---------- */
 function renderNet(){const b=$('netBtn');if(!b)return;const n=NET.online.length,s=NET.status;
  const txt=!online()?'Local <span class="nl">prototype</span>':s==='connecting'?'Connecting…':s==='offline'?'Offline':s==='error'?'Sync problem':s==='saving'?'Saving…':NET.chan&&!NET.rt?'Reconnecting…':(n||1)+' <span class="nl">online</span>';
- b.dataset.state=!online()?'local':s;$('netTxt').innerHTML=txt;$('verPill').textContent='v'+APP_VERSION+(NET.newer?' · update':'');$('verPill').classList.toggle('warnpill',!!NET.newer);
+ b.dataset.state=!online()?'local':s;$('netTxt').innerHTML=txt;$('verPill').textContent='v'+APP_VERSION+(NET.newer?' · update':'');{const mm=$('mapMakerBtn');if(mm)mm.hidden=!(typeof gm==='function'&&gm())}$('verPill').classList.toggle('warnpill',!!NET.newer);
  const bar=$('setupBar'),broken=online()&&s==='error'&&!NET.base.size;bar.hidden=!(online()&&(NET.empty||broken));
  if(broken)bar.textContent=/hub2_|function/i.test(NET.err)?'The online database is not set up yet: the GM needs to run hub2_setup.sql in Supabase.':'Cannot load the campaign: '+NET.err;
  else if(online()&&NET.empty)bar.innerHTML=NET.gm?'The online campaign is empty. <button class="btn" data-net="setup">Set it up</button>':'The GM has not set up the online campaign yet. You are looking at sample data.'}
