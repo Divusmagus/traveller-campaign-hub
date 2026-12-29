@@ -175,7 +175,7 @@ function shHTML(c,can){const h=c.sh,p=shPlayer(c),E=can&&SHV.edit,age=shAge(h),d
   <div class="grid2">${shSec('Skills',skills,shSkillTotal(h)+(can&&!E?` <button class="btn small alt shrollany" data-act="shRoll">${icon('roll')} Roll a check</button>`:''))}<div>${shSec('Careers',careers)}${shSec('Perks',perks)}</div></div>
   ${psi}
   <div class="grid2">${shSec('Contacts, Allies, Rivals and Enemies',assoc)}${shSec('Money',mon+(!E?`<p class="small"><button class="btn small alt" data-act="shGoPay">Income and debts on the Pay page</button></p>`:''))}</div>
-  ${shSec('Gear',gear,shEncHTML(c))}
+  ${shSec('Inventory (on person)',gear,shEncHTML(c))}
   ${shSec('Pictures',shPicsHTML(c,can,E))}
   ${shSec('Recent rolls',shRollsHTML(c))}
  </div>${cbStoryEditHTML(c,S)}${logH}`}
