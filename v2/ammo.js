@@ -4,8 +4,8 @@
    adds or imports): ammoKind, per (rounds per purchase), tonsEach (cargo per round in the magazine), noSale.
    A weapon's ammo kind and capacity come from its ammoKind and ammoMax, or are guessed from its name.
    The Roll20 sheet link is still to come. */
-const AMMO_KINDS={missile:'Missiles',torpedo:'Torpedoes',railgun:'Railgun slugs',gatling:'Gatling rounds',rod:'Tungsten rods',cluster:'Cluster pods',other:'Other'};
-const AMMO_GUESS=[[/railgun/i,'railgun',10],[/gatling/i,'gatling',20],[/missile/i,'missile',12],[/torpedo/i,'torpedo',3],[/rod launcher/i,'rod',10],[/cluster/i,'cluster',6]];
+const AMMO_KINDS={missile:'Missiles',torpedo:'Torpedoes',railgun:'Railgun slugs',gatling:'Gatling rounds',rod:'Tungsten rods',cluster:'Cluster pods',droppod:'Drop pods',other:'Other'};
+const AMMO_GUESS=[[/railgun/i,'railgun',10],[/gatling/i,'gatling',20],[/missile/i,'missile',12],[/torpedo/i,'torpedo',3],[/rod launcher/i,'rod',10],[/cluster/i,'cluster',6],[/drop pod bay/i,'droppod',4]];
 function ammoOf(p){if(!p||p.ammoKind==='none')return null;if(p.ammoKind&&+p.ammoMax>0)return {kind:p.ammoKind,max:+p.ammoMax};const g=AMMO_GUESS.find(x=>x[0].test(p.name||''));return g?{kind:g[1],max:g[2]}:null}
 const ammoTypes=()=>shopParts().filter(p=>p.type==='ammo');
 const ammoType=id=>ammoTypes().find(a=>a.id===id);

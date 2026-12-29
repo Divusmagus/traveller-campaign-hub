@@ -47,6 +47,8 @@ const ROLL_DEFAULTS={
  engp:['Power plant and shields','Engineer (power plant) + INT|EDU'],
  engj:['Jump drive','Engineer (jump drive) + INT|EDU'],
  engs:['Boost shields','Engineer (power plant) + INT|EDU'],
+ dplan:['Plan the drop','Electronics (computers) + INT|EDU'],
+ dland:['Drop pod landing','Pilot (small craft) + DEX; Athletics (dexterity) + DEX'],
  custom:['Other roll','Recon + INT']};
 function rollDef(key){const raw=(DB.set.rollDefs||{})[key]??(ROLL_DEFAULTS[key]||['',''])[1];
  return String(raw).split(';').map(t=>t.trim()).filter(Boolean).map(t=>{const m=/^(.+?)\s*\+\s*([A-Z|\/ ,]+)$/.exec(t);if(m){const sk=/^(.+?)\s*\((.+)\)\s*$/.exec(m[1]);return {s:(sk?sk[1]:m[1]).trim(),sp:sk?sk[2].trim():'',ch:m[2].split(/[|\/ ,]+/).filter(c=>CHS.includes(c))}}

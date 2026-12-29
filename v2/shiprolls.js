@@ -19,7 +19,7 @@ function srLog(o){DB.shipRolls=(Array.isArray(DB.shipRolls)?DB.shipRolls:[]).con
 async function srCheck(key,target,extra){const G=await pickCheck(key);if(!G)return null;const a=srD6(),b=srD6(),ex=(extra||[]).filter(x=>x&&x[0]),xdm=ex.reduce((s,x)=>s+x[0],0),tot=a+b+G.dm+xdm,eff=target==null?null:tot-target;
  const line=`${rollLine(a,b,G)}${ex.map(x=>` ${x[0]>=0?'+':'\u2212'} ${Math.abs(x[0])} ${x[1]}`).join('')}${ex.length?` = ${tot}`:''}${target==null?'':` vs ${target}+: ${eff>=0?'success':'failure'}, Effect ${sgn(eff)}`}`;
  return {tot,eff,ok:eff==null||eff>=0,line,who:G.p?G.p.name:'No one',nat:a+b}}
-function srPost(title,line,res,opt={}){srLog({title,line,res,who:opt.who||''});if(opt.k){const S=srState();S.last=S.last||{};S.last[opt.k]={title,line,res,t:Date.now(),who:opt.who||''}}if(res)toast(`${title}: ${res}`);if(typeof r20Say==='function')r20Say('rolls',title,`${line}${res?' \u2014 '+res:''}`,{gm:!!opt.gm});commit(`${title}: ${line}${res?' \u2014 '+res:''}`)}
+function srPost(title,line,res,opt={}){srLog({title,line,res,who:opt.who||''});if(opt.k){const S=srState();S.last=S.last||{};S.last[opt.k]={title,line,res,t:Date.now(),who:opt.who||''}}if(res)toast(`${title}: ${res}`);if(typeof r20Say==='function')r20Say('rolls',title,`${line}${res?' \u2014 '+res:''}`,{secret:!!opt.secret});commit(`${title}: ${line}${res?' \u2014 '+res:''}`)}
 function srDice(t){const m=/(\d+)\s*D\s*([+\-\u2212]\s*\d+)?/i.exec(String(t||''));if(!m)return null;return {n:+m[1],add:m[2]?parseInt(m[2].replace(/\s|\u2212/g,x=>x==='\u2212'?'-':'')):0,x10:/\u00d7\s*10|x\s*10/i.test(t)}}
 const srMult=t=>{const s=String(t||'');return /\u00bd|1\/2|0\.5/.test(s)?.5:/\u00d72|x2/i.test(s)?2:/\u00d71|x1/i.test(s)?1:null};
 
@@ -50,6 +50,18 @@ function srGunHTML(){const W=srWeapons(),S=srState(),aid=S.aid,band=SRV.band,gro
   ${W.length?`<div class="scroll"><table class="srtab"><tbody>${rows}</tbody></table></div>`:'<p class="empty">No working weapons fitted. Fit them in Ship Systems.</p>'}`,'wide')}
 function srLastHTML(){const L=(Array.isArray(DB.shipRolls)?DB.shipRolls:[]).slice(-12).reverse();return L.length?`<ul class="srlog">${L.map(r=>`<li><b>${esc(r.title)}</b> <span class="muted small">${new Date(r.t).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}</span><br><span class="small">${esc(r.line)}${r.res?` \u2014 <b>${esc(r.res)}</b>`:''}</span></li>`).join('')}</ul>${gm()?'<button class="btn small alt" data-act="srLogClear">Clear the list</button>':''}`:'<p class="muted small">No rolls yet.</p>'}
 
+const SR_DIRS=['north','north-east','east','south-east','south','south-west','west','north-west'];
+function srBays(){return LO().slots.filter(s=>s.part&&sysWorks(s.part)&&typeof ammoOf==='function'&&(ammoOf(s.part)||{}).kind==='droppod')}
+function srDropHTML(){const B=srBays(),plan=srState().dplan,loaded=[];for(const s of B)for(const [id,n] of Object.entries(s.part.ammo||{}))if(n>0)loaded.push([s.id,id,n]);
+ const sel=loaded.find(x=>x[0]+'|'+x[1]===SRV.pod)||loaded[0],isSup=sel&&sel[1]==='am-pod-supply',mode=isSup?'auto':SRV.dmode||'steer',veh=(DB.items||[]).filter(x=>x.category==='vehicle'&&(+x.tons||0)<=1);
+ return srCard('Drop pods',`<p class="muted small">Pre-plan the drop with Electronics (computers) 8+: the Effect gives every pod a task-chain DM. Each pod then lands on 8+, steered by hand (Pilot (small craft) or Athletics (dexterity)) or by the autopilot (2D + the plan\u2019s DM, no skill needed). A miss scatters 4 squares per point, up to 20; Effect \u22126 or worse is a hard landing, 2D damage. Load pods into the Drop Pod Bay in Cargo \u2192 Ammunition.</p>
+  <div class="srsub"><b>1. Plan the drop</b>${plan?`<p class="note">Drop plan: DM${sgn(plan.dm)} on every landing (${esc(plan.by||'')}). <button class="btn small alt" data-act="srPlanClear">Clear</button></p>`:''}${pickHTML('dplan',!srCan())}<div class="acts">${srBtn('srPlan','Plan the drop')}</div>${srLastLine('dplan')}</div>
+  <div class="srsub"><b>2. Launch and land</b>${!B.length?'<p class="empty">No working Drop Pod Bay fitted. Buy one in the Dock & Garage and fit it in Ship Systems.</p>':!loaded.length?'<p class="empty">No pods loaded in the Drop Pod Bay.</p>':`
+   <div class="row"><label class="f">Pod<select data-on="srPod">${loaded.map(([s,id,n])=>`<option value="${esc(s+'|'+id)}" ${sel&&sel[0]===s&&sel[1]===id?'selected':''}>${esc(ammoName(id))} (${n} loaded)</option>`).join('')}</select></label>
+   <label class="f">Flown by<select data-on="srDmode" ${isSup?'disabled':''}><option value="steer" ${mode==='steer'?'selected':''}>An occupant steering</option><option value="auto" ${mode==='auto'?'selected':''}>The autopilot</option></select></label>
+   ${isSup?`<label class="f">Carrying<select data-on="srCarry"><option value="">1 ton of cargo</option>${veh.map(v=>`<option value="${esc(v.id)}" ${SRV.carry===v.id?'selected':''}>${esc(v.name)}</option>`).join('')}</select></label>`:''}</div>
+   ${mode==='steer'?pickHTML('dland',!srCan()):`<p class="muted small">Autopilot: 2D${plan?` ${sgn(plan.dm)} (drop plan)`:' (no drop plan)'} vs 8+.</p>`}
+   <div class="acts">${srBtn('srLand','Launch and land',can('ammoUse')?'':'disabled title="Needs the ammunition permission"')}</div>`}${srLastLine('dland')}</div>`,'wide')}
 page('shiprolls','Rolls',()=>{const sens=srSensDM(),thr=srThrust();
  view('shiprolls',head('Rolls','The crew\u2019s rolls in ship combat and anything else that comes up. Engineering rolls (power, drives, jump, repairs) are in Ship Systems. Every roll is posted to Roll20.')+`
  <div class="srgrid">
@@ -60,10 +72,26 @@ page('shiprolls','Rolls',()=>{const sens=srSensDM(),thr=srThrust();
  ${srCard('Point defence and sandcasters',`<p class="muted small">Defensive fire uses Gunner (Screen). Point defence: each point of Effect removes one missile from a salvo (a torpedo takes damage instead). Sandcaster: on a success, 1D + Effect is added to armour against that laser attack.</p>${pickHTML('screen',!srCan())}<div class="row"><label class="f">Laser turret<select data-on="srPd"><option value="0" ${SRV.pdDm==0?'selected':''}>Single (+0)</option><option value="1" ${SRV.pdDm==1?'selected':''}>Double (+1)</option><option value="2" ${SRV.pdDm==2?'selected':''}>Triple (+2)</option></select></label></div><div class="acts">${srBtn('srPD','Point defence')}${srBtn('srSand','Sandcaster')}</div>${srLastLine('pd','sand')}`)}
  ${srCard('Aid gunners',`<p class="muted small">The pilot\u2019s Pilot check, Average (8+). The result gives the next attack a DM from the task chain table (Effect \u22126: \u22123 \u2026 +6: +3).</p>${pickHTML('aid',!srCan())}<div class="acts">${srBtn('srAid','Aid the gunners')}</div>${srLastLine('aid')}`)}
  ${srCard('Sensors and electronic warfare',`<p class="muted small">Electronics (sensors), Average (8+), plus the ship\u2019s sensors DM (${sgn(sens)}). A sensor lock gives attacks on that target a Boon. Electronic warfare can jam a missile salvo or break an enemy\u2019s lock.</p>${pickHTML('lock',!srCan())}<div class="acts">${srBtn('srLock','Sensor lock')}${srBtn('srEW','Electronic warfare')}</div>${srLastLine('lock','ew')}`)}
+ ${srDropHTML()}
  ${srCard('Other roll',`<p class="muted small">Anything else: write the skill and characteristic, like <i>Recon + INT</i> or <i>Vacc Suit + DEX</i>, and the target.</p><div class="row"><label class="f grow">Skill + characteristic<input value="${esc(SRV.other)}" data-on="srOther" maxlength="60"></label><label class="f">Target<input type="number" min="2" max="20" step="1" value="${SRV.otherT}" data-on="srOtherT" style="width:80px"></label></div>${pickHTML('custom',!srCan())}<div class="acts">${srBtn('srCustom','Roll')}</div>${srLastLine('custom')}`)}
  ${srCard('Recent rolls',srLastHTML())}
  </div>`)},{acts:SR_ACTS_()});
 function SR_ACTS_(){return {
+ srPod(el){SRV.pod=el.value;render()},srDmode(el){SRV.dmode=el.value;render()},srCarry(el){SRV.carry=el.value},
+ srPlanClear(){delete srState().dplan;commit('Cleared the drop plan',true)},
+ async srPlan(){const r=await srCheck('dplan',8);if(!r)return;const dm=srChain(r.eff);srState().dplan={dm,eff:r.eff,by:r.who};srPost('Plan the drop',r.line,r.eff<=-6?`DM${sgn(dm)} on every landing (something in the plan is badly wrong)`:`DM${sgn(dm)} on every pod\u2019s landing`,{who:r.who,k:'dplan'})},
+ async srLand(){if(!srCan()||!can('ammoUse'))return;const B=srBays(),[sid,aid]=(SRV.pod||'').split('|');let s=B.find(x=>x.id===sid&&(x.part.ammo||{})[aid]>0);let id=aid;
+  if(!s){for(const b of B)for(const [k,n] of Object.entries(b.part.ammo||{}))if(n>0&&!s){s=b;id=k}}if(!s)return toast('No pods loaded in the Drop Pod Bay.');
+  const sup=id==='am-pod-supply',auto=sup||SRV.dmode==='auto',plan=srState().dplan,pdm=plan?plan.dm:0,secret=!!(plan&&plan.eff<=-6);let r;
+  if(auto){const a=srD6(),b=srD6(),tot=a+b+pdm,eff=tot-8;r={tot,eff,ok:eff>=0,who:'Autopilot',line:`Autopilot: 2D6 ${a+b} (${a}, ${b})${pdm?` ${pdm>0?'+':'\u2212'} ${Math.abs(pdm)} drop plan`:''} = ${tot} vs 8+: ${eff>=0?'success':'failure'}, Effect ${sgn(eff)}`}}
+  else{r=await srCheck('dland',8,[[pdm,'drop plan']]);if(!r)return}
+  s.part.ammo[id]--;if(!s.part.ammo[id])delete s.part.ammo[id];
+  const v=sup&&SRV.carry?(DB.items||[]).find(x=>x.id===SRV.carry):null,what=ammoName(id)+(v?` carrying the ${v.name}`:sup?' (cargo)':'');let res;
+  if(r.ok)res='On target';else{const sq=Math.min(20,4*-r.eff),dir=SR_DIRS[(srD6()+srD6()+srD6()+srD6())%8];res=`Scattered ${sq} squares ${dir} (${sq*1.5} m)`}
+  if(r.eff<=-6){const R=[srD6(),srD6()];res+=`. Hard landing: ${R[0]+R[1]} damage (${R.join(', ')}) ${v?'to the vehicle\u2019s Hull, ignoring armour; roll 1D, on a 1 a system is damaged':'to everyone inside, ignoring unsealed armour'}`}
+  res+='. Everyone within 3 squares is Staggered; the landing square takes 4D.';
+  if(secret){srLog({title:'Drop pod landing',line:`${what}: rolled in secret`,res:'The GM has the result',who:''});const S=srState();S.last=S.last||{};S.last.dland={title:'Drop pod landing',line:`${what}: rolled in secret`,res:'The GM has the result',t:Date.now(),who:''};if(typeof r20Say==='function')r20Say('rolls',`Drop pod landing (secret): ${what}`,`${r.line} \u2014 ${res}`,{secret:true});commit(`Drop pod launched: ${what} (landing rolled in secret)`,true);toast('Pod launched. The GM has the landing result.');return}
+  srPost(`Drop pod landing: ${what}`,r.line,res,{who:r.who,k:'dland'})},
  srBand(el){SRV.band=el.value;render()},srTarget(el){SRV.target=el.value;render()},srTdm(el){SRV.tdm=Math.round(+el.value||0)},srAmmo(el){SRV.ammo[el.dataset.s]=el.value},srPd(el){SRV.pdDm=+el.value||0},
  srOther(el){SRV.other=el.value;ROLL_DEFAULTS.custom=['Other roll',SRV.other||'INT']},srOtherT(el){SRV.otherT=Math.max(2,Math.round(+el.value||8))},
  srAidClear(){delete srState().aid;commit('Cleared the pilot\u2019s aid',true)},srLogClear(){if(!gmOK())return;DB.shipRolls=[];commit('Cleared the ship rolls list',true)},
