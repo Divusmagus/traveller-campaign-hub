@@ -629,5 +629,5 @@ div.ebar{display:flex;align-items:center;gap:6px}div.ebar .grow{flex:1}div.ebar 
 .srlast{min-height:92px;box-sizing:border-box}.srlast.empty{border-left-color:rgba(120,200,255,.25);background:rgba(0,0,0,.12)}
 .srsub{margin-top:12px;padding-top:10px;border-top:1px solid rgba(120,200,255,.15)}.srsub>b{display:block;margin-bottom:6px;text-transform:uppercase;letter-spacing:.05em;font-size:13px;color:#8fd8ee}
 #mapMakerBtn{text-decoration:none}
-.sidefoot{flex-wrap:wrap}.sidefoot .tag{white-space:nowrap}#mapMakerBtn{order:-1;flex-basis:100%;text-align:center;box-sizing:border-box}
+.sidefoot{flex-wrap:wrap}.sidefoot .tag{white-space:nowrap}#mapMakerBtn{order:-1;flex-basis:100%;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:8px;font-size:14px;padding-top:8px;padding-bottom:8px}#mapMakerBtn .mmico{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6}
 @media(min-width:1000px){#app>nav.groups{padding-bottom:110px}}
