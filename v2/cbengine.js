@@ -373,9 +373,9 @@ function* benefit(S,cid,row,text){const c=CAR[cid];text=text.trim();
  if((m=/^Gain (.+)$/.exec(text))){const opts=topSplit(m[1].replace(/, /g,' or '),' or ');if(/ and /.test(m[1])){for(const x of m[1].split(/, | and /))yield* gain(S,x.trim());return}const v=yield choice('Choose a skill',opts.map(x=>({v:x,label:x+' +1'})));yield* gain(S,v);return}
  const sigOK=!S.sig.includes(cid);
  const conv=function*(label,fn){if(sigOK){const v=yield choice(`${label}: take the conversion or your signature item?`,[{v:'c',label,desc:'Campaign conversion'},{v:'s',label:c.sig.name,desc:c.sig.perk}]);if(v==='s'){S.sig.push(cid);S.items.push({name:c.sig.name,note:c.sig.perk,sig:true});log(S,`Signature item: ${c.sig.name}.`);return}}yield* fn()};
- if((m=/^(1D|2D|Two|\d+)? ?Ship Shares?$/i.exec(text))){let n=1;if(m[1]==='Two')n=2;else if(m[1]==='1D'||m[1]==='2D'){const r=yield* roll(S,`${m[1]} Ship Shares`,m[1],{rr:0});n=r.total}else if(m[1])n=+m[1];
+ if((m=/^(1D|2D|Two|\d+)? ?Ship Shares?$/i.exec(text))){let n=1;const q=(m[1]||'').toUpperCase();if(q==='TWO')n=2;else if(q==='1D'||q==='2D'){const r=yield* roll(S,`${q} Ship Shares`,q,{rr:0});n=r.total}else if(m[1])n=+m[1]||1;
   yield* conv(`${n} Requisition Chit${n>1?'s':''} (from Ship Shares)`,function*(){S.chits+=n;log(S,`+${n} Requisition Chit${n>1?'s':''}.`)});return}
- if((m=/^(\d+|Two|2|4)? ?Requisition Chits?(?: \((.+)\))?$/i.exec(text))){const n=m[1]==='Two'?2:m[1]?+m[1]:1;
+ if((m=/^(\d+|Two|2|4)? ?Requisition Chits?(?: \((.+)\))?$/i.exec(text))){const n=/^two$/i.test(m[1]||'')?2:m[1]?(+m[1]||1):1;
   const campaign=!c.core;const give=function*(){S.chits+=n;log(S,`+${n} Requisition Chit${n>1?'s':''}${m[2]?' ('+m[2]+')':''}.`)};if(campaign)yield* conv(`${n} Requisition Chit${n>1?'s':''}`,give);else yield* give();return}
  if(/TAS Membership|Wayfarers/.test(text)){if(S.wayfarer){S.chits+=2;log(S,'Wayfarers\u2019 Circle Full Membership again: 2 Requisition Chits instead.')}else{S.wayfarer=true;log(S,'Avari Wayfarers\u2019 Circle: Full Membership.')}return}
  if((m=/^Holding \((.+)\)$/.exec(text))){const w=holdingFor(c,row);S.holdings.push({name:m[1],weekly:w,career:cid});log(S,`Holding (${m[1]}) paying Cr${w.toLocaleString('en-US')} a week.`);return}
