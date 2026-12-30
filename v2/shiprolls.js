@@ -19,6 +19,8 @@ function srLog(o){DB.shipRolls=(Array.isArray(DB.shipRolls)?DB.shipRolls:[]).con
 async function srCheck(key,target,extra){const G=await pickCheck(key);if(!G)return null;const a=srD6(),b=srD6(),ex=(extra||[]).filter(x=>x&&x[0]),xdm=ex.reduce((s,x)=>s+x[0],0),tot=a+b+G.dm+xdm,eff=target==null?null:tot-target;
  const line=`${rollLine(a,b,G)}${ex.map(x=>` ${x[0]>=0?'+':'\u2212'} ${Math.abs(x[0])} ${x[1]}`).join('')}${ex.length?` = ${tot}`:''}${target==null?'':` vs ${target}+: ${eff>=0?'success':'failure'}, Effect ${sgn(eff)}`}`;
  return {tot,eff,ok:eff==null||eff>=0,line,who:G.p?G.p.name:'No one',nat:a+b}}
+/* ortillery miss: ship weapons have Large Scatter (4 squares per point, up to 20); ground support weapons normal Scatter (2 per point, up to 10) */
+function srScatter(miss,normal){const per=normal?2:4,cap=normal?10:20,sq=Math.min(cap,per*Math.max(1,miss)),dir=SR_DIRS[(srD6()+srD6()+srD6()+srD6())%8];return `Miss: ${normal?'':'Large '}Scatter ${sq} squares ${dir} (${sq*1.5} m)`}
 function srPost(title,line,res,opt={}){srLog({title,line,res,who:opt.who||''});if(opt.k){const S=srState();S.last=S.last||{};S.last[opt.k]={title,line,res,t:Date.now(),who:opt.who||''}}if(res)toast(`${title}: ${res}`);if(typeof r20Say==='function')r20Say('rolls',title,`${line}${res?' \u2014 '+res:''}`,{secret:!!opt.secret});commit(`${title}: ${line}${res?' \u2014 '+res:''}`)}
 function srDice(t){const m=/(\d+)\s*D\s*([+\-\u2212]\s*\d+)?/i.exec(String(t||''));if(!m)return null;return {n:+m[1],add:m[2]?parseInt(m[2].replace(/\s|\u2212/g,x=>x==='\u2212'?'-':'')):0,x10:/\u00d7\s*10|x\s*10/i.test(t)}}
 const srMult=t=>{const s=String(t||'');return /\u00bd|1\/2|0\.5/.test(s)?.5:/\u00d72|x2/i.test(s)?2:/\u00d71|x1/i.test(s)?1:null};
@@ -111,7 +113,7 @@ function SR_ACTS_(){return {
   if(am){p.ammo[am]--;if(!p.ammo[am])delete p.ammo[am]}
   const amTxt=am?` (${ammoName(am)}, ${ammoLoaded(p)} left)`:'',crit=r.ok&&r.eff>=6;
   SRV.dmg[s.id]={hit:r.ok,eff:r.eff,ground,am,txt:`${r.ok?'Hit':'Miss'}, Effect ${sgn(r.eff)}${crit?' (critical hit if it damages the hull)':''}`};
-  srPost(`${p.name} attack${ground?' (ortillery)':''}`,r.line+amTxt,r.ok?`Hit, Effect ${sgn(r.eff)}${crit?' \u2014 possible critical hit':''}`:'Miss',{who:r.who})},
+  srPost(`${p.name} attack${ground?' (ortillery)':''}`,r.line+amTxt,r.ok?`Hit, Effect ${sgn(r.eff)}${crit?' \u2014 possible critical hit':''}`:ground?srScatter(-r.eff,!!w.ground):'Miss',{who:r.who})},
  srDamage(b){const s=LO().slots.find(x=>x.id===b.dataset.s),p=s&&s.part,L=SRV.dmg[b.dataset.s];if(!p||!L||!L.hit)return;const w=srWInfo(p);let dice=w.dice;
   if(L.am){const t=ammoType(L.am),d2=t&&srDice(srStat(t,'Damage'));if(d2)dice=d2}if(!dice)return toast('This weapon has no damage dice to roll.');
   const R=Array.from({length:dice.n},srD6),sum=R.reduce((x,y)=>x+y,0)+dice.add+L.eff,mul=(dice.x10||L.ground)?10:1,tot=Math.max(0,sum)*mul;

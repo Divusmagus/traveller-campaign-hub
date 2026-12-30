@@ -635,3 +635,17 @@ div.ebar{display:flex;align-items:center;gap:6px}div.ebar .grow{flex:1}div.ebar 
 .vehgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:16px;align-items:start}.vehgrid>.card{margin:0}
 .vehtop{display:flex;flex-direction:column;gap:8px}.vehtop .acts{flex-wrap:wrap;gap:6px}.vehtop h3{margin:0 0 2px}
 .vehhull{margin:10px 0}.vehhull .big{font-size:22px}.vehadj{margin-top:8px;align-items:flex-end}.vehkv{margin-top:8px}.vehsum{gap:8px;margin-bottom:12px}
+/* Kharak NPC sheets */
+.sbtop+.muted{margin-top:10px}
+.npcd{margin:8px 0;border:1px solid var(--line,#33404a);padding:6px 10px}
+.npcd>summary{cursor:pointer;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.npcd>summary svg{width:18px;height:18px}
+.npcsheet p{margin:6px 0;font-size:14px}
+.npcsheet .npcsp{padding-left:10px;border-left:2px solid #8a5a2a}
+table.npcc{border-collapse:collapse;margin:6px 0;width:auto!important}
+table.npcc th,table.npcc td{border:1px solid var(--line,#33404a);padding:2px 8px;text-align:center;font-size:13px}
+table.npcc td small{display:block;opacity:.7;font-size:11px}
+.npcw{display:grid;gap:6px;margin:6px 0}
+.npcwr{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
+.npcwr small{display:block;opacity:.75}
+.npcwr .npcres{display:block;font-style:normal;color:#ffe2a8;font-size:13px;margin-top:2px}
