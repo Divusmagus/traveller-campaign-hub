@@ -7,6 +7,11 @@
    "file": "music/VaKora.mp3"
   },
   {
+   "era": "Ancient past",
+   "title": "The Severed Voices",
+   "file": "music/The%20Severed%20Voices.mp3"
+  },
+  {
    "era": "Accord judgment",
    "title": "Blood Beneath the Banners",
    "file": "music/Blood%20Beneath%20the%20Banners.mp3"
@@ -33,6 +38,11 @@
   },
   {
    "era": "Early Kharak war",
+   "title": "The Quiet Thread and the Open Hand",
+   "file": "music/The%20Quiet%20Thread%20and%20the%20Open%20Hand.mp3"
+  },
+  {
+   "era": "Early Kharak war",
    "title": "Run to the Fire",
    "file": "music/Run%20to%20the%20Fire.mp3"
   },
@@ -40,6 +50,11 @@
    "era": "Early Kharak war",
    "title": "Why We Fight",
    "file": "music/Why%20We%20Fight.mp3"
+  },
+  {
+   "era": "Early Kharak war",
+   "title": "We Stayed",
+   "file": "music/We%20Stayed.mp3"
   },
   {
    "era": "Early Kharak war",
