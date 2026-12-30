@@ -47,6 +47,21 @@
    "file": "music/When%20We%20Called.mp3"
   },
   {
+   "era": "Battle of Teyara",
+   "title": "Si Vis Pacem, Para Bellum",
+   "file": "music/Si%20Vis%20Pacem%20Para%20Bellum.mp3"
+  },
+  {
+   "era": "Battle of Teyara",
+   "title": "Beneath Different Stars",
+   "file": "music/Beneath%20Different%20Stars.mp3"
+  },
+  {
+   "era": "Battle of Teyara",
+   "title": "Shaa'leth Enaa",
+   "file": "music/ShaalethEnaa.mp3"
+  },
+  {
    "era": "After Teyara",
    "title": "We Are Humans",
    "file": "music/We%20Are%20Humans.mp3"
