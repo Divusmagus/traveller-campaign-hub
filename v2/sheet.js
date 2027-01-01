@@ -197,7 +197,7 @@ function shLevel(h,k,tal){if(tal)return {lv:+h.talents[k]||0,txt:k};if(k in h.sk
 function shR20Payload(c){const h=c.sh,sk={},spm=/^(.*?)\s*\((.*)\)$/;
  Object.keys(h.skills).forEach(k=>{const m=spm.exec(k),b=m?m[1]:k;sk[b]=sk[b]||{lvl:0,specs:{}};if(m)sk[b].specs[m[2]]=+h.skills[k]||0;else sk[b].lvl=+h.skills[k]||0});
  const STRSK=/^(melee|athletics)/i,gear={weapons:[],armour:[],items:[]},notes=g=>[g.traits,g.note].filter(Boolean).join('; ');
- (h.gear||[]).map(shG).forEach(g=>{if(g.type==='weapon')gear.weapons.push({hid:g.id,on:!!g.on,name:g.name,damage:g.dmg,range:g.range,magazine:g.mag,skill:g.skill?shLevel(h,g.skill).lv:0,dm:STRSK.test(g.skill)?'STR':'DEX',mass:g.kg||'',notes:notes(g),wclass:g.wclass||'long',sight:g.att.sight,muzzle:g.att.muzzle,under:g.att.under,magx:g.att.mag});
+ (h.gear||[]).map(shG).forEach(g=>{if(g.type==='weapon')gear.weapons.push({hid:g.id,on:!!g.on,name:g.name,damage:g.dmg,range:g.range,magazine:g.mag,skill:g.skill?shLevel(h,g.skill).lv:0,dm:STRSK.test(g.skill)?'STR':'DEX',mass:g.kg||'',notes:notes(g),auto:+((/\bAuto\s+(\d+)/i.exec(g.traits||'')||[])[1])||0,wclass:g.wclass||'long',sight:g.att.sight,muzzle:g.att.muzzle,under:g.att.under,magx:g.att.mag});
   else if(g.type==='armour')gear.armour.push({hid:g.id,on:!!g.on,name:g.name,protection:g.prot,mass:g.kg||'',notes:notes(g)});else gear.items.push({hid:g.id,on:!!g.on,name:g.name,qty:g.qty,mass:g.kg||'',notes:g.note})});
  const ch={};CB.CHS.forEach(k=>{if(h.chars[k]!=null)ch[k]=+h.chars[k]||0});
  return {a:'fill',species:h.species||'',goal:h.goal||'',sig:h.sig||'',chars:ch,psi:h.psi&&h.psi.awake?{base:+h.psi.psi||0,cur:shPsiCur(h)}:null,skills:sk,talents:h.psi&&h.psi.awake?{...h.talents}:{},
