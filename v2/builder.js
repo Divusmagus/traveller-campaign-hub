@@ -248,12 +248,13 @@ function renderBuilder(){if(typeof shEnsure==='function')setTimeout(shEnsure,0);
  const tabH=`<div class="cbtabs">${tabs.map(t=>`<button class="chip" aria-pressed="${t.id===CBV.tab}" data-act="cbTab" data-v="${t.id}">${esc(t.label)}${t.mine?' (you)':''}</button>`).join('')}</div>`;
  const gmTools=gm()?`<details class="frame cbgm"><summary class="ptitle">GM tools <i class="chev"></i></summary><div class="row">
   ${c?`<select id="cbUnl">${CB_CAREERS.filter(x=>x.species).map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select><button class="btn small alt" data-act="cbUnlock">Unlock career</button>
-  <button class="btn small alt" data-act="cbGmRp" data-n="1">+1 Reroll Point</button><button class="btn small alt" data-act="cbGmRp" data-n="-1">\u22121 Reroll Point</button><button class="btn small alt" data-act="cbGmNote">Add a note</button><button class="btn small alt" data-act="cbRelease">End prison sentence</button><button class="btn small" data-act="cbEdit">Correct anything…</button>
-  <button class="btn small danger" data-act="cbReset">${c.test?'Reset test character':'Restart this character'}</button>`:''}</div>
+  <button class="btn small alt" data-act="cbGmRp" data-n="1">+1 Reroll Point</button><button class="btn small alt" data-act="cbGmRp" data-n="-1">\u22121 Reroll Point</button><button class="btn small alt" data-act="cbGmNote">Add a note</button><button class="btn small alt" data-act="cbRelease">End prison sentence</button><button class="btn small" data-act="cbEdit">Correct anything…</button>`:''}</div>
   <div class="row"><span class="muted small">Test with a player (they get a quick test character for the group steps):</span>${DB.players.filter(p=>!p.test).map(p=>`<label class="check"><input type="checkbox" data-on="cbTestP" value="${p.id}" ${(cbSet().testGroup||[]).includes(p.id)?'checked':''}> ${esc(p.player||p.name)}</label>`).join('')}</div>
   <div class="row"><label class="check"><input type="checkbox" data-on="cbHideTab" ${cbSet().hidden?'checked':''}> Hide the Builder from players</label><label class="check"><input type="checkbox" data-on="cbMusicT" ${cbSet().noMusic?'':'checked'}> Play species songs (in order, on repeat) while players build, from when they choose their species</label></div><p class="muted small">You can also choose for any player in their tab, enter dice by hand for a roll, override the species gate and decide the package.</p></details>`:'';
  if(cbSet().hidden&&!gm()){view('builder',head('Character builder','The GM has closed the builder.')+`<div class="frame"><p>All characters are finished. Their sheets are on the Crew page.</p></div>`);return}
  let body=gm()&&CBV.tab.startsWith('test')?`<p><button class="btn small danger" data-act="cbLabReset">Reset the test lab</button> <span class="muted small">Deletes all test characters so you can start fresh.</span></p>`:'';
+ if(gm()&&CBV.tab.startsWith('test')&&c)body+=`<p><button class="btn small danger" data-act="cbReset">Reset test character</button></p>`;
+ if(gm()&&!CBV.tab.startsWith('test')){const bk=(cbSet().resets||{})[CBV.tab];if(c)body+=`<p><button class="btn small danger" data-act="cbReset">Reset this builder</button> <span class="muted small">Sends ${esc(cbPlayerName(CBV.tab))} back to the Start building page.</span></p>`;else if(bk)body+=`<p><button class="btn small alt" data-act="cbResetUndo">Restore the reset character</button> <span class="muted small">${esc(bk.name||'Character')}, reset ${esc(new Date(bk.at).toLocaleString())}</span></p>`}
  if(!c){body+=mineTab?`<div class="frame cbp"><h3>${CBV.tab.startsWith('test')?'Test character':'Build your Traveller'}</h3><p class="muted">Every roll is made here and sent to Roll20. A roll cannot be repeated except with Reroll Points; the GM can reverse rolls if something goes wrong. Everything saves as you go.</p><button class="btn" data-act="cbStart">Start building</button></div>`:`<div class="frame"><p class="muted">${esc(cbPlayerName(CBV.tab))} has not started yet.</p></div>`}
  else if(CBV.peek&&CBV.peek[c.id]){body+=CBV.peek[c.id]==='rules'?cbIntroHTML(c,true):cbLoreHTML(c,true)}
  else if(!c.A.length&&(c.intro||0)<2){body+=(c.intro||0)===0?cbIntroHTML(c):cbLoreHTML(c)}
@@ -297,6 +298,14 @@ page('builder','Builder',renderBuilder,{acts:{
  cbBack:()=>{const c=cbGet(CBV.tab);if(!cbCan(c)||!cbBackable(c))return;let i=c.A.length-1;while(i>=0&&CB.FLOAT.has(c.A[i].t))i--;c.A.splice(i,1);CBV.sel=null;cbSave();render()},
  cbLabReset:async()=>{if(!gm())return;if(!await confirmDlg('Reset the test lab','Delete the test character and every test player\u2019s quick character, and clear the test overrides, so you can start over?','Reset everything',true))return;
   DB.chars=cbList().filter(x=>!x.test);for(const k of [...CBV.cache.keys()])if(k.startsWith('test'))CBV.cache.delete(k);const s=cbSet();delete s.testGate;CBV.sel=null;commit('')},
+ cbReset:async()=>{const c=cbGet(CBV.tab);if(!c)return;if(c.test){if(!cbCan(c)||!await confirmDlg('Reset test character',`Delete ${cbName(c)} and every roll, so the test starts over?`,'Delete and restart',true))return;DB.chars=cbList().filter(x=>x!==c);CBV.cache.delete(c.id);commit('');return}
+  if(!gm())return;const nm=cbName(c),pn=cbPlayerName(c.player);
+  if(!await confirmDlg('Reset this builder',`Send ${pn} back to the Start building page? This removes ${nm}: every roll, choice and term${c.sh?', and the finished character sheet on the Crew page':''}. Roll20 is not changed. You can restore it from this tab until you reset ${pn} again.`,'Reset the builder',true))return;
+  const s=cbSet();(s.resets=s.resets||{})[c.player]={at:new Date().toISOString(),name:nm,row:JSON.parse(JSON.stringify(c))};
+  DB.chars=cbList().filter(x=>x!==c);CBV.cache.delete(c.id);if(CBV.peek)delete CBV.peek[c.id];commit(`Reset ${pn}’s character builder`)},
+ cbResetUndo:async()=>{if(!gm())return;const s=cbSet(),bk=(s.resets||{})[CBV.tab];if(!bk||cbGet(CBV.tab))return;
+  if(!await confirmDlg('Restore the character',`Bring back ${bk.name} exactly as it was when it was reset?`,'Restore'))return;
+  cbList().push(bk.row);delete s.resets[CBV.tab];commit(`Restored ${bk.name} in the character builder`)},
  cbCustom:()=>{const v=$('cbCustom').value.trim();if(v)cbPick(cbGet(CBV.tab),v)},
  cbKeep:el=>cbKeep(cbGet(CBV.tab),+el.dataset.u),
  cbReroll:()=>cbReroll(cbGet(CBV.tab)),
@@ -326,7 +335,6 @@ page('builder','Builder',renderBuilder,{acts:{
  cbGmRp:el=>cbFloat(cbGet(CBV.tab),{t:'gmrp',n:+el.dataset.n}),
  cbRelease:()=>cbFloat(cbGet(CBV.tab),{t:'release'}),
  cbGmNote:async()=>{const v=await textDlg('GM note','Note for this character\u2019s history','');if(v)cbFloat(cbGet(CBV.tab),{t:'gmnote',text:v})},
- cbReset:async()=>{const c=cbGet(CBV.tab);if(!await confirmDlg(c.test?'Reset test character':'Restart character',`Delete ${cbName(c)} and every roll, so ${c.test?'the test':'they'} start${c.test?'s':''} over from the beginning?`,'Delete and restart',true))return;DB.chars=cbList().filter(x=>x!==c);CBV.cache.delete(c.id);commit(c.test?'':'Restarted a character in the builder')},
  cbTestP:el=>{const s=cbSet();s.testGroup=(s.testGroup||[]).filter(x=>x!==el.value);if(el.checked)s.testGroup.push(el.value);commit('')},
  cbMusicT:el=>{cbSet().noMusic=!el.checked;commit('')},
  cbHideTab:el=>{cbSet().hidden=el.checked;commit(el.checked?'Hid the builder from players':'Opened the builder to players')},
