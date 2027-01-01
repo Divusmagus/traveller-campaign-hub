@@ -649,3 +649,8 @@ table.npcc td small{display:block;opacity:.7;font-size:11px}
 .npcwr{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
 .npcwr small{display:block;opacity:.75}
 .npcwr .npcres{display:block;font-style:normal;color:#ffe2a8;font-size:13px;margin-top:2px}
+
+/* vehicle crits and inventory */
+.vehsub{margin:8px 0;border-top:1px solid var(--line,#33404a);padding-top:6px}.vehsub>summary{cursor:pointer;font-weight:600}
+.vehcrits{margin:6px 0;padding-left:18px}.vehcrits li{margin:3px 0}.vehfx{color:#e7a21f}
+.vehcadd{align-items:center;gap:6px;flex-wrap:wrap}.vehinv{width:100%;margin:6px 0}.vehinv td,.vehinv th{padding:2px 4px}
