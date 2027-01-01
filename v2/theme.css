@@ -535,3 +535,15 @@ table.rules input{width:100%}table.rules td{vertical-align:middle}
 .hexmenu button:hover,.hexmenu button:focus{background:#13303c;color:#fff;outline:none}
 .hexmenu hr{border:0;border-top:1px solid #22323c;margin:4px 0}
 .hexmenu .hmt{display:grid;gap:4px;padding:4px 10px 6px;font:700 12px var(--label);letter-spacing:.1em;text-transform:uppercase;color:#8fa6b3}.hexmenu .hmt select{min-height:38px}
+
+/* shortcuts under the sections (wide screens only) */
+.scuts{display:none}
+@media(min-width:1000px){
+ #app>nav.groups{overflow-y:auto}
+ .scuts{display:flex;flex-direction:column;gap:4px;margin-top:14px;padding-top:10px;border-top:1px solid var(--edge2)}
+ .schead{font:600 12px var(--label);letter-spacing:.14em;text-transform:uppercase;color:#6f8f9c;padding:0 4px 2px}
+ nav.groups .scuts .scut{min-height:34px;font-size:14px;padding:0 12px;letter-spacing:.06em}
+ nav.groups .scuts .scut .ic{width:16px;height:16px}
+ nav.groups .scuts .scadd{min-height:30px;font-size:13px;padding:0 12px;border:1px dashed var(--edge2);background:transparent;color:#7fa3b0;letter-spacing:.06em;text-transform:none;justify-content:center}
+ nav.groups .scuts .scadd:hover{color:#eaffff;border-color:var(--cyan)}
+}

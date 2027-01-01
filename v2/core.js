@@ -131,8 +131,25 @@ function show(id){const ml=/^lore\/([\w-]+)$/.exec(id||'');if(ml&&typeof openLor
 addEventListener('hashchange',()=>show(location.hash.slice(1)));
 /* wait until the campaign has loaded before flying to a linked hex */
 setInterval(()=>{if(linkHex==null||current!=='chart'||typeof chartFocus!=='function')return;if(typeof online==='function'&&online()&&!(NET.lastSync>0))return;const i=linkHex;linkHex=null;chartFocus(i)},300);
+/* shortcuts under the sections in the side bar: each person keeps their own (in this browser), right-click to rename,
+   move or remove. Stored as [{p: page id, n: custom name}] */
+const scKey=()=>'hub-shortcuts-'+(gm()?'gm':String((DB.players[DB.me]||{}).id||DB.me));
+function scList(){try{const L=JSON.parse(localStorage.getItem(scKey())||'[]');return Array.isArray(L)?L.filter(x=>x&&PAGES[x.p]&&(!PAGES[x.p].gm||gm())):[]}catch(e){return []}}
+function scSave(L){try{localStorage.setItem(scKey(),JSON.stringify(L.slice(0,30)))}catch(e){}renderNav()}
+function scHTML(){const L=scList();return `<div class="scuts"><div class="schead">Shortcuts</div>${L.map((x,i)=>`<button class="scut" data-go="${x.p}" data-sc="${i}" aria-current="${x.p===current}" title="${esc(PAGES[x.p].label)} (right-click to rename, move or remove)">${icon(PAGE_ICON[x.p])}<span>${esc(x.n||PAGES[x.p].label)}</span></button>`).join('')}<button class="scadd" data-scadd="1" title="Add a shortcut to a page">+ Add shortcut</button></div>`}
+async function scAdd(){const gs=GROUPS.filter(x=>x.pages.some(p=>PAGES[p]&&(!PAGES[p].gm||gm())));
+ const gid=await dialog('Add a shortcut','<p class="muted small">Pick the section, then the page.</p>',[...gs.map(x=>({label:x.label,cls:'alt',value:x.id})),{label:'Cancel',cls:'alt',value:null}]);if(!gid)return;
+ const G=GROUPS.find(x=>x.id===gid),have=scList().map(x=>x.p),ps=G.pages.filter(p=>PAGES[p]&&(!PAGES[p].gm||gm()));
+ const pid=await dialog('Add a shortcut: '+G.label,'<p class="muted small">Pick the page.'+(ps.some(p=>have.includes(p))?' Pages you already have a shortcut for are marked \u2713.':'')+'</p>',[...ps.map(p=>({label:(have.includes(p)?'\u2713 ':'')+PAGES[p].label,cls:'alt',value:p})),{label:'Back',cls:'alt',value:'__back'},{label:'Cancel',cls:'alt',value:null}]);
+ if(pid==='__back')return scAdd();if(!pid)return;const L=scList();L.push({p:pid});scSave(L)}
+async function scEdit(i){const L=scList(),x=L[i];if(!x)return;
+ const v=await dialog('Shortcut: '+(x.n||PAGES[x.p].label),`<label class="f">Name<input id="scN" maxlength="40" value="${esc(x.n||PAGES[x.p].label)}"></label><p class="muted small">Opens ${esc(PAGES[x.p].label)}. Leave the name as it is, or clear it, to use the page's own name.</p>`,
+  [{label:'Remove',cls:'danger',value:'del'},...(i>0?[{label:'Move up',cls:'alt',value:'up'}]:[]),...(i<L.length-1?[{label:'Move down',cls:'alt',value:'down'}]:[]),{label:'Cancel',cls:'alt',value:null},{label:'Save',value:()=>'save:'+$('scN').value.trim()}]);
+ if(!v)return;if(v==='del')L.splice(i,1);else if(v==='up')[L[i-1],L[i]]=[L[i],L[i-1]];else if(v==='down')[L[i+1],L[i]]=[L[i],L[i+1]];else if(v.startsWith('save:')){const n=v.slice(5).slice(0,40);x.n=n&&n!==PAGES[x.p].label?n:undefined}scSave(L)}
+document.addEventListener('click',e=>{if(e.target.closest('[data-scadd]')){e.preventDefault();scAdd()}});
+document.addEventListener('contextmenu',e=>{const b=e.target.closest('.scut');if(!b)return;e.preventDefault();scEdit(+b.dataset.sc)});
 function renderNav(){const g=groupOf(current);
- const gh=GROUPS.map(x=>`<button data-go="${x.pages.find(p=>!PAGES[p].gm||gm())}" aria-current="${x===g}">${icon(GROUP_ICON[x.id])}<span>${x.label}</span></button>`).join('');if($('groups').innerHTML!==gh)$('groups').innerHTML=gh;
+ const gh=GROUPS.map(x=>`<button data-go="${x.pages.find(p=>!PAGES[p].gm||gm())}" aria-current="${x===g}">${icon(GROUP_ICON[x.id])}<span>${x.label}</span></button>`).join('')+scHTML();if($('groups').innerHTML!==gh)$('groups').innerHTML=gh;
  $('subs').innerHTML=g.pages.filter(p=>!PAGES[p].gm||gm()).map(p=>`<button data-go="${p}" aria-current="${p===current}">${icon(PAGE_ICON[p])}<span>${PAGES[p].label}${PAGES[p].gm?' <em>GM</em>':''}</span></button>`).join('')}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b){e.preventDefault();go(b.dataset.go)}});
 function renderHeader(){document.body.classList.toggle('is-gm',gm());$('campDate').textContent=longDate(DB.calendar.day);$('lockPill').hidden=!DB.locked;
