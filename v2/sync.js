@@ -369,7 +369,7 @@ async function syncPlaylist(){if(!gm())return;let pl;try{const r=await fetch(mus
  for(const m of cur)if(!used.has(m)&&!out.some(o=>songKey(o.path)===songKey(m.path)))out.push(m);
  if(JSON.stringify(out)===JSON.stringify(cur))return;const added=out.filter(o=>!cur.some(m=>songKey(m.path)===songKey(o.path))).length;
  DB.music=out;commit(added?`Added ${added} song${added>1?'s':''} from the playlist and put the soundtrack in order`:'Put the soundtrack in playlist order');if(typeof renderMusic==='function')renderMusic()}
-let playlistDone=false;setInterval(()=>{if(playlistDone||!gm())return;if(online()&&!(NET.since>0))return;playlistDone=true;syncPlaylist();mergeFood();if(typeof seedLore==='function')seedLore()},2000);
+let playlistDone=false;setInterval(()=>{if(playlistDone||!gm())return;if(online()&&!(NET.since>0))return;playlistDone=true;syncPlaylist();mergeFood();if(typeof seedLore==='function')seedLore();if(typeof seedOccupied==='function')seedOccupied()},2000);
 /* gathered and looted food used to keep its own name (Fish, Fresh meat, Foraged food); it is all just Food now */
 const OLD_FOOD=['Foraged food','Fish','Fresh meat'];
 function mergeFood(){if(!gm()||DB.locked)return;const old=DB.items.filter(x=>x.category==='food'&&OLD_FOOD.includes(x.name));if(!old.length)return;

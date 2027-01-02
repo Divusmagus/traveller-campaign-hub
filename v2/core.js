@@ -32,6 +32,18 @@ const wPri=y=>y.primary||wCtl(y);
 const wMkt=y=>y.market||T(y.i).market||'legal';
 const autoStr=y=>y.cap?'Core':!T(y.i).group?'Frontier':fd[y.i]<=3?'Frontline':'Interior';
 const wStr=y=>y.strategic||T(y.i).strategic||autoStr(y);
+/* world tags: DB.set.worldTags [{id,name,color,desc,gm}]; a territory type can give tags to every world in it (t.tags),
+   a world adds its own (y.tags) or switches a territory's tag off for itself (y.tagsOff) */
+const WTAG_DEFAULTS=[{id:'kocc',name:'Kharak-occupied',color:'#e4232d',desc:'A world with its own people that the Kharak conquered and now hold by force.'},{id:'kcol',name:'Kharak colony',color:'#9b2a2f',desc:'A world the Kharak settled when it was empty.'}];
+const wTagDefs=()=>Array.isArray(DB.set&&DB.set.worldTags)?DB.set.worldTags:WTAG_DEFAULTS;
+const wTagDef=id=>wTagDefs().find(x=>x.id===id);
+function wTags(y){const t=T(y.i),off=y.tagsOff||[],ids=[...new Set([...(t.tags||[]).filter(x=>!off.includes(x)),...(y.tags||[])])];return ids.map(wTagDef).filter(d=>d&&(gm()||!d.gm))}
+const wTagPill=d=>`<span class="pill wtag" style="border-color:${esc(d.color||'#8aa')};color:${esc(d.color||'#cde')}" title="${esc(d.desc||'')}">${esc(d.name)}</span>`;
+/* once, for the GM: the world tags and a Kharak-occupied territory type */
+function seedOccupied(){if(!gm()||!DB.set||DB.set.seedOcc)return;if(!Array.isArray(DB.set.worldTags))DB.set.worldTags=WTAG_DEFAULTS.map(x=>({...x}));
+ const kh=DB.terr.find(t=>t.id==='kharak');if(kh&&!kh.tags)kh.tags=['kcol'];
+ if(!DB.terr.some(t=>t.occupied))DB.terr.push({id:'kocc',name:'Kharak-occupied space',desc:'Conquered worlds under Kharak rule',group:kh?kh.group:'',fill:'rgba(150,18,26,.34)',species:'Kharak',relation:'hostile',market:'restricted',strategic:'Occupied',zone:'',label:null,showLabel:false,occupied:true,tags:['kocc']});
+ DB.set.seedOcc=true;if(typeof terrChanged==='function')terrChanged();commit('Added the Kharak-occupied territory type and world tags',true)}
 function upgradeAll(db,regArr){const notes=[];if((db.mapV||0)<2){const n=upgradeMap(db,regArr);notes.push(`added Serathi, Othari, Qesh and Velkari space with ${n} worlds`)}if((db.mapV||0)<3)inheritClean(db);for(let i=0;i<N;i++)if(regArr[i]>=db.terr.length)regArr[i]=0;if((db.mapV||0)<4){const n=accordLayout(db,regArr);notes.push(`redrew Accord space as compact cores with shared space and a frontier, ${n} frontier worlds added`)}return notes}
 function inheritClean(db){for(const y of db.systems){const t=db.terr[reg[y.i]]||db.terr[0];if(y.relation===t.relation)y.relation='';if(y.control===t.species)y.control='';if(y.primary===(y.control||t.species))y.primary='';if(y.market===(t.market||'legal'))y.market='';if(['Core','Frontier','Frontline','Interior'].includes(y.strategic))y.strategic=''}db.mapV=3}
 const DEFAULT_PERMS={vehicleUse:true,ammoUse:true,cargoEdit:true,upgradesEdit:false,arrangeDeck:true,suppliesEdit:false,refuelShip:false,creditAdjust:false,creditPayout:false,sellTrade:false,scoopFuel:false,repairShip:false,applyJourney:false,advanceTime:false,studyEdit:true,systemsEdit:false,gatherRes:true,loreAdd:false,powerSwitch:true,crewDamage:false,shipDamage:false,salvageTake:false,moveShip:false,shipRestore:false,payCrew:false,mapPins:false,systemsAdd:false,enemyDamage:false,missionsEdit:false,intelEdit:false,timelineEdit:false};

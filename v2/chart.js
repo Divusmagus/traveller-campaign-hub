@@ -48,6 +48,8 @@ function buildWorldImage(){const c=worldImg||document.createElement('canvas');c.
  for(const [x,y,r,col,a] of nebula){const g=w.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,`rgba(${col},${a})`);g.addColorStop(1,`rgba(${col},0)`);w.fillStyle=g;w.fillRect(x-r,y-r,r*2,r*2)}
  for(const s of bgStars){w.fillStyle=`rgba(${s.c},${s.a})`;w.fillRect(s.x,s.y,s.r,s.r)}
  DB.terr.forEach((t,k)=>{if(t.fill&&k){w.fillStyle=t.fill;w.fill(regionPaths[k])}});
+ /* occupied types: red diagonal stripes over the fill */
+ DB.terr.forEach((t,k)=>{if(!k||!t.occupied||!regionPaths[k])return;w.save();w.clip(regionPaths[k]);w.strokeStyle='rgba(228,35,45,.5)';w.lineWidth=2.2;w.beginPath();for(let x=-WORLD;x<WORLD;x+=14){w.moveTo(x,0);w.lineTo(x+WORLD,WORLD)}w.stroke();w.restore()});
  if(L.grid){w.lineWidth=.8;w.strokeStyle='rgba(140,178,198,.13)';w.stroke(gridPath)}
  w.lineJoin=w.lineCap='round';
  for(const [lw,a] of [[30,.045],[19,.07],[11,.11],[6,.2]]){w.lineWidth=lw;w.strokeStyle=`rgba(205,218,228,${a})`;w.stroke(outerPath)}
@@ -104,6 +106,7 @@ function frame(t){raf=0;if(current!=='chart'||!vw)return;
   g.fillStyle=col;g.beginPath();g.arc(px,py,r,0,7);g.fill();
   let ring=r;if(z!=='Green'&&s>.3){ring+=3.2;g.strokeStyle=z==='Red'?'#ff4a55':'#f2b54a';g.lineWidth=1.4;g.beginPath();g.arc(px,py,ring,0,7);g.stroke()}
   if(y.cap){ring+=3.4;g.strokeStyle='rgba(240,245,250,.85)';g.lineWidth=1;g.beginPath();g.arc(px,py,ring,0,7);g.stroke()}
+  if(s>.45){wTags(y).slice(0,3).forEach((d,n)=>{const tx=px-ring-4-n*7,ty=py-ring-2;g.fillStyle=d.color||'#f2b54a';g.strokeStyle='rgba(2,5,9,.9)';g.lineWidth=1.2;g.beginPath();g.moveTo(tx,ty-3.5);g.lineTo(tx+3.5,ty);g.lineTo(tx,ty+3.5);g.lineTo(tx-3.5,ty);g.closePath();g.fill();g.stroke()})}
   if(G&&!y.rev){g.strokeStyle='rgba(165,175,185,.75)';g.lineWidth=1;g.setLineDash([2,2]);g.beginPath();g.arc(px,py,ring+2.5,0,7);g.stroke();g.setLineDash([])}
   if(names||(y.cap&&capNames)){g.lineWidth=3.5;g.strokeStyle='rgba(2,5,9,.9)';g.strokeText(y.name,px+ring+5,py);g.fillStyle=y.cap?'#ffffff':'#c9d6df';g.fillText(y.name,px+ring+5,py)}}
  if(route)route.path.slice(1,-1).forEach((y,n)=>{const [x,yy]=P(y.i);g.fillStyle='#0b2a33';g.strokeStyle='#5fd6e6';g.lineWidth=1.4;g.beginPath();g.arc(x,yy-14,8,0,7);g.fill();g.stroke();g.fillStyle='#eaffff';g.textAlign='center';g.font="700 12px 'Barlow Condensed',sans-serif";g.fillText(String(n+1),x,yy-13.5);g.textAlign='left'});
@@ -169,7 +172,7 @@ function routeBox(i){if(i===DB.ship)return '<div class="box"><p>Your ship is her
 const routeActs=i=>`${i!==DB.ship?'<button data-pact="route">Plot route</button>':''}${route?'<button class="alt" data-pact="clear">Clear route</button>':''}`;
 function openPanel(){panel.hidden=false;req()}
 function showSys(y){sel={type:'sys',y};const p=parts(y.uwp),z=zoneOf(y),R=T(y.i),codes=tradeCodes(p);
- pbody.innerHTML=`<div class="phead"><canvas id="planet" width="184" height="184" aria-hidden="true"></canvas><div><h2>${esc(y.name)}</h2>${typeof starNameOf==='function'&&(starNameOf(y)!==y.name||mainNameOf(y)!==y.name)?`<p class="sub">${starNameOf(y)!==y.name?`Star ${esc(starNameOf(y))}`:''}${starNameOf(y)!==y.name&&mainNameOf(y)!==y.name?' · ':''}${mainNameOf(y)!==y.name?`Main world ${esc(mainNameOf(y))}`:''}</p>`:''}<p class="sub">Hex ${hexCode(y.i)} · ${esc(R.name)}</p><p class="sub">${esc(R.desc||'')}</p><div class="pills"><span class="pill ${z}">${z} zone</span><span class="pill ${esc(wRel(y))}">${esc(wRel(y))}</span>${y.cap?'<span class="pill">Core capital</span>':''}${gm()&&!y.rev?'<span class="pill st-hidden">Hidden from players</span>':''}</div></div></div>
+ pbody.innerHTML=`<div class="phead"><canvas id="planet" width="184" height="184" aria-hidden="true"></canvas><div><h2>${esc(y.name)}</h2>${typeof starNameOf==='function'&&(starNameOf(y)!==y.name||mainNameOf(y)!==y.name)?`<p class="sub">${starNameOf(y)!==y.name?`Star ${esc(starNameOf(y))}`:''}${starNameOf(y)!==y.name&&mainNameOf(y)!==y.name?' · ':''}${mainNameOf(y)!==y.name?`Main world ${esc(mainNameOf(y))}`:''}</p>`:''}<p class="sub">Hex ${hexCode(y.i)} · ${esc(R.name)}</p><p class="sub">${esc(R.desc||'')}</p><div class="pills"><span class="pill ${z}">${z} zone</span><span class="pill ${esc(wRel(y))}">${esc(wRel(y))}</span>${y.cap?'<span class="pill">Core capital</span>':''}${gm()&&!y.rev?'<span class="pill st-hidden">Hidden from players</span>':''}${wTags(y).map(wTagPill).join('')}</div></div></div>
  <div class="uwp">${esc(y.uwp)}</div>
  <dl class="kv"><dt>Starport</dt><dd>${p.port} · ${PORT[p.port]}</dd><dt>Size</dt><dd>${p.size?(p.size*1600).toLocaleString()+' km':'Asteroid belt'}</dd><dt>Atmosphere</dt><dd>${ATMO[p.atmo]}</dd><dt>Hydrographics</dt><dd>${Math.min(p.hydro,10)*10}% water</dd><dt>Population</dt><dd>${p.pop?'About 10<sup>'+p.pop+'</sup>':'Uninhabited'}</dd><dt>Government</dt><dd>${GOV[p.gov]}</dd><dt>Law level</dt><dd>${p.law}</dd><dt>Tech level</dt><dd>${p.tech}</dd><dt>Trade codes</dt><dd>${codes.join(' ')||'None'}</dd><dt>Star</dt><dd>${STAR_NAME[y.star]}</dd><dt>Gas giant</dt><dd>${y.gas?'Yes, '+esc(y.scoop||'normal')+' scooping':'None'}</dd><dt>Controlled by</dt><dd>${esc(wCtl(y))}</dd><dt>Market</dt><dd>${esc(wMkt(y))} · ${esc(worldTradeAccess(y))} trade</dd><dt>Strategic</dt><dd>${esc(wStr(y))}</dd>${y.visits&&y.visits.length?`<dt>Visits</dt><dd>${y.visits.length}, last ${esc(y.visits[y.visits.length-1].date)}</dd>`:''}</dl>
  ${y.note?`<p class="small" style="margin-top:10px">${esc(y.note)}</p>`:''}${gm()&&y.gm?`<p class="small warn">GM notes: ${esc(y.gm)}</p>`:''}
@@ -327,6 +330,7 @@ function renderExport(o){const z=exportSize(o),k=z.k,sxs=z.cs/(1.5*S),sys=z.rs/H
  for(const [x,y,r,col,a] of nebula){const gr=g.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,`rgba(${col},${a})`);gr.addColorStop(1,`rgba(${col},0)`);g.fillStyle=gr;g.fillRect(x-r,y-r,r*2,r*2)}
  for(const s of bgStars){g.fillStyle=`rgba(${s.c},${s.a})`;g.fillRect(s.x,s.y,s.r*.8,s.r*.8)}
  DB.terr.forEach((t,i)=>{if(t.fill&&i){g.fillStyle=t.fill;g.fill(regionPaths[i])}});
+ DB.terr.forEach((t,k)=>{if(!k||!t.occupied||!regionPaths[k])return;g.save();g.clip(regionPaths[k]);g.strokeStyle='rgba(228,35,45,.5)';g.lineWidth=2.2;g.beginPath();for(let x=-WORLD;x<WORLD;x+=14){g.moveTo(x,0);g.lineTo(x+WORLD,WORLD)}g.stroke();g.restore()});
  if(o.front){g.fillStyle='rgba(255,48,60,.13)';g.fill(frontPath)}
  if(o.grid){g.lineWidth=1.1/sxs;g.strokeStyle='rgba(150,190,210,.28)';g.stroke(gridPath)}
  g.lineJoin=g.lineCap='round';
@@ -344,6 +348,7 @@ function renderExport(o){const z=exportSize(o),k=z.k,sxs=z.cs/(1.5*S),sys=z.rs/H
   g.globalAlpha=.22;g.fillStyle=col;g.beginPath();g.arc(px,py,r*2.6,0,7);g.fill();g.globalAlpha=1;g.beginPath();g.arc(px,py,r,0,7);g.fill();let ring=r;
   if(zn!=='Green'){ring+=4*u;g.strokeStyle=zn==='Red'?'#ff4a55':'#f2b54a';g.lineWidth=2*u;g.beginPath();g.arc(px,py,ring,0,7);g.stroke()}
   if(y.cap){ring+=4*u;g.strokeStyle='rgba(240,245,250,.85)';g.lineWidth=1.4*u;g.beginPath();g.arc(px,py,ring,0,7);g.stroke()}
+  wTags(y).slice(0,3).forEach((d,n)=>{const tx=px-ring-6*u-n*10*u,ty=py-ring-3*u,q=5*u;g.fillStyle=d.color||'#f2b54a';g.strokeStyle='rgba(2,5,9,.9)';g.lineWidth=1.4*u;g.beginPath();g.moveTo(tx,ty-q);g.lineTo(tx+q,ty);g.lineTo(tx,ty+q);g.lineTo(tx-q,ty);g.closePath();g.fill();g.stroke()});
   if(G&&!y.rev){g.strokeStyle='rgba(165,175,185,.75)';g.lineWidth=1.2*u;g.setLineDash([3*u,3*u]);g.beginPath();g.arc(px,py,ring+3*u,0,7);g.stroke();g.setLineDash([])}
   if(showNames){g.lineWidth=4*u;g.strokeStyle='rgba(2,5,9,.9)';g.strokeText(y.name,px+ring+6*u,py);g.fillStyle=y.cap?'#fff':'#c9d6df';g.fillText(y.name,px+ring+6*u,py)}}
  if(o.pins)for(const m of (G?DB.missions:DB.missions.filter(m=>m.status==='active'||m.status==='available'))){if(m.hex==null)continue;const [x,yy]=P(m.hex),c2=PIN[m.status],hy=yy-14*u-10*u;

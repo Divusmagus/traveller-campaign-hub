@@ -654,3 +654,6 @@ table.npcc td small{display:block;opacity:.7;font-size:11px}
 .vehsub{margin:8px 0;border-top:1px solid var(--line,#33404a);padding-top:6px}.vehsub>summary{cursor:pointer;font-weight:600}
 .vehcrits{margin:6px 0;padding-left:18px}.vehcrits li{margin:3px 0}.vehfx{color:#e7a21f}
 .vehcadd{align-items:center;gap:6px;flex-wrap:wrap}.vehinv{width:100%;margin:6px 0}.vehinv td,.vehinv th{padding:2px 4px}
+
+/* world tags */
+.pill.wtag{font-size:11px;padding:1px 7px;margin-left:5px;border:1px solid;background:rgba(0,0,0,.25);vertical-align:middle}
