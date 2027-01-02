@@ -135,7 +135,9 @@ page('gm-settings','GM Settings',()=>{const S=DB.set,n=(id,v,st=1,mn=0,ex='')=>`
    ['front','Front updates (territory snapshots)',pl((DB.front||[]).length,'update'),false],
    ['intel','Intel reports',pl((DB.intel||[]).length,'report'),false],
    ['contacts','Sensor contacts on the star chart',pl(cnt,'contact'),false],
-   ['missions','Mission progress (missions are kept; their dates and statuses go back to available)',pl((DB.missions||[]).length,'mission'),false]];
+   ['missions','Mission progress (missions are kept; their dates and statuses go back to available)',pl((DB.missions||[]).length,'mission'),false],
+   ['sheets','Character builders and sheets: everyone goes back to the Start building page, and their crew stats are cleared (each can be restored from its builder tab; Roll20 is not changed)',pl((DB.chars||[]).filter(c=>!c.test).length,'character'),true],
+   ['study','Personal studies: subject, periods passed and study weeks',pl(DB.players.filter(p=>!p.test&&(p.skill||p.periods||p.weeks)).length,'player')+' studying',true]];
   const here=SBH.get(DB.ship),sys=visSystems().slice().sort((a,b)=>a.name.localeCompare(b.name));
   const ok=await dialog('Start the campaign',`<p>The calendar goes back to day 0, <b>${esc(longDate(0))}</b>. Your setting is kept: the star chart and its edits, lore pages, the Timeline's history, ship systems, rules and settings. Choose what else to clear:</p>
    <div class="startopts">${opts.map(([k,l,n,on])=>`<label class="check"><input type="checkbox" id="sc_${k}" ${on?'checked':''}> ${esc(l)}${n?` <span class="muted small">(${n})</span>`:''}</label>`).join('')}</div>
@@ -154,6 +156,10 @@ page('gm-settings','GM Settings',()=>{const S=DB.set,n=(id,v,st=1,mn=0,ex='')=>`
   if(on('contacts')){DB.contacts=[];did.push('sensor contacts')}
   if(on('missions'))for(const m of DB.missions||[]){m.timeline=[];if(m.status!=='hidden')m.status='available';delete m.outcome;}
   if(on('missions'))did.push('mission progress');
+  if(on('sheets')){const cs=cbSet(),at=new Date().toISOString(),gone=(DB.chars||[]).filter(c=>!c.test);cs.resets=cs.resets||{};
+   for(const c of gone){cs.resets[c.player]={at,name:cbName(c),row:JSON.parse(JSON.stringify(c))};CBV.cache.delete(c.id);if(CBV.peek)delete CBV.peek[c.id]}
+   DB.chars=(DB.chars||[]).filter(c=>c.test);for(const p of DB.players)if(!p.test)delete p.st;did.push('character sheets')}
+  if(on('study')){for(const p of DB.players)if(!p.test){p.skill='';p.level=0;p.periods=0;p.weeks=0}did.push('personal studies')}
   if(on('hist'))await clearHistoryNow();
   if(typeof ovMonth!=='undefined'){ovMonth=0;ovDay=null}
   indexSystems();commit('Started the campaign: '+did.join(', '));toast('The campaign starts '+longDate(0)+'.')},
