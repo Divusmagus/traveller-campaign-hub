@@ -1,5 +1,5 @@
 /* The star chart: territories, worlds, ship, mission pins, routes and GM editing. Reads and writes the shared campaign data. */
-const L={range:true,front:true,names:true,labels:true,grid:true,missions:true,trail:true,contacts:true};
+const L={range:true,front:true,names:true,labels:true,grid:true,missions:true,trail:true,contacts:true,fleets:true};
 let CAP=14,route=null,sel=null,painting=false,stroke=null,undoStack=[],editMode=false,placing=null,placingWorld=null,pinHits=[],chartReady=false;
 const SBH=new Map();
 function indexSystems(){SBH.clear();for(const y of DB.systems)SBH.set(y.i,y)}
@@ -98,6 +98,7 @@ function frame(t){raf=0;if(current!=='chart'||!vw)return;
  g.setTransform(dpr,0,0,dpr,0,0);
  const P=i=>[CX[i]*s+V.tx,CY[i]*s+V.ty];
  if(typeof drawExtras==='function')drawExtras(g,P,s,t);
+ if(typeof drawFleets==='function')drawFleets(g,P,1,s,gm(),false,'line');
  if(route&&route.path.length>1){g.strokeStyle='#5fd6e6';g.lineWidth=2.2;g.setLineDash([7,5]);g.lineDashOffset=RM.matches?0:-t/28;g.beginPath();route.path.forEach((y,k)=>{const [x,yy]=P(y.i);k?g.lineTo(x,yy):g.moveTo(x,yy)});g.stroke();g.setLineDash([])}
  const k=clamp(Math.sqrt(s/.45),.75,2.3),names=L.names&&s>=1.2,capNames=L.names&&s>=.38,G=gm();
  g.font=`600 ${s>=2?15:13}px 'Barlow Condensed',sans-serif`;g.textBaseline='middle';g.textAlign='left';g.lineJoin='round';
@@ -121,6 +122,7 @@ function frame(t){raf=0;if(current!=='chart'||!vw)return;
     if(sel&&sel.type==='mis'&&sel.m===m){g.strokeStyle='#eaffff';g.lineWidth=1.6;g.beginPath();g.arc(x,hy,12,0,7);g.stroke()}
     if(arr.length===1&&s>=1.5){g.font="600 13px 'Barlow Condensed',sans-serif";g.lineWidth=3.5;g.strokeStyle='rgba(2,5,9,.9)';g.strokeText(m.title,x+11,hy);g.fillStyle=c;g.fillText(m.title,x+11,hy)}
     pinHits.push({m,x,y:hy})})}}
+ if(typeof drawFleets==='function')drawFleets(g,P,1,s,gm(),false,'icon');
  if(mv){g.globalAlpha=.85;g.fillStyle=STAR_COL[mv.sys.star];g.beginPath();g.arc(mv.px,mv.py,6,0,7);g.fill();g.globalAlpha=1}
  if(sel&&(sel.type==='sys')){const [x,y]=P(sel.y.i);g.strokeStyle='#eaffff';g.lineWidth=1.6;g.beginPath();g.arc(x,y,(sel.y.cap?3.4:1.9)*k+12,0,7);g.stroke()}
  if(typeof drawLive==='function')drawLive(g,s,t);
@@ -192,7 +194,8 @@ function refreshPanel(){if(panel.hidden||!sel)return;const t=sel.type;
  if(t==='sys'){if(!DB.systems.includes(sel.y)){const y2=SBH.get(sel.y.i);if(y2&&y2.name===sel.y.name)sel.y=y2}if(!DB.systems.includes(sel.y)||(!gm()&&!sel.y.rev)){closePanel();return}showSys(sel.y)}
  else if(t==='hex')showHex(sel.i);
  else if(t==='mis'){if(!visMissions().includes(sel.m)){closePanel();return}showMission(sel.m)}
- else if(t==='list')showMissionList();else if(t==='unplaced'){if(gm())showUnplaced();else closePanel()}}
+ else if(t==='list')showMissionList();else if(t==='unplaced'){if(gm())showUnplaced();else closePanel()}
+ else if(typeof fleetRefresh==='function')fleetRefresh(t)}
 function closePanel(){panel.hidden=true;sel=null;req()}
 $('close').onclick=closePanel;
 function setPlacing(m){placing=m;if(m){closePanel();toast('Tap a world or hex to place “'+m.title+'”.',true,()=>{placing=null;showMission(m)})}else hideToast()}
@@ -248,7 +251,7 @@ function endPtr(e){if(!ptrs.has(e.pointerId))return;const p=pos(e);ptrs.delete(e
  if(ptrs.size===1){const q=[...ptrs.values()][0];gest={type:'pan',x:q.x,y:q.y,tx:V.tx,ty:V.ty,moved:true}}else if(!ptrs.size)gest=null}
 cv.addEventListener('pointerup',endPtr);cv.addEventListener('pointercancel',endPtr);
 cv.addEventListener('wheel',e=>{e.preventDefault();const p=pos(e);fly=null;zoomAt(p.x,p.y,Math.exp(-e.deltaY*(e.ctrlKey?.01:.0016)));hideHint()},{passive:false});
-function tap(p){const wx=(p.x-V.tx)/V.s,wy=(p.y-V.ty)/V.s;if(!inArea(hexAt(wx,wy))){if(!placing&&!placingWorld)closePanel();return}
+function tap(p){const wx=(p.x-V.tx)/V.s,wy=(p.y-V.ty)/V.s;if(!placing&&!placingWorld&&typeof fleetTap==='function'&&fleetTap(p,wx,wy))return;if(!inArea(hexAt(wx,wy))){if(!placing&&!placingWorld)closePanel();return}
  if(placingWorld){const i=hexAt(wx,wy);if(i<0)return;if(SBH.has(i)){toast('That hex already has a world. Tap an empty hex.',true,()=>{placingWorld=null;showUnplaced()});return}
   const w=placingWorld;const y={i,name:w.name,uwp:w.uwp,star:w.star,gas:w.gas,scoop:w.gas?(w.scoop||'normal'):'',cap:false,kc:false,lore:true,note:w.note||'',gm:w.gm||'',rev:w.rev,zone:'',base:'Green',folder:w.folder||'',relation:w.relation||'',control:w.control||'',primary:w.primary||'',residents:w.residents||[],disp:w.disp||0,market:w.market||'',strategic:w.strategic||'',visits:w.visits||[]};
   DB.systems.push(y);DB.unplaced=DB.unplaced.filter(u=>u!==w);placingWorld=null;hideToast();chartChanged('Placed '+y.name+' at hex '+hexCode(i));showSys(y);return}
@@ -351,6 +354,7 @@ function renderExport(o){const z=exportSize(o),k=z.k,sxs=z.cs/(1.5*S),sys=z.rs/H
   wTags(y).slice(0,3).forEach((d,n)=>{const tx=px-ring-6*u-n*10*u,ty=py-ring-3*u,q=5*u;g.fillStyle=d.color||'#f2b54a';g.strokeStyle='rgba(2,5,9,.9)';g.lineWidth=1.4*u;g.beginPath();g.moveTo(tx,ty-q);g.lineTo(tx+q,ty);g.lineTo(tx,ty+q);g.lineTo(tx-q,ty);g.closePath();g.fill();g.stroke()});
   if(G&&!y.rev){g.strokeStyle='rgba(165,175,185,.75)';g.lineWidth=1.2*u;g.setLineDash([3*u,3*u]);g.beginPath();g.arc(px,py,ring+3*u,0,7);g.stroke();g.setLineDash([])}
   if(showNames){g.lineWidth=4*u;g.strokeStyle='rgba(2,5,9,.9)';g.strokeText(y.name,px+ring+6*u,py);g.fillStyle=y.cap?'#fff':'#c9d6df';g.fillText(y.name,px+ring+6*u,py)}}
+ if(o.fleets!==false&&typeof drawFleets==='function')drawFleets(g,P,u,1,G,true);
  if(o.pins)for(const m of (G?DB.missions:DB.missions.filter(m=>m.status==='active'||m.status==='available'))){if(m.hex==null)continue;const [x,yy]=P(m.hex),c2=PIN[m.status],hy=yy-14*u-10*u;
   g.beginPath();g.moveTo(x,yy-10*u);g.arc(x,hy,8*u,Math.PI*.75,Math.PI*.25);g.closePath();g.fillStyle=c2;g.fill();g.lineWidth=1.6*u;g.strokeStyle='rgba(2,5,9,.95)';g.stroke();g.fillStyle='#0a1218';g.beginPath();g.arc(x,hy,2.6*u,0,7);g.fill();
   if(k>=.5){g.font=`600 ${Math.round(14*u)}px 'Barlow Condensed',sans-serif`;g.lineWidth=4*u;g.strokeStyle='rgba(2,5,9,.9)';g.strokeText(m.title,x+12*u,hy);g.fillStyle=c2;g.fillText(m.title,x+12*u,hy)}}
@@ -366,7 +370,7 @@ async function exportDialog(){const def={gm:false,scale:1,area:'all',fmt:'png',g
   <div><b>Size</b><br>${opt('xs',1,'Full',def.scale)}${opt('xs',.5,'Half',def.scale)}${opt('xs',.25,'Quarter, no names',def.scale)}</div>
   <div><b>Area</b><br>${opt('xa','all','The whole map',def.area)}${opt('xa','view','What is on screen now',def.area)}</div>
   <div><b>File</b><br>${opt('xf','png','PNG, sharpest',def.fmt)}${opt('xf','jpg','JPEG, much smaller, Roll20\'s preferred type',def.fmt)}</div>
-  <div>${chk('xg','Draw the hex grid into the image',def.grid)}${chk('xn','System names',def.names)}${chk('xp','Mission pins',def.pins)}${chk('xh','Your ship',def.ship)}${chk('xfl','Front line',def.front)}</div>
+  <div>${chk('xg','Draw the hex grid into the image',def.grid)}${chk('xn','System names',def.names)}${chk('xp','Mission pins',def.pins)}${chk('xfm','Fleet markers',def.fleets!==false)}${chk('xh','Your ship',def.ship)}${chk('xfl','Front line',def.front)}</div>
   <details class="xcal"><summary><b>Drift correction</b> <span class="muted small" id="xCalNow">width ${pct(def.fx)}, height ${pct(def.fy)}</span></summary>
    <p class="muted small">Place the image at its exact size with its top-left corner on Roll20's grid. Then look at the far edges: how far past Roll20's grid does the map's last column and bottom row end? Use minus if it falls short, and halves are fine (0.5).</p>
    <div class="row"><label class="f">Right edge off by (hexes)<input id="xdx" type="number" step="0.25" value="0"></label><label class="f">Bottom edge off by (hexes)<input id="xdy" type="number" step="0.25" value="0"></label><button type="button" class="btn small alt" id="xReset">Clear correction</button></div></details>
@@ -375,7 +379,7 @@ async function exportDialog(){const def={gm:false,scale:1,area:'all',fmt:'png',g
    <div class="row"><label class="f">Right (px)<input id="xnx" type="number" step="1" value="${+def.nx||0}"></label><label class="f">Down (px)<input id="xny" type="number" step="1" value="${+def.ny||0}"></label></div></details>
   <p id="xInfo" class="small warn" style="margin:0"></p></div>`;
  let fx=+def.fx||1,fy=+def.fy||1;
- const read=()=>{const o={gm:gm()&&(document.querySelector('[name=xv]:checked')||{}).value==='true',scale:+document.querySelector('[name=xs]:checked').value,area:document.querySelector('[name=xa]:checked').value,fmt:document.querySelector('[name=xf]:checked').value,grid:$('xg').checked,names:$('xn').checked,pins:$('xp').checked,ship:$('xh').checked,front:$('xfl').checked,mode:document.querySelector('[name=xm]:checked').value,fx,fy,nx:Math.round(+$('xnx').value||0),ny:Math.round(+$('xny').value||0)};
+ const read=()=>{const o={gm:gm()&&(document.querySelector('[name=xv]:checked')||{}).value==='true',scale:+document.querySelector('[name=xs]:checked').value,area:document.querySelector('[name=xa]:checked').value,fmt:document.querySelector('[name=xf]:checked').value,grid:$('xg').checked,names:$('xn').checked,pins:$('xp').checked,fleets:$('xfm').checked,ship:$('xh').checked,front:$('xfl').checked,mode:document.querySelector('[name=xm]:checked').value,fx,fy,nx:Math.round(+$('xnx').value||0),ny:Math.round(+$('xny').value||0)};
   const b=exportBounds(o.area),cols=b.c1-b.c0+1,rows=b.r1-b.r0+1,dx=+$('xdx').value||0,dy=+$('xdy').value||0;if(dx&&cols+dx>0)o.fx=fx*cols/(cols+dx);if(dy&&rows+dy>0)o.fy=fy*rows/(rows+dy);return o};
  const info=()=>{const el=$('xInfo');if(!el)return;const o=read(),z=exportSize(o),mp=z.w*z.h/1e6;$('xCalNow').textContent=`width ${pct(o.fx)}, height ${pct(o.fy)}`;el.textContent=`${z.w.toLocaleString()} × ${z.h.toLocaleString()} px (${mp.toFixed(1)} megapixels).${mp>16?' Too large for most phones and tablets; use Half on those.':''}${Math.max(z.w,z.h)>10000?' Roll20 shrinks images wider or taller than 10,000 px.':''}`};
  const p=dialog('Export the star chart',body,[{label:'Cancel',cls:'alt',value:null},{label:'Make image',value:read}]);setTimeout(()=>{info();$('dlgBody').addEventListener('change',info);$('dlgBody').addEventListener('input',info);$('xReset').onclick=()=>{fx=1;fy=1;$('xdx').value=0;$('xdy').value=0;info()}},0);

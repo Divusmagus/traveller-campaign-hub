@@ -14,9 +14,9 @@ const DOC_KEYS={ship:['calendar','locked','players','fuel','hull','credits','ite
  live:['travel','repair','trade','shop','shipRolls','srState','quote','scoop','salvage','survey','drawings','usage','r20'],
  notes:['notes'],
  rules:['mapV','set','perms','cats','cb','cpx','parts','species','terr','territory','folders','unplaced','music','icons','iconRules'],
- gm:['encounters','ships','fleet','encLog','combat'],
+ gm:['encounters','ships','fleet','encLog','combat','fleetMarksGm'],
  lore:['lore'],
- front:['front']};
+ front:['front','fleetMarks']};
 /* lists stored one row per entry; gm says which entries players must not receive */
 const KINDS={lore:{arr:'lorePages',key:'id',gm:x=>!x.rev},world:{arr:'systems',key:'i',gm:y=>!y.rev},mission:{arr:'missions',key:'id',gm:m=>m.status==='hidden'},intel:{arr:'intel',key:'id',gm:x=>!!x.hidden},contact:{arr:'contacts',key:'id',gm:x=>!!x.hidden},char:{arr:'chars',key:'id',gm:x=>!!x.gmOnly}};
 const PLAYER_DOCS=new Set(['ship','live','notes']);
